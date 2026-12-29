@@ -1,0 +1,42 @@
+name: 1 - Set up database
+
+# Creates OGA's tables in your own Supabase project. Safe to run again: only
+# migrations that haven't run are applied, and the starter data loads once.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Check the setting is there
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::SUPABASE_DB_URL is empty"; exit 1; }
+          case "$DB_URL" in
+            *\[*\]*) echo "::error::replace [YOUR-DATABASE-PASSWORD], brackets included, in SUPABASE_DB_URL with your database password"; exit 1 ;;
+            *pooler.supabase.com:5432*) ;;
+            *) echo "::error::use the Session pooler connection string (…pooler.supabase.com:5432…)"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Tables
+        run: supabase db push --db-url "$DB_URL" --yes
+      - name: Starter data
+        run: |
+          if [ "$(psql "$DB_URL" -Atc 'select count(*) from public.courses')" = 0 ]; then
+            psql "$DB_URL" -q -v ON_ERROR_STOP=1 --single-transaction -f supabase/seed.sql
+          else echo "already loaded"; fi
+      - name: Approve courses
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/approve-courses.sql
+      - name: Check
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/check-database.sql

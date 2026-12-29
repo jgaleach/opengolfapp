@@ -1,0 +1,87 @@
+name: 2 - Build iPhone app
+
+# Builds an UNSIGNED app with Xcode 26 (Expo SDK 54 does not launch when built
+# with Xcode 27). personal/install-iphone.sh signs it on your own Mac.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+      EXPO_NO_TELEMETRY: "1"
+      NODE_ENV: production
+      npm_config_legacy_peer_deps: "true"
+    steps:
+      - name: Check the three settings are there
+        run: |
+          for n in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_MAPBOX_TOKEN; do
+            [ -n "${!n}" ] || { echo "::error::$n is empty: add it under Settings > Secrets and variables > Actions"; exit 1; }
+          done
+          case "$EXPO_PUBLIC_MAPBOX_TOKEN" in pk.*) ;; *) echo "::error::MAPBOX_TOKEN must be the public token (starts pk.)"; exit 1 ;; esac
+          case "$EXPO_PUBLIC_SUPABASE_ANON_KEY" in sb_secret_*) echo "::error::SUPABASE_ANON_KEY holds the SECRET key. Use the publishable/anon key, and roll the secret one."; exit 1 ;; esac
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Add the lie-aware scratch strokes gained
+        run: git apply --verbose personal/scratch.patch
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.2
+
+      - name: Use Xcode 26.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version
+
+      - name: Install packages
+        env:
+          NODE_ENV: development
+        run: |
+          (cd packages/supabase && npm install --legacy-peer-deps)
+          (cd packages/core && npm install --legacy-peer-deps)
+          (cd apps/mobile && npm ci --legacy-peer-deps)
+
+      - name: Test the strokes gained
+        working-directory: packages/core
+        run: npx vitest run src/sg-scratch.test.ts
+
+      - name: Generate the iPhone project
+        working-directory: apps/mobile
+        run: |
+          npx expo prebuild -p ios --no-install
+          cd ios && pod install
+
+      - name: Build
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace OGAScratch.xcworkspace -scheme OGAScratch -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: unre|BUILD|^\*\*" || { grep -nE "error:" "$RUNNER_TEMP/build.log" | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: Package
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/OGAScratch.app"
+          [ -s "$APP/main.jsbundle" ] || { echo "::error::the app has no JavaScript bundle"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/out/Payload/"
+          cd "$RUNNER_TEMP/out" && zip -qry OGAScratch-unsigned.ipa Payload && ls -lh OGAScratch-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OGAScratch-unsigned
+          path: ${{ runner.temp }}/out/OGAScratch-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 90

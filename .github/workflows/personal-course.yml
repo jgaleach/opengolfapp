@@ -1,0 +1,43 @@
+name: 3 - Import a course
+
+# Reads the holes, tees and greens from OpenStreetMap into your database.
+on:
+  workflow_dispatch:
+    inputs:
+      name: { description: "Course name", required: true, default: "Baberton Golf Club" }
+      lat: { description: "Latitude of the middle of the course", required: true }
+      lng: { description: "Longitude of the middle of the course", required: true }
+      radius: { description: "Metres around it to search", required: true, default: "900" }
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Import
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          NAME: ${{ inputs.name }}
+          LAT: ${{ inputs.lat }}
+          LNG: ${{ inputs.lng }}
+          RADIUS: ${{ inputs.radius }}
+        run: npx tsx scripts/import-osm-course.ts --name "$NAME" --lat "$LAT" --lng "$LNG" --radius "$RADIUS"
+      # OGA hides a course until it's approved.
+      - name: Show it in the app
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/approve-courses.sql
