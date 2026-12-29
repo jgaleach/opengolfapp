@@ -11,7 +11,7 @@
 set -euo pipefail
 
 BUNDLE_ID="com.jgaleach.ogascratch"
-HOME_DIR="$HOME/OGA"
+HOME_DIR="$(cd "$(dirname "$0")" && pwd)"   # everything lives beside this script
 SIGNER="${OGA_SIGNER:-$HOME_DIR/OGASigner/OGASigner.xcodeproj}"
 IPA="$HOME_DIR/OGAScratch-unsigned.ipa"
 WORK="$(mktemp -d)"
