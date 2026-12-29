@@ -1,0 +1,41 @@
+name: 5 - Check the maps
+
+# Asks Mapbox whether the saved key works for satellite maps, and whether the
+# built app holds the same key. Prints answers only, never the key.
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/personal-map-check.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      T: ${{ secrets.MAPBOX_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check
+        shell: bash
+        run: |
+          say() { echo "$*"; echo "- $*" >> "$GITHUB_STEP_SUMMARY"; }
+          clean="$(printf %s "$T" | tr -d '[:space:]"'"'")"
+          [ "$clean" = "$T" ] && say "Key has no stray spaces, quotes or line breaks" || say "PROBLEM: the key was saved with a stray space, quote or line break"
+          case "$clean" in pk.*.*) say "Key is a public key with all three parts" ;; *) say "PROBLEM: the key is incomplete or not public (length ${#clean})" ;; esac
+          for k in saved clean; do
+            v="$T"; [ $k = clean ] && v="$clean"
+            say "[$k] Mapbox says: $(curl -sG https://api.mapbox.com/tokens/v2 --data-urlencode "access_token=$v" | jq -r '.code // .message // "no answer"')"
+            say "[$k] satellite style: HTTP $(curl -sG -o "$RUNNER_TEMP/s" -w '%{http_code}' https://api.mapbox.com/styles/v1/mapbox/satellite-v9 --data-urlencode "access_token=$v") $(jq -r '.message // empty' "$RUNNER_TEMP/s" 2>/dev/null)"
+            say "[$k] satellite picture over Baberton: HTTP $(curl -sG -o "$RUNNER_TEMP/s" -w '%{http_code}, %{size_download} bytes' https://api.mapbox.com/v4/mapbox.satellite/16/32167/20437.jpg90 --data-urlencode "access_token=$v")"
+          done
+          cd "$RUNNER_TEMP"
+          if gh run download 52605609882 -R "$GITHUB_REPOSITORY" -n OGAScratch-unsigned-intel -D app; then
+            unzip -qo app/*.ipa -d x
+            b="$(find x -name main.jsbundle | head -1)"
+            grep -aqF -- "$clean" "$b" && say "The app holds this same key" || say "PROBLEM: the app does not hold this key"
+            grep -aqF 'mapbox://styles/mapbox/satellite' "$b" && say "The app asks for the satellite style" || say "Satellite style address not found in the app's code"
+          else say "Could not fetch the built app"; fi
