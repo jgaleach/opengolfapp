@@ -1,7 +1,7 @@
 name: 5 - Check the maps
 
-# Asks Mapbox whether the saved key works for satellite maps, and whether the
-# built app holds the same key. Prints answers only, never the key.
+# Asks Esri whether the saved key works, and how closely each course was
+# photographed. Prints answers only, never the key.
 on:
   workflow_dispatch:
   push:
@@ -9,33 +9,49 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      E: ${{ secrets.ESRI_API_KEY }}
       T: ${{ secrets.MAPBOX_TOKEN }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check
-        shell: bash
+        shell: python
         run: |
-          say() { echo "$*"; echo "- $*" >> "$GITHUB_STEP_SUMMARY"; }
-          clean="$(printf %s "$T" | tr -d '[:space:]"'"'")"
-          [ "$clean" = "$T" ] && say "Key has no stray spaces, quotes or line breaks" || say "PROBLEM: the key was saved with a stray space, quote or line break"
-          case "$clean" in pk.*.*) say "Key is a public key with all three parts" ;; *) say "PROBLEM: the key is incomplete or not public (length ${#clean})" ;; esac
-          for k in saved clean; do
-            v="$T"; [ $k = clean ] && v="$clean"
-            say "[$k] Mapbox says: $(curl -sG https://api.mapbox.com/tokens/v2 --data-urlencode "access_token=$v" | jq -r '.code // .message // "no answer"')"
-            say "[$k] satellite style: HTTP $(curl -sG -o "$RUNNER_TEMP/s" -w '%{http_code}' https://api.mapbox.com/styles/v1/mapbox/satellite-v9 --data-urlencode "access_token=$v") $(jq -r '.message // empty' "$RUNNER_TEMP/s" 2>/dev/null)"
-            say "[$k] satellite picture over Baberton: HTTP $(curl -sG -o "$RUNNER_TEMP/s" -w '%{http_code}, %{size_download} bytes' https://api.mapbox.com/v4/mapbox.satellite/16/32167/20437.jpg90 --data-urlencode "access_token=$v")"
-          done
-          cd "$RUNNER_TEMP"
-          if gh run download 52605609882 -R "$GITHUB_REPOSITORY" -n OGAScratch-unsigned-intel -D app; then
-            unzip -qo app/*.ipa -d x
-            b="$(find x -name main.jsbundle | head -1)"
-            grep -aqF -- "$clean" "$b" && say "The app holds this same key" || say "PROBLEM: the app does not hold this key"
-            grep -aqF 'mapbox://styles/mapbox/satellite' "$b" && say "The app asks for the satellite style" || say "Satellite style address not found in the app's code"
-          else say "Could not fetch the built app"; fi
+          import json, math, os, urllib.parse, urllib.request, urllib.error
+          E, T = os.environ["E"], os.environ["T"]
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a")
+          def say(s): print(s); out.write(s + "\n")
+          def get(u):
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "oga-personal"}), timeout=30)
+                  return r.status, r.headers.get("Content-Type", ""), r.read()
+              except urllib.error.HTTPError as e: return e.code, "", e.read()
+              except Exception as e: return 0, "", type(e).__name__.encode()
+          if not E: say("PROBLEM: ESRI_API_KEY is empty"); raise SystemExit(1)
+          say("- Key saved cleanly" if E == E.strip().strip("\"'") else "- PROBLEM: stray space or quote around the key")
+          B = "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer"
+          q = "?token=" + urllib.parse.quote(E.strip(), safe="")
+          P = {"Baberton": (55.9070, -3.2958), "North Berwick": (56.0600, -2.7400), "Ratho Park": (55.9210, -3.3480), "Gullane": (56.0400, -2.8330), "St Andrews": (56.3480, -2.8130), "Dornoch": (57.8800, -4.0200), "Machrihanish": (55.4250, -5.7300)}
+          say("\n| Course | z17 | z18 | z19 | z20 |\n|---|---|---|---|---|")
+          ok = True
+          for n, (la, lo) in P.items():
+              row = []
+              for z in (17, 18, 19, 20):
+                  k = 2 ** z
+                  x = int((lo + 180) / 360 * k); y = int((1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2 * k)
+                  c, t, b = get(f"{B}/tile/{z}/{y}/{x}{q}")
+                  _, _, m = get(f"{B}/tilemap/{z}/{y}/{x}/1/1{q}")
+                  try: real = json.loads(m).get("data", ["?"])[0]
+                  except Exception: real = "?"
+                  pic = c == 200 and "image" in t
+                  if z <= 18 and not pic: ok = False
+                  row.append(f"{c} {len(b)//1024}KB real={real}" if pic else f"{c} {b[:80].decode('utf8','replace')}")
+              say(f"| {n} | " + " | ".join(row) + " |")
+          for f in ("Open%20Sans%20Regular,Arial%20Unicode%20MS%20Regular", "DIN%20Pro%20Bold,Arial%20Unicode%20MS%20Bold"):
+              c, _, b = get(f"https://api.mapbox.com/fonts/v1/mapbox/{f}/0-255.pbf?access_token={T.strip()}")
+              say(f"- Map label font: HTTP {c}, {len(b)} bytes")
+          raise SystemExit(0 if ok else 1)
