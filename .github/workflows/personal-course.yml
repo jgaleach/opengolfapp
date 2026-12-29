@@ -1,13 +1,12 @@
 name: 3 - Import a course
 
-# Reads the holes, tees and greens from OpenStreetMap into your database.
+# Type a course name. Finds it, reads its holes from OpenStreetMap and its
+# scorecard from the course databases, and shows the card in the run's summary.
 on:
   workflow_dispatch:
     inputs:
-      name: { description: "Course name", required: true, default: "Baberton Golf Club" }
-      lat: { description: "Latitude of the middle of the course", required: true }
-      lng: { description: "Longitude of the middle of the course", required: true }
-      radius: { description: "Metres around it to search", required: true, default: "900" }
+      name: { description: "Course name (several: separate with commas)", required: true }
+      pars: { description: "Only if the card can't be found: the 18 pars in order", required: false }
 
 permissions:
   contents: read
@@ -15,7 +14,8 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    concurrency: course-import
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,13 +31,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GOLFCOURSEAPI_KEY: ${{ secrets.GOLFCOURSEAPI_KEY }}
           NAME: ${{ inputs.name }}
-          LAT: ${{ inputs.lat }}
-          LNG: ${{ inputs.lng }}
-          RADIUS: ${{ inputs.radius }}
-        run: npx tsx scripts/import-osm-course.ts --name "$NAME" --lat "$LAT" --lng "$LNG" --radius "$RADIUS"
-      # OGA hides a course until it's approved.
-      - name: Show it in the app
-        env:
-          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/approve-courses.sql
+          PARS: ${{ inputs.pars }}
+        run: npx tsx personal/courses/import.ts "$NAME"
