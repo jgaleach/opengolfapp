@@ -1,0 +1,588 @@
+diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
+index b28a197e..49d1a304 100644
+--- a/apps/mobile/app.config.ts
++++ b/apps/mobile/app.config.ts
+@@ -1,4 +1,4 @@
+ import type { ExpoConfig } from 'expo/config'
+-import { AndroidConfig, withAndroidManifest, type ConfigPlugin } from 'expo/config-plugins'
++import { AndroidConfig, withAndroidManifest, withEntitlementsPlist, type ConfigPlugin } from 'expo/config-plugins'
+ 
+ // Android recreates the Activity on a config change the manifest doesn't
+@@ -17,8 +17,16 @@ const withKeepActivity: ConfigPlugin = (cfg) =>
+   })
+ 
++// expo-apple-authentication adds the Sign in with Apple entitlement by being
++// installed, listed or not. A free Apple ID can't sign it, so take it out.
++const withoutAppleSignIn: ConfigPlugin = (cfg) =>
++  withEntitlementsPlist(cfg, (c) => {
++    delete c.modResults['com.apple.developer.applesignin']
++    return c
++  })
++
+ // Dynamic Expo config. Replaces app.json for Mapbox plugin setup and
+ // runtime configuration.
+ const config: ExpoConfig = {
+-  name: 'OGA',
++  name: 'OGA Scratch',
+   slug: 'oga',
+   scheme: 'oga',
+@@ -53,4 +61,7 @@ const config: ExpoConfig = {
+   // build has no updates runtime).
+   updates: {
++    // Personal build: never fetch the official app's updates over this one.
++    enabled: false,
++    checkAutomatically: 'NEVER',
+     url: 'https://u.expo.dev/f852bb53-02fc-46a1-b509-4b2170cb6d84',
+   },
+@@ -85,9 +96,10 @@ const config: ExpoConfig = {
+     // Reverse-DNS mirror of the production domain (oga.golf). Bundle ID
+     // is permanent once registered in App Store Connect — pick deliberately.
+-    bundleIdentifier: 'golf.oga.app',
++    bundleIdentifier: process.env.OGA_BUNDLE_ID ?? 'com.jgaleach.ogascratch',
+     // Sign in with Apple entitlement (#859). Requires BOTH this flag (injects
+     // com.apple.developer.applesignin) AND the 'expo-apple-authentication'
+     // plugin below — neither alone is sufficient.
+-    usesAppleSignIn: true,
++    // Off in this personal build: a free Apple ID can't sign the entitlement.
++    usesAppleSignIn: false,
+     // iOS app-icon variants (#499). SDK 52+ accepts an object form; light is
+     // the standard "o." mark, dark drops the paper background for iOS dark
+@@ -249,5 +261,4 @@ const config: ExpoConfig = {
+     'expo-font',
+     'expo-secure-store',
+-    'expo-apple-authentication',
+     [
+       // NSMotionUsageDescription for the step counter (CMPedometer, #1123). The
+@@ -289,3 +300,3 @@ const config: ExpoConfig = {
+ }
+ 
+-export default withKeepActivity(config)
++export default withoutAppleSignIn(withKeepActivity(config))
+diff --git a/apps/mobile/components/auth/OAuthButtons.tsx b/apps/mobile/components/auth/OAuthButtons.tsx
+index 8a33f549..f49ef96d 100644
+--- a/apps/mobile/components/auth/OAuthButtons.tsx
++++ b/apps/mobile/components/auth/OAuthButtons.tsx
+@@ -12,4 +12,7 @@ import { supabase } from '../../lib/supabase'
+ import { TYPE } from '../../lib/typography'
+ 
++// Off in this personal build: a free Apple ID can't sign the entitlement.
++const APPLE_SIGN_IN: boolean = false
++
+ // Official Google "G" logomark — required by Google's sign-in branding
+ // guidelines (recognizable multi-color mark, not a generic icon or
+@@ -141,5 +144,5 @@ export function OAuthButtons() {
+         </Text>
+       </Key>
+-      {Platform.OS === 'ios' && (
++      {APPLE_SIGN_IN && Platform.OS === 'ios' && (
+         <View pointerEvents={busy ? 'none' : 'auto'} style={{ opacity: busy ? 0.5 : 1 }}>
+           <AppleAuthentication.AppleAuthenticationButton
+diff --git a/apps/mobile/components/insights/StatsBody.tsx b/apps/mobile/components/insights/StatsBody.tsx
+index 489d6ca2..f1dee4a0 100644
+--- a/apps/mobile/components/insights/StatsBody.tsx
++++ b/apps/mobile/components/insights/StatsBody.tsx
+@@ -9,5 +9,5 @@ import {
+   clubDistanceStats,
+   computeDetailedStats,
+-  DEFAULT_HANDICAP,
++  SG_BENCHMARK_HANDICAP,
+   formatClubName,
+   formatShotCount,
+@@ -171,5 +171,5 @@ export function StatsBody() {
+     () =>
+       rounds.length > 0 && handicap !== undefined
+-        ? computeDetailedStats(rounds, handicap ?? DEFAULT_HANDICAP)
++        ? computeDetailedStats(rounds, SG_BENCHMARK_HANDICAP)
+         : null,
+     [rounds, handicap],
+@@ -228,6 +228,5 @@ export function StatsBody() {
+               {stats && <StandoutCallout sg={stats.sg} />}
+               <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, marginBottom: 12 }]}>
+-                Per 18 holes, {sgCoversPhrase(wholeRounds)}, against a{' '}
+-                {formatWholeHandicap(handicap ?? DEFAULT_HANDICAP)}-handicap.
++                Per 18 holes, {sgCoversPhrase(wholeRounds)}, against a scratch golfer.
+               </Text>
+               <SgTiles avgs={avgs} focus={focus} onFocus={setPicked} />
+diff --git a/apps/mobile/components/learn/articles/Benchmarks.tsx b/apps/mobile/components/learn/articles/Benchmarks.tsx
+index 60ac4d76..6a78d9b3 100644
+--- a/apps/mobile/components/learn/articles/Benchmarks.tsx
++++ b/apps/mobile/components/learn/articles/Benchmarks.tsx
+@@ -3,5 +3,5 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
+ import {
+   computeDetailedStats,
+-  DEFAULT_HANDICAP,
++  SG_BENCHMARK_HANDICAP,
+   type DetailedRound,
+   type DetailedStats,
+@@ -83,5 +83,5 @@ export function BenchmarksArticle() {
+     () =>
+       rounds.length > 0
+-        ? computeDetailedStats(rounds, handicap ?? DEFAULT_HANDICAP)
++        ? computeDetailedStats(rounds, SG_BENCHMARK_HANDICAP)
+         : null,
+     [rounds, handicap],
+diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
+index 38ea6a7f..20dcc9e7 100644
+--- a/apps/mobile/components/round/LiveRoundSession.tsx
++++ b/apps/mobile/components/round/LiveRoundSession.tsx
+@@ -361,5 +361,5 @@ export default function LiveRoundSession({
+     (!editMode && finalState.roundState === 'PLACE_BALL' && data.lastShotPutt && !data.lastShotHoled)
+   const { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap } = useHeroReadout({
+-    userId: user?.id, heroBall, pin: data.roundPin ?? data.storedPin, teeShot, unit, toDisplay,
++    heroBall, pin: data.roundPin ?? data.storedPin, teeShot, unit, toDisplay,
+     editMode, selected: activeShot?.captured, puttingLive: onGreenLive,
+   })
+diff --git a/apps/mobile/components/round/PastRoundMap.tsx b/apps/mobile/components/round/PastRoundMap.tsx
+index 430a027e..ed127cdd 100644
+--- a/apps/mobile/components/round/PastRoundMap.tsx
++++ b/apps/mobile/components/round/PastRoundMap.tsx
+@@ -2,5 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+ import { Alert, BackHandler, View } from 'react-native'
+ import {
+-  DEFAULT_HANDICAP,
++  SG_BENCHMARK_HANDICAP,
++  type LieType,
+   ballReadout,
+   formatClubLabel,
+@@ -710,5 +711,6 @@ export function PastRoundMap({
+     savedPuttFt: heroRow ? savedPuttFt(heroRow) : null,
+     teeShot: heroTee,
+-    handicap: handicap ?? DEFAULT_HANDICAP,
++    handicap: SG_BENCHMARK_HANDICAP,
++    lie: heroRow?.lie_type as LieType | null | undefined,
+   })
+   // PST-09: the hero ticks from the old value to the new one (260 ms); a step
+@@ -876,5 +878,5 @@ export function PastRoundMap({
+         emptyLabel={effectivePin ? 'no shot\nplaced yet' : undefined}
+         expected={expected}
+-        handicap={handicap}
++        handicap={SG_BENCHMARK_HANDICAP}
+         onPrev={() => goToHole(holeNumber - 1)}
+         onNext={() => goToHole(holeNumber + 1)}
+diff --git a/apps/mobile/components/round/coachSteps.ts b/apps/mobile/components/round/coachSteps.ts
+index 9c9e1a33..f188be4c 100644
+--- a/apps/mobile/components/round/coachSteps.ts
++++ b/apps/mobile/components/round/coachSteps.ts
+@@ -8,5 +8,5 @@ const hero: CoachStep = {
+   id: 'live.hero',
+   title: 'Distance to the pin',
+-  body: 'From your ball to the flag. Next to it: how many strokes a player at your handicap usually takes from here.',
++  body: 'From your ball to the flag. Next to it: how many strokes a scratch golfer usually takes from here.',
+ }
+ const holes: CoachStep = {
+@@ -118,5 +118,5 @@ export const PAST_CARD_STEPS: CoachStep[] = [
+     id: 'past.totals',
+     title: 'Score and strokes gained',
+-    body: 'Your score against par, and strokes gained against golfers of your handicap — then where they came from: off the tee, approach, around the green, putting.',
++    body: 'Your score against par, and strokes gained against a scratch golfer — then where they came from: off the tee, approach, around the green, putting.',
+   },
+   {
+@@ -142,5 +142,5 @@ export const PLAYED_HOLE_STEPS: CoachStep[] = [
+     id: hero.id,
+     title: 'The picked shot',
+-    body: 'Pick a shot with ‹ and › to see its distance to the pin, and how many strokes a player at your handicap usually takes from there.',
++    body: 'Pick a shot with ‹ and › to see its distance to the pin, and how many strokes a scratch golfer usually takes from there.',
+   },
+   card,
+diff --git a/apps/mobile/components/round/hooks/useHeroReadout.ts b/apps/mobile/components/round/hooks/useHeroReadout.ts
+index 2cab72b9..2e8c38da 100644
+--- a/apps/mobile/components/round/hooks/useHeroReadout.ts
++++ b/apps/mobile/components/round/hooks/useHeroReadout.ts
+@@ -1,14 +1,10 @@
+-import { useEffect, useMemo, useState } from 'react'
+-import { DEFAULT_HANDICAP, FEET_PER_YARD, ballReadout, isPuttShot, type DistanceUnit } from '@oga/core'
+-import { getProfile } from '@oga/supabase'
+-import { supabase } from '../../../lib/supabase'
+-import { offlineKeys, readCache } from '../../../lib/offlineCache'
++import { useMemo } from 'react'
++import { FEET_PER_YARD, SG_BENCHMARK_HANDICAP, ballReadout, isPuttShot, type DistanceUnit, type LieType } from '@oga/core'
+ import { distanceYards } from '../../../lib/maps'
+ import type { LatLng } from '../HoleMap.types'
+ 
+ // The live round's ball → pin readouts: the header hero, the putt length the
+-// dock saves, read against the player's handicap.
++// dock saves, read against scratch.
+ export function useHeroReadout({
+-  userId,
+   heroBall,
+   pin,
+@@ -20,5 +16,4 @@ export function useHeroReadout({
+   puttingLive,
+ }: {
+-  userId: string | undefined
+   heroBall: LatLng | null
+   pin: LatLng | null | undefined
+@@ -46,32 +41,4 @@ export function useHeroReadout({
+     ballToPinYards != null ? Math.round(ballToPinYards * FEET_PER_YARD) : null
+ 
+-  // Handicap for the live expected-strokes / SG readouts. Read once from the
+-  // canonical profiles.handicap_index (player-entered, refined by the web
+-  // round-complete recompute); falls back to DEFAULT_HANDICAP until it loads
+-  // or if unset (null here, so the hero caption says so). NOTE: mobile does not yet recompute the index after rounds —
+-  // it consumes whatever web/onboarding last wrote.
+-  // Without signal the fetch fails (or first waits out auth's refresh), so the
+-  // profile Home last saved on this phone answers first; the fetch, if it
+-  // lands, wins (#1850).
+-  const [handicap, setHandicap] = useState<number | null>(null)
+-  useEffect(() => {
+-    if (!userId) return
+-    let active = true
+-    let fetched = false
+-    const read = (data: unknown) => (data as { handicap_index?: number | null } | null)?.handicap_index
+-    readCache<unknown>(offlineKeys.homeProfile(userId)).then((saved) => {
+-      const idx = read(saved)
+-      if (active && !fetched && idx != null) setHandicap(idx)
+-    })
+-    getProfile(supabase, userId).then(({ data, error }) => {
+-      if (!active || error) return
+-      fetched = true
+-      setHandicap(read(data) ?? null)
+-    })
+-    return () => {
+-      active = false
+-    }
+-  }, [userId])
+-
+   // Header hero (§3): ball → pin with one decimal, in feet (or metres) while
+   // putting, plus expected strokes to hole out from there.
+@@ -80,7 +47,9 @@ export function useHeroReadout({
+   // A putt reads its saved length first (played-hole mode); a putt being played has none yet.
+   const savedPuttFt = editMode ? selected?.putt_distance_ft ?? null : null
++  // A played shot reads from its saved lie; a live ball has none yet (fairway).
++  const lie = editMode ? (selected?.lie_type as LieType | null | undefined) : null
+   const hero = useMemo(
+-    () => ballReadout({ toPinYards: ballToPinYards, putt: putting, savedPuttFt, teeShot, handicap: handicap ?? DEFAULT_HANDICAP }),
+-    [ballToPinYards, putting, savedPuttFt, teeShot, handicap],
++    () => ballReadout({ toPinYards: ballToPinYards, putt: putting, savedPuttFt, teeShot, handicap: SG_BENCHMARK_HANDICAP, lie }),
++    [ballToPinYards, putting, savedPuttFt, teeShot, lie],
+   )
+   const heroDistance = useMemo(() => {
+@@ -93,4 +62,4 @@ export function useHeroReadout({
+     return { value, unit: u }
+   }, [hero, unit, toDisplay])
+-  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap }
++  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap: SG_BENCHMARK_HANDICAP }
+ }
+diff --git a/apps/mobile/components/round/past/RoundScorecardTab.tsx b/apps/mobile/components/round/past/RoundScorecardTab.tsx
+index d30ebc2f..0d9e4a4f 100644
+--- a/apps/mobile/components/round/past/RoundScorecardTab.tsx
++++ b/apps/mobile/components/round/past/RoundScorecardTab.tsx
+@@ -194,5 +194,5 @@ export function RoundScorecardTab({
+           </Text>
+           <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 12, lineHeight: 15, color: P.ink, textAlign: 'right' }]}>
+-            strokes gained{handicap != null ? `\nvs a ${formatHandicapIndex(handicap)} handicap` : ''}
++            strokes gained{'\n'}vs scratch
+           </Text>
+         </View>
+diff --git a/apps/mobile/components/stats/StatsPreview.tsx b/apps/mobile/components/stats/StatsPreview.tsx
+index c8bc7df8..ce3d240b 100644
+--- a/apps/mobile/components/stats/StatsPreview.tsx
++++ b/apps/mobile/components/stats/StatsPreview.tsx
+@@ -72,5 +72,5 @@ export function StatsEmpty() {
+       </Text>
+       <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 21, color: P.inkDim, marginBottom: 16 }]}>
+-        Stats weighs every shot against golfers at your handicap, so you see where you lose strokes and where you win
++        Stats weighs every shot against a scratch golfer, so you see where you lose strokes and where you win
+         them back.
+       </Text>
+diff --git a/packages/core/src/finish-round.ts b/packages/core/src/finish-round.ts
+index af69372b..5128d8be 100644
+--- a/packages/core/src/finish-round.ts
++++ b/packages/core/src/finish-round.ts
+@@ -4,4 +4,5 @@ import { resolveCourseTee, resolveHole } from './hole-tees'
+ import { inferHoleStats } from './holeInference'
+ import { handicapHoleCount, obCount, playedRowsForDifferential } from './round'
++import { SG_BENCHMARK_HANDICAP } from './sg-scratch'
+ import { computeRoundSG, type RoundSGResult, type SGCategoryKey } from './sg'
+ import type { SGBreakdown } from './types'
+@@ -70,4 +71,5 @@ export interface FinishRoundInput {
+   /** rounds.hole_count. */
+   roundHoleCount: number | null | undefined
++  /** The player's real index, for the differential only. */
+   handicap: number
+ }
+@@ -87,5 +89,5 @@ export function finishRoundPlan(input: FinishRoundInput): FinishRoundPlan {
+   const repaired = repairStampedZeros(input.holeScores, input.shots)
+   const { holeScores, upserts } = inferHoleStatUpserts(repaired, holes, input.shots)
+-  const result = computeRoundSG({ holes, holeScores, shots: input.shots, handicap: input.handicap })
++  const result = computeRoundSG({ holes, holeScores, shots: input.shots, handicap: SG_BENCHMARK_HANDICAP })
+   const differential = roundDifferential({
+     tee,
+diff --git a/packages/core/src/helpContent.ts b/packages/core/src/helpContent.ts
+index 318d56c2..d9c4ece4 100644
+--- a/packages/core/src/helpContent.ts
++++ b/packages/core/src/helpContent.ts
+@@ -16,5 +16,5 @@ export const HELP_TOPICS = {
+     title: 'Reading your stats',
+     body:
+-      'Strokes gained compares each shot to what golfers of your handicap ' +
++      'Strokes gained compares each shot to what a scratch golfer ' +
+       'would average from the same spot. A positive number means you ' +
+       'gained strokes on the field; negative means you lost them. Use it to ' +
+diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
+index 14c9446e..961ad0b4 100644
+--- a/packages/core/src/index.ts
++++ b/packages/core/src/index.ts
+@@ -3,4 +3,5 @@ export * from './types'
+ export * from './units'
+ export * from './sg-baselines'
++export * from './sg-scratch'
+ export * from './putt-make'
+ export * from './sg-calculator'
+diff --git a/packages/core/src/sg-calculator.ts b/packages/core/src/sg-calculator.ts
+index 11005e86..ded05219 100644
+--- a/packages/core/src/sg-calculator.ts
++++ b/packages/core/src/sg-calculator.ts
+@@ -1,3 +1,3 @@
+-import { NEAR_GREEN_YARDS, type ShotCategory } from './constants'
++import { NEAR_GREEN_YARDS, type LieType, type ShotCategory } from './constants'
+ import {
+   APPROACH_BASELINES,
+@@ -8,4 +8,5 @@ import {
+   type HandicapBracket,
+ } from './sg-baselines'
++import { scratchExpectedOffGreen, scratchExpectedPutts } from './sg-scratch'
+ import { FEET_PER_YARD, haversineYards } from './units'
+ import type { SGBreakdown, Shot } from './types'
+@@ -67,6 +68,7 @@ export function expectedFromBall(
+   teeShot: boolean,
+   handicap: number,
++  lie?: LieType | null,
+ ): number | null {
+-  return getExpectedStrokes(startCategory(distanceYards, teeShot), Math.round(distanceYards), undefined, handicap)
++  return getExpectedStrokes(startCategory(distanceYards, teeShot), Math.round(distanceYards), undefined, handicap, lie)
+ }
+ 
+@@ -118,4 +120,6 @@ export function ballReadout(args: {
+   teeShot: boolean
+   handicap: number
++  /** The shot's saved lie, when it has one. */
++  lie?: LieType | null
+ }): BallReadout | null {
+   const { toPinYards: yards, putt, savedPuttFt, teeShot, handicap } = args
+@@ -125,5 +129,5 @@ export function ballReadout(args: {
+   }
+   if (yards == null) return null
+-  return { yards, puttFt: null, expected: expectedFromBall(yards, teeShot, handicap) }
++  return { yards, puttFt: null, expected: expectedFromBall(yards, teeShot, handicap, args.lie) }
+ }
+ 
+@@ -131,4 +135,9 @@ export function ballReadout(args: {
+ // between them (#1541): a 12.4 is 52% the 10 row and 48% the 15 row. Snapping
+ // graded a 12.4 as a 15 and moved every SG a whole bracket at 12.0 → 12.1.
++//
++// Scratch (0, or a plus index) reads the lie-aware table in sg-scratch.ts. The
++// other brackets are the old tables: distance only, and their putting is
++// tougher than a TOUR player's. Nothing in this build reads them for strokes
++// gained (SG_BENCHMARK_HANDICAP).
+ export function getExpectedStrokes(
+   category: ShotCategory,
+@@ -136,6 +145,12 @@ export function getExpectedStrokes(
+   distanceFt: number | undefined,
+   handicap: number,
++  lie?: LieType | null,
+ ): number | null {
+   if (!Number.isFinite(handicap)) return null
++  if (handicap <= 0) {
++    if (category === 'putting') return distanceFt === undefined ? null : scratchExpectedPutts(distanceFt)
++    if (distanceYards === undefined) return null
++    return scratchExpectedOffGreen(distanceYards, category === 'off_tee' ? 'tee' : lie)
++  }
+   const h = Math.min(30, Math.max(0, handicap))
+   const lo = Math.min(25, Math.floor(h / 5) * 5) as HandicapBracket
+@@ -231,15 +246,17 @@ export function perShotSG(
+   // replay after an OB or a penalty (water) keeps that shot's category (#1094,
+   // #1097) — a re-tee is a tee shot whatever its shot number or inferred lie.
+-  const starts: { category: ShotCategory; expected: number | null }[] = []
++  const starts: { category: ShotCategory; lie: LieType | undefined; expected: number | null }[] = []
+   for (let i = 0; i < shots.length; i++) {
+     const shot = shots[i]!
+     const prev = shots[i - 1]
+-    const category =
+-      (prev?.ob || prev?.penalty) && isReplayOf(prev, shot)
+-        ? starts[i - 1]!.category
+-        : getShotCategory(shot, shot.par, shot.shotNumber)
++    const replay = (prev?.ob || prev?.penalty) && isReplayOf(prev, shot)
++    const category = replay ? starts[i - 1]!.category : getShotCategory(shot, shot.par, shot.shotNumber)
++    // The hole's first shot is from the tee whatever its saved lie; a replay is
++    // from the lie it replays.
++    const lie = replay ? starts[i - 1]!.lie : shot.shotNumber === 1 ? 'tee' : shot.lieType
+     starts.push({
+       category,
+-      expected: getExpectedStrokes(category, shot.distanceToTarget, startDistanceFt(shot), handicap),
++      lie,
++      expected: getExpectedStrokes(category, shot.distanceToTarget, startDistanceFt(shot), handicap, lie),
+     })
+   }
+diff --git a/packages/core/src/sg-scratch.test.ts b/packages/core/src/sg-scratch.test.ts
+new file mode 100644
+index 00000000..8c27bc77
+--- /dev/null
++++ b/packages/core/src/sg-scratch.test.ts
+@@ -0,0 +1,85 @@
++import { describe, expect, it } from 'vitest'
++import { ballReadout, calculateRoundSG, getExpectedStrokes, perShotSG, type ShotWithContext } from './sg-calculator'
++import { TOUR_BY_LIE, TOUR_PUTTS, scratchExpectedOffGreen as off, scratchExpectedPutts as putts } from './sg-scratch'
++import { TOUR_MAKE_PERCENT } from './putt-make'
++import type { LieType } from './constants'
++
++function hole(lie: LieType, extra: Partial<ShotWithContext> = {}): ShotWithContext[] {
++  const base = { id: 's', holeScoreId: 'h', userId: 'u', par: 4, penalty: false, ob: false, isLastShot: false }
++  return [
++    { ...base, shotNumber: 1, lieType: 'tee', distanceToTarget: 400 },
++    { ...base, shotNumber: 2, lieType: lie, distanceToTarget: 150, ...extra },
++    { ...base, shotNumber: 3, lieType: 'green', distanceToTarget: 7, puttDistanceFt: 20 },
++    { ...base, shotNumber: 4, lieType: 'green', distanceToTarget: 1, puttDistanceFt: 2, puttResult: 'made', isLastShot: true },
++  ] as ShotWithContext[]
++}
++const sg = (lie: LieType) => calculateRoundSG(hole(lie), 0)
++
++describe('the lie moves strokes gained', () => {
++  it('a worse lie takes from the drive exactly what it gives the next shot', () => {
++    const fairway = sg('fairway')
++    for (const lie of ['rough', 'sand', 'recovery'] as const) {
++      const s = sg(lie)
++      const cost = off(150, lie)! - off(150, 'fairway')!
++      expect(cost).toBeGreaterThan(0.2)
++      expect(fairway.offTee - s.offTee).toBeCloseTo(cost, 9)
++      expect(s.approach - fairway.approach).toBeCloseTo(cost, 9)
++      expect(s.total).toBeCloseTo(fairway.total, 9)
++    }
++  })
++  it('the hole total is expected strokes from the tee less the score', () => {
++    expect(sg('rough').total).toBeCloseTo(off(400, 'tee')! - 4, 9)
++  })
++  it('chips read their lie too', () => {
++    expect(getExpectedStrokes('around_green', 20, undefined, 0, 'rough')!).toBeGreaterThan(getExpectedStrokes('around_green', 20, undefined, 0, 'fairway')!)
++  })
++  it('the first shot is a tee shot whatever lie was saved', () => {
++    const shots = hole('fairway')
++    shots[0]!.lieType = 'rough'
++    expect(calculateRoundSG(shots, 0).offTee).toBeCloseTo(sg('fairway').offTee, 9)
++  })
++  it('a stroke-and-distance replay costs exactly 2 from any lie', () => {
++    const a = hole('sand', { ob: true })
++    const replay = { ...a[1]!, ob: false, shotNumber: 3, lieType: 'rough' } as ShotWithContext
++    expect(perShotSG([a[0]!, a[1]!, replay, { ...a[2]!, shotNumber: 4 }, { ...a[3]!, shotNumber: 5 }], 0)[1]!.sg).toBeCloseTo(-2, 9)
++  })
++  it('the map readout uses the saved lie', () => {
++    const read = (lie: LieType | null) => ballReadout({ toPinYards: 150, putt: false, savedPuttFt: null, teeShot: false, handicap: 0, lie })!.expected!
++    expect(read('recovery')).toBeCloseTo(off(150, 'recovery')!, 9)
++    expect(read(null)).toBeCloseTo(off(150, 'fairway')!, 9)
++  })
++})
++
++describe('the scratch table makes sense', () => {
++  it('has every published row', () => {
++    for (const lie of ['fairway', 'rough', 'sand', 'recovery'] as const) expect(Object.keys(TOUR_BY_LIE[lie])).toHaveLength(35)
++    expect(Object.keys(TOUR_BY_LIE.tee)).toHaveLength(26)
++  })
++  it('scratch is never better than the TOUR', () => {
++    for (const lie of ['fairway', 'rough', 'sand', 'recovery', 'tee'] as const)
++      for (const [d, v] of Object.entries(TOUR_BY_LIE[lie])) expect(off(Number(d), lie)!).toBeGreaterThan(v!)
++    for (const [d, v] of Object.entries(TOUR_PUTTS)) expect(putts(Number(d))!).toBeGreaterThanOrEqual(v)
++  })
++  it('expected putts are at least 2 minus the TOUR make rate', () => {
++    for (const [d, pct] of Object.entries(TOUR_MAKE_PERCENT)) expect(putts(Number(d))!).toBeGreaterThanOrEqual(2 - pct / 100 - 0.011)
++  })
++  it('longer putts and fairway shots never get easier', () => {
++    for (let f = 1; f < 90; f++) expect(putts(f + 1)!).toBeGreaterThanOrEqual(putts(f)!)
++    for (let y = 10; y < 600; y++) expect(off(y + 1, 'fairway')!).toBeGreaterThanOrEqual(off(y, 'fairway')!)
++  })
++  it('a typical 18 holes comes out about 5.4 strokes behind the TOUR', () => {
++    const holes = [...[140, 165, 180, 205], ...[340, 360, 380, 390, 400, 410, 420, 430, 440, 460], ...[500, 520, 530, 550]]
++    const gap = holes.reduce((n, y) => n + off(y, 'fairway')! - tour(y), 0)
++    expect(gap).toBeGreaterThan(5)
++    expect(gap).toBeLessThan(5.9)
++  })
++  it('a missing distance gives no value, not NaN', () => {
++    expect(off(NaN, 'rough')).toBeNull()
++    expect(putts(NaN)).toBeNull()
++  })
++})
++function tour(y: number): number {
++  const t = TOUR_BY_LIE.fairway
++  const lo = Math.floor(y / 20) * 20
++  return t[lo]! + ((y - lo) / 20) * ((t[lo + 20] ?? t[lo]!) - t[lo]!)
++}
+diff --git a/packages/core/src/sg-scratch.ts b/packages/core/src/sg-scratch.ts
+new file mode 100644
+index 00000000..41cfebf6
+--- /dev/null
++++ b/packages/core/src/sg-scratch.ts
+@@ -0,0 +1,75 @@
++// Expected strokes to hole out for a SCRATCH golfer, by lie and distance.
++//
++// Measured part: the PGA TOUR averages in Broadie, "Assessing Golfer
++// Performance on the PGA TOUR", Interfaces 42(2) 2012, Table B.1 (tee, fairway,
++// rough, sand, recovery), and the published TOUR expected-putts curve.
++//
++// Modelled part: how much worse scratch is than the TOUR from the same spot
++// (SCRATCH_GAP_*). No open table gives that by lie, so:
++//  - off the green the gap is set so an 18-hole round adds up to the ~5.4
++//    strokes between a TOUR player and scratch (Every Shot Counts, 2014);
++//  - on the green it follows the difference in one-putt rates reported from the
++//    same book (6 ft 66% v 55%, 10 ft 40% v 33%, 20 ft about 1 point), plus a
++//    small allowance for three-putts from long range.
++// The cost of a lie (rough v fairway etc.) is the TOUR's: an assumption.
++import type { LieType } from './constants'
++import { interpolateBaseline } from './sg-baselines'
++
++/** Strokes gained is always measured against scratch in this build. The
++ *  player's real index is still used for the handicap differential. */
++export const SG_BENCHMARK_HANDICAP = 0
++
++type Lie = 'tee' | 'fairway' | 'rough' | 'sand' | 'recovery'
++
++const table = (yards: number[], values: number[]): Record<number, number> =>
++  Object.fromEntries(yards.map((y, i) => [y, values[i]!]))
++
++const SHORT = [10, 20, 30, 40, 50, 60, 70, 80, 90]
++const LONG = Array.from({ length: 26 }, (_, i) => 100 + i * 20)
++const ALL = [...SHORT, ...LONG]
++
++export const TOUR_BY_LIE: Record<Lie, Record<number, number>> = {
++  tee: table(LONG, [2.92, 2.99, 2.97, 2.99, 3.05, 3.12, 3.17, 3.25, 3.45, 3.65, 3.71, 3.79, 3.86, 3.92, 3.96, 3.99, 4.02, 4.08, 4.17, 4.28, 4.41, 4.54, 4.65, 4.74, 4.79, 4.82]),
++  fairway: table(ALL, [2.18, 2.4, 2.52, 2.6, 2.66, 2.7, 2.72, 2.75, 2.77, 2.8, 2.85, 2.91, 2.98, 3.08, 3.19, 3.32, 3.45, 3.58, 3.69, 3.78, 3.84, 3.88, 3.95, 4.03, 4.11, 4.19, 4.27, 4.34, 4.42, 4.5, 4.58, 4.66, 4.74, 4.82, 4.89]),
++  rough: table(ALL, [2.34, 2.59, 2.7, 2.78, 2.87, 2.91, 2.93, 2.96, 2.99, 3.02, 3.08, 3.15, 3.23, 3.31, 3.42, 3.53, 3.64, 3.74, 3.83, 3.9, 3.95, 4.02, 4.11, 4.21, 4.3, 4.4, 4.49, 4.58, 4.68, 4.77, 4.87, 4.96, 5.06, 5.15, 5.25]),
++  sand: table(ALL, [2.43, 2.53, 2.66, 2.82, 2.92, 3.15, 3.21, 3.24, 3.24, 3.23, 3.21, 3.22, 3.28, 3.4, 3.55, 3.7, 3.84, 3.93, 4.0, 4.04, 4.12, 4.26, 4.41, 4.55, 4.69, 4.83, 4.97, 5.11, 5.25, 5.4, 5.54, 5.68, 5.82, 5.96, 6.1]),
++  recovery: table(ALL, [3.45, 3.51, 3.57, 3.71, 3.79, 3.83, 3.84, 3.84, 3.82, 3.8, 3.78, 3.8, 3.81, 3.82, 3.87, 3.92, 3.97, 4.03, 4.1, 4.2, 4.31, 4.44, 4.56, 4.66, 4.75, 4.84, 4.94, 5.03, 5.13, 5.22, 5.32, 5.41, 5.51, 5.6, 5.7]),
++}
++
++export const TOUR_PUTTS: Record<number, number> = {
++  1: 1.0, 2: 1.01, 3: 1.04, 4: 1.13, 5: 1.23, 6: 1.34, 7: 1.42, 8: 1.5, 9: 1.56, 10: 1.61,
++  15: 1.78, 20: 1.87, 30: 1.98, 40: 2.06, 50: 2.14, 60: 2.21, 90: 2.4,
++}
++
++const SCRATCH_GAP_YARDS: Record<number, number> = {
++  10: 0.07, 30: 0.1, 50: 0.11, 100: 0.15, 170: 0.2, 400: 0.3, 520: 0.4, 600: 0.44,
++}
++const SCRATCH_GAP_FEET: Record<number, number> = {
++  1: 0, 2: 0.01, 3: 0.03, 4: 0.06, 5: 0.09, 6: 0.11, 8: 0.09, 10: 0.075, 15: 0.04, 20: 0.03,
++  30: 0.045, 40: 0.065, 50: 0.085, 60: 0.1, 90: 0.14,
++}
++
++// Fringe has no published column: it plays close to fairway. An unset lie reads
++// as fairway, as the app did for every lie before.
++function tableFor(lie: LieType | null | undefined): Lie {
++  return lie === 'tee' || lie === 'rough' || lie === 'sand' || lie === 'recovery' ? lie : 'fairway'
++}
++
++/** Scratch expected strokes from off the green; null for a non-finite distance. */
++export function scratchExpectedOffGreen(yards: number, lie: LieType | null | undefined): number | null {
++  const gap = interpolateBaseline(SCRATCH_GAP_YARDS, yards)
++  if (gap == null) return null
++  const key = tableFor(lie)
++  // The tee column starts at 100 yd; a shorter par 3 follows the fairway curve down.
++  const tour =
++    key === 'tee' && yards < 100
++      ? interpolateBaseline(TOUR_BY_LIE.fairway, yards)! + TOUR_BY_LIE.tee[100]! - TOUR_BY_LIE.fairway[100]!
++      : interpolateBaseline(TOUR_BY_LIE[key], yards)!
++  return tour + gap
++}
++
++/** Scratch expected putts; null for a non-finite distance. */
++export function scratchExpectedPutts(feet: number): number | null {
++  const tour = interpolateBaseline(TOUR_PUTTS, feet)
++  return tour == null ? null : tour + interpolateBaseline(SCRATCH_GAP_FEET, feet)!
++}
