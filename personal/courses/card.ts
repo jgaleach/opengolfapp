@@ -136,3 +136,23 @@ export function golfCourseApiCard(raw: Raw): Card | null {
   tees.sort((a, b) => (b.yards ?? 0) - (a.yards ?? 0))
   return { source: 'GolfCourseAPI', label: [raw.club_name, raw.course_name].filter(Boolean).join(' - '), holes: tees[0]!.holes, tees }
 }
+
+/** Holes along the edge can sit just outside the drawn boundary. For each number
+ *  missing from the course's own holes, take the one that joins on: it starts by
+ *  the green before, or ends by the tee after. */
+export function fillGaps<T extends { ref: number; tee: LatLng; pin: LatLng }>(own: T[], others: T[], reachKm = 0.25): T[] {
+  const out = [...own]
+  let added = true
+  while (added) {
+    added = false
+    for (let n = 1; n <= 18; n++) {
+      if (out.some((h) => h.ref === n)) continue
+      const joins = others.filter((h) => h.ref === n).map((h) => {
+        const d = [...out.filter((o) => o.ref === n - 1).map((o) => km(o.pin, h.tee)), ...out.filter((o) => o.ref === n + 1).map((o) => km(h.pin, o.tee))]
+        return { h, d: Math.min(Infinity, ...d) }
+      }).filter((x) => x.d <= reachKm).sort((a, b) => a.d - b.d)
+      if (joins[0]) { out.push(joins[0].h); added = true }
+    }
+  }
+  return out
+}

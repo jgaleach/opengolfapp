@@ -11,7 +11,7 @@
 import { appendFileSync } from 'node:fs'
 import { osmGreenMap } from '@oga/core'
 import { centroid, createOgaServiceClient, fetchOverpass, matchHoles, parseElements, upsertCourse, upsertMatchedHoles, upsertOsmGreenMaps } from '@oga/supabase'
-import { finalHoles, golfCourseApiCard, km, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type LatLng, type MapHole } from './card'
+import { fillGaps, finalHoles, golfCourseApiCard, km, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type LatLng, type MapHole } from './card'
 
 type Raw = Record<string, any>
 const HOME: LatLng = { lat: 55.907, lng: -3.2965 } // Baberton: breaks ties between names
@@ -92,7 +92,10 @@ export async function importCourse(db: any, asked: string, typed: number[] | nul
   const mid = (h: { teeFromHole: { lat: number; lon: number }; pinFromHole: { lat: number; lon: number } }) => ({ lat: (h.teeFromHole.lat + h.pinFromHole.lat) / 2, lng: (h.teeFromHole.lon + h.pinFromHole.lon) / 2 })
   if (rings) {
     const own = parsed.holes.filter((h) => inside(mid(h), rings))
-    if (own.length >= 9) parsed.holes = own
+    if (own.length >= 9) {
+      const ends = (h: (typeof own)[number]) => ({ h, ref: h.ref, tee: { lat: h.teeFromHole.lat, lng: h.teeFromHole.lon }, pin: { lat: h.pinFromHole.lat, lng: h.pinFromHole.lon } })
+      parsed.holes = fillGaps(own.map(ends), parsed.holes.filter((h) => !own.includes(h)).map(ends)).map((x) => x.h)
+    }
   }
   const { matched, dedupedRefs } = matchHoles(parsed, { lat: place.at.lat, lon: place.at.lng })
   if (matched.length === 0) throw new Error(`found ${place.name}, but its holes aren't drawn on OpenStreetMap`)
@@ -135,6 +138,9 @@ export async function importCourse(db: any, asked: string, typed: number[] | nul
   if (typed && matched.some((m) => m.ref > typed.length)) throw new Error('fewer pars typed than the course has holes')
   const holes = finalHoles(map, typed, pick?.card ?? null)
   const estimated = holes.some((h) => h.source === 'inferred')
+  const differ = pick && !typed ? holes.filter((h) => parTag.has(h.ref) && parTag.get(h.ref) !== h.par) : []
+  if (differ.length) notes.push(`The map gives a different par on hole ${differ.map((h) => `${h.ref} (${parTag.get(h.ref)}, card ${h.par})`).join(', ')}. The card was used; check it.`)
+  else if (pick && !typed && parTag.size === holes.length) notes.push('The map, a separate source, has the same par on every hole.')
 
   // Save. A course already here keeps its name, so a re-import never makes a second one.
   const middle = centroid(matched.flatMap((h) => [h.tee, h.pin]))
@@ -175,7 +181,7 @@ export async function importCourse(db: any, asked: string, typed: number[] | nul
 
   const total = holes.reduce((n, h) => n + h.par, 0)
   const from = typed ? 'typed in' : pick ? `${pick.card.source} (${pick.card.label})` : estimated ? 'GUESSED from the length of each hole' : 'the map'
-  say(`## ${estimated ? '⚠️' : '✅'} ${here?.name ?? place.name}: ${holes.length} holes, par ${total}`)
+  say(`## ${estimated || missing.length || differ.length ? '⚠️' : '✅'} ${here?.name ?? place.name}: ${holes.length} holes, par ${total}`)
   say(`Pars: **${from}**${estimated ? '. Run this again with the pars from the card.' : ''}\n`)
   say(`| Hole | ${holes.map((h) => h.ref).join(' | ')} |\n|${'---|'.repeat(holes.length + 1)}\n| Par | ${holes.map((h) => h.par).join(' | ')} |\n| Index | ${holes.map((h) => h.si ?? '-').join(' | ')} |\n| Yards | ${holes.map((h) => h.yards ?? '-').join(' | ')} |\n`)
   if (pick?.card.tees.length) say(`Tees: ${pick.card.tees.map((t) => `${t.name} (${t.yards ?? '?'} yd, ${t.rating ?? '?'}/${t.slope ?? '?'})`).join(', ')}\n`)

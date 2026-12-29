@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finalHoles, fitCard, golfCourseApiCard, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type MapHole } from './card'
+import { fillGaps, finalHoles, fitCard, golfCourseApiCard, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type MapHole } from './card'
 const HOME = { lat: 55.907, lng: -3.2965 }
 // Lengths OpenStreetMap gives for Baberton, holes 1-14 as imported; 15-18 from the yellow card.
 const YARDS = [252, 491, 357, 292, 217, 350, 375, 163, 289, 330, 199, 455, 383, 108, 455, 415, 155, 375]
@@ -66,5 +66,16 @@ describe('reading the sources', () => {
     expect(c.tees.map((t) => t.name)).toEqual(['White', 'Yellow'])
     expect(c.holes[1]).toEqual({ number: 2, par: 5, yards: 491, si: 2 })
     expect(c.tees[1]!.holes[0]!.si).toBeNull()
+  })
+})
+
+describe('fillGaps', () => {
+  const h = (ref: number, a: number, b: number, tag = '') => ({ ref, tee: { lat: 56, lng: a }, pin: { lat: 56, lng: b }, tag })
+  it('adds edge holes that join on, not a neighbour with the same number', () => {
+    const own = [h(1, 0, 0.005), h(4, 0.018, 0.022)]
+    const others = [h(2, 0.006, 0.011, 'ours'), h(2, 0.05, 0.055, 'theirs'), h(3, 0.012, 0.017, 'ours'), h(9, 0.09, 0.1, 'theirs'), h(1, 0.001, 0.004, 'theirs')]
+    const got = fillGaps(own, others)
+    expect(got.map((x) => x.ref).sort()).toEqual([1, 2, 3, 4])
+    expect(got.some((x) => x.tag === 'theirs')).toBe(false)
   })
 })
