@@ -70,14 +70,19 @@ codesign --verify --deep --strict "$APP" || stop "The signature didn't check out
 
 # 4. Install.
 echo "3/4  Looking for your iPhone…"
-xcrun devicectl list devices --json-output "$WORK/devices.json" >/dev/null 2>&1 || true
-DEVICE="${OGA_DEVICE:-$(python3 - "$WORK/devices.json" <<'P'
-import json, sys
+xcrun devicectl list devices --json-output "$WORK/devices.json" >"$WORK/devices.txt" 2>/dev/null || true
+# Real iPhones only: newer Xcodes list simulated ones too.
+DEVICE="${OGA_DEVICE:-$(python3 - "$WORK/devices.json" "$WORK/devices.txt" <<'P'
+import json, re, sys
 try: ds = json.load(open(sys.argv[1]))["result"]["devices"]
 except Exception: ds = []
-phones = [d for d in ds if d.get("hardwareProperties", {}).get("deviceType") == "iPhone"
-          and d.get("connectionProperties", {}).get("pairingState") == "paired"]
-if len(phones) == 1: print(phones[0]["identifier"])
+ids = [d["identifier"] for d in ds if d.get("hardwareProperties", {}).get("deviceType") == "iPhone"
+       and d.get("hardwareProperties", {}).get("reality", "physical") == "physical"
+       and d.get("connectionProperties", {}).get("pairingState") == "paired"]
+if len(ids) != 1:  # the printed table, in case the file's layout has changed
+    rows = [l for l in open(sys.argv[2]) if "iPhone" in l and "simulated" not in l and "unavailable" not in l]
+    ids = [m[0] for m in (re.findall(r"[0-9A-F]{8}-(?:[0-9A-F]{16}|[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})", l) for l in rows) if m]
+if len(ids) == 1: print(ids[0])
 P
 )}"
 [ -n "$DEVICE" ] || { xcrun devicectl list devices || true; stop "Connect and unlock your iPhone. If more than one is listed, run: OGA_DEVICE=<identifier> bash $0"; }

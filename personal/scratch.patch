@@ -2,13 +2,15 @@ diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
 index b28a197e..49d1a304 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
-@@ -1,4 +1,4 @@
+@@ -1,5 +1,5 @@
  import type { ExpoConfig } from 'expo/config'
 -import { AndroidConfig, withAndroidManifest, type ConfigPlugin } from 'expo/config-plugins'
 +import { AndroidConfig, withAndroidManifest, withEntitlementsPlist, type ConfigPlugin } from 'expo/config-plugins'
  
  // Android recreates the Activity on a config change the manifest doesn't
-@@ -17,8 +17,16 @@ const withKeepActivity: ConfigPlugin = (cfg) =>
+ // declare. Expo's template declares uiMode (dark mode) and orientation but not
+@@ -16,10 +16,18 @@ const withKeepActivity: ConfigPlugin = (cfg) =>
+     return c
    })
  
 +// expo-apple-authentication adds the Sign in with Apple entitlement by being
@@ -26,7 +28,9 @@ index b28a197e..49d1a304 100644
 +  name: 'OGA Scratch',
    slug: 'oga',
    scheme: 'oga',
-@@ -53,4 +61,7 @@ const config: ExpoConfig = {
+   // This is the MOBILE STORE version and it is load-bearing: runtimeVersion
+@@ -52,6 +60,9 @@ const config: ExpoConfig = {
+   // submitted + approved once before OTA is live (the already-shipped store
    // build has no updates runtime).
    updates: {
 +    // Personal build: never fetch the official app's updates over this one.
@@ -34,7 +38,9 @@ index b28a197e..49d1a304 100644
 +    checkAutomatically: 'NEVER',
      url: 'https://u.expo.dev/f852bb53-02fc-46a1-b509-4b2170cb6d84',
    },
-@@ -85,9 +96,10 @@ const config: ExpoConfig = {
+   // `appVersion`, NOT `fingerprint`. The fingerprint policy makes EAS recompute
+@@ -84,11 +95,12 @@ const config: ExpoConfig = {
+   ios: {
      // Reverse-DNS mirror of the production domain (oga.golf). Bundle ID
      // is permanent once registered in App Store Connect — pick deliberately.
 -    bundleIdentifier: 'golf.oga.app',
@@ -47,13 +53,17 @@ index b28a197e..49d1a304 100644
 +    usesAppleSignIn: false,
      // iOS app-icon variants (#499). SDK 52+ accepts an object form; light is
      // the standard "o." mark, dark drops the paper background for iOS dark
-@@ -249,5 +261,4 @@ const config: ExpoConfig = {
+     // appearance, tinted is the monochrome grayscale Apple recolors. All three
+@@ -248,7 +260,6 @@ const config: ExpoConfig = {
+     ],
      'expo-font',
      'expo-secure-store',
 -    'expo-apple-authentication',
      [
        // NSMotionUsageDescription for the step counter (CMPedometer, #1123). The
-@@ -289,3 +300,3 @@ const config: ExpoConfig = {
+       // raise-to-wake accelerometer (#1546) needs no permission on either platform.
+@@ -288,4 +299,4 @@ const config: ExpoConfig = {
+   },
  }
  
 -export default withKeepActivity(config)
@@ -62,7 +72,8 @@ diff --git a/apps/mobile/components/auth/OAuthButtons.tsx b/apps/mobile/componen
 index 8a33f549..f49ef96d 100644
 --- a/apps/mobile/components/auth/OAuthButtons.tsx
 +++ b/apps/mobile/components/auth/OAuthButtons.tsx
-@@ -12,4 +12,7 @@ import { supabase } from '../../lib/supabase'
+@@ -11,6 +11,9 @@ import { FONT_CAP, P } from '../paper/tokens'
+ import { supabase } from '../../lib/supabase'
  import { TYPE } from '../../lib/typography'
  
 +// Off in this personal build: a free Apple ID can't sign the entitlement.
@@ -70,32 +81,40 @@ index 8a33f549..f49ef96d 100644
 +
  // Official Google "G" logomark — required by Google's sign-in branding
  // guidelines (recognizable multi-color mark, not a generic icon or
-@@ -141,5 +144,5 @@ export function OAuthButtons() {
+ // wordmark substitute). Same path data/colors as the web button
+@@ -140,7 +143,7 @@ export function OAuthButtons() {
+           Continue with Google
          </Text>
        </Key>
 -      {Platform.OS === 'ios' && (
 +      {APPLE_SIGN_IN && Platform.OS === 'ios' && (
          <View pointerEvents={busy ? 'none' : 'auto'} style={{ opacity: busy ? 0.5 : 1 }}>
            <AppleAuthentication.AppleAuthenticationButton
+             buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
 diff --git a/apps/mobile/components/insights/StatsBody.tsx b/apps/mobile/components/insights/StatsBody.tsx
 index 489d6ca2..f1dee4a0 100644
 --- a/apps/mobile/components/insights/StatsBody.tsx
 +++ b/apps/mobile/components/insights/StatsBody.tsx
-@@ -9,5 +9,5 @@ import {
+@@ -8,7 +8,7 @@ import { ScrollView } from 'react-native-gesture-handler'
+ import {
    clubDistanceStats,
    computeDetailedStats,
 -  DEFAULT_HANDICAP,
 +  SG_BENCHMARK_HANDICAP,
    formatClubName,
    formatShotCount,
-@@ -171,5 +171,5 @@ export function StatsBody() {
+   formatEnumLabel,
+@@ -170,7 +170,7 @@ export function StatsBody() {
+   const stats: DetailedStats | null = useMemo(
      () =>
        rounds.length > 0 && handicap !== undefined
 -        ? computeDetailedStats(rounds, handicap ?? DEFAULT_HANDICAP)
 +        ? computeDetailedStats(rounds, SG_BENCHMARK_HANDICAP)
          : null,
      [rounds, handicap],
-@@ -228,6 +228,5 @@ export function StatsBody() {
+   )
+@@ -227,8 +227,7 @@ export function StatsBody() {
+             <Section title="Strokes gained">
                {stats && <StandoutCallout sg={stats.sg} />}
                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, marginBottom: 12 }]}>
 -                Per 18 holes, {sgCoversPhrase(wholeRounds)}, against a{' '}
@@ -103,40 +122,114 @@ index 489d6ca2..f1dee4a0 100644
 +                Per 18 holes, {sgCoversPhrase(wholeRounds)}, against a scratch golfer.
                </Text>
                <SgTiles avgs={avgs} focus={focus} onFocus={setPicked} />
+             </Section>
 diff --git a/apps/mobile/components/learn/articles/Benchmarks.tsx b/apps/mobile/components/learn/articles/Benchmarks.tsx
 index 60ac4d76..6a78d9b3 100644
 --- a/apps/mobile/components/learn/articles/Benchmarks.tsx
 +++ b/apps/mobile/components/learn/articles/Benchmarks.tsx
-@@ -3,5 +3,5 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
+@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
+ import { Pressable, ScrollView, Text, View } from 'react-native'
  import {
    computeDetailedStats,
 -  DEFAULT_HANDICAP,
 +  SG_BENCHMARK_HANDICAP,
    type DetailedRound,
    type DetailedStats,
-@@ -83,5 +83,5 @@ export function BenchmarksArticle() {
+   FEET_PER_YARD,
+@@ -82,7 +82,7 @@ export function BenchmarksArticle() {
+   const me: DetailedStats | null = useMemo(
      () =>
        rounds.length > 0
 -        ? computeDetailedStats(rounds, handicap ?? DEFAULT_HANDICAP)
 +        ? computeDetailedStats(rounds, SG_BENCHMARK_HANDICAP)
          : null,
      [rounds, handicap],
+   )
+diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
+index 5f5b448c..14062fa3 100644
+--- a/apps/mobile/components/round/HoleMap.tsx
++++ b/apps/mobile/components/round/HoleMap.tsx
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import { haptic } from '../../lib/haptics'
+-import { View } from 'react-native'
++import { Text, View } from 'react-native'
+ import Mapbox from '@rnmapbox/maps'
+ import {
+   aimPlateSpot,
+@@ -16,6 +16,7 @@ import {
+ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+ import { runOnJS, useReducedMotion } from 'react-native-reanimated'
+ import { distanceYards, ensureMapboxInitialized } from '../../lib/maps'
++import { ESRI, SATELLITE } from '../../lib/satellite'
+ import { useUnits } from '../../hooks/useUnits'
+ import { Marker } from './markers/Marker'
+ import { P } from '../paper/tokens'
+@@ -550,7 +551,7 @@ export function HoleMap({
+         <Mapbox.MapView
+           ref={mapViewRef}
+           style={{ flex: 1 }}
+-          styleURL={Mapbox.StyleURL.Satellite}
++          styleURL={SATELLITE}
+           // Off by default it's on — the scale bar reads like a stray
+           // overlay on the satellite HUD and gets mistaken for the
+           // dispersion arc. Attribution/logo stay (Mapbox ToS).
+@@ -846,6 +847,15 @@ export function HoleMap({
+             <ObCallout at={lastShot} onPress={obCallout.onPress} busy={obCallout.busy} onWidth={setObPillWidth} />
+           )}
+         </Mapbox.MapView>
++        {ESRI && (
++          // Esri's terms: name them on the map. Beside the Mapbox logo.
++          <Text
++            pointerEvents="none"
++            style={[{ position: 'absolute', left: 104, fontSize: 10, color: '#fff', opacity: 0.8 }, ornamentsTop ? { top: 13 } : { bottom: 12 }]}
++          >
++            Powered by Esri
++          </Text>
++        )}
+         <WayfinderLayer
+           feed={wayfinderFeed}
+           mapViewRef={mapViewRef}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
 index 38ea6a7f..20dcc9e7 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -361,5 +361,5 @@ export default function LiveRoundSession({
+@@ -360,7 +360,7 @@ export default function LiveRoundSession({
+   const onGreenLive = finalState.roundState === 'PUTTING' ||
      (!editMode && finalState.roundState === 'PLACE_BALL' && data.lastShotPutt && !data.lastShotHoled)
    const { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap } = useHeroReadout({
 -    userId: user?.id, heroBall, pin: data.roundPin ?? data.storedPin, teeShot, unit, toDisplay,
 +    heroBall, pin: data.roundPin ?? data.storedPin, teeShot, unit, toDisplay,
      editMode, selected: activeShot?.captured, puttingLive: onGreenLive,
    })
+ 
+diff --git a/apps/mobile/components/round/Magnifier.tsx b/apps/mobile/components/round/Magnifier.tsx
+index 44ef0643..e57c9df4 100644
+--- a/apps/mobile/components/round/Magnifier.tsx
++++ b/apps/mobile/components/round/Magnifier.tsx
+@@ -13,6 +13,7 @@ import Mapbox from '@rnmapbox/maps'
+ import { placeLoupe, type ScreenBox, type ScreenPt } from '@oga/core'
+ import type { LatLng } from './HoleMap.types'
+ import { P } from '../paper/tokens'
++import { SATELLITE } from '../../lib/satellite'
+ 
+ const LOUPE = 130
+ const R = LOUPE / 2
+@@ -168,7 +169,7 @@ export const Magnifier = forwardRef<
+     >
+       <Mapbox.MapView
+         style={{ flex: 1 }}
+-        styleURL={Mapbox.StyleURL.Satellite}
++        styleURL={SATELLITE}
+         // TextureView, so the circle clips it (a GLSurfaceView ignores the parent's radius).
+         surfaceView={false}
+         scrollEnabled={false}
 diff --git a/apps/mobile/components/round/PastRoundMap.tsx b/apps/mobile/components/round/PastRoundMap.tsx
 index 430a027e..ed127cdd 100644
 --- a/apps/mobile/components/round/PastRoundMap.tsx
 +++ b/apps/mobile/components/round/PastRoundMap.tsx
-@@ -2,5 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+@@ -1,7 +1,8 @@
+ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  import { Alert, BackHandler, View } from 'react-native'
  import {
 -  DEFAULT_HANDICAP,
@@ -144,7 +237,9 @@ index 430a027e..ed127cdd 100644
 +  type LieType,
    ballReadout,
    formatClubLabel,
-@@ -710,5 +711,6 @@ export function PastRoundMap({
+   formatDistance,
+@@ -709,7 +710,8 @@ export function PastRoundMap({
+     putt: isPuttShot(heroRow?.lie_type ?? null),
      savedPuttFt: heroRow ? savedPuttFt(heroRow) : null,
      teeShot: heroTee,
 -    handicap: handicap ?? DEFAULT_HANDICAP,
@@ -152,43 +247,73 @@ index 430a027e..ed127cdd 100644
 +    lie: heroRow?.lie_type as LieType | null | undefined,
    })
    // PST-09: the hero ticks from the old value to the new one (260 ms); a step
-@@ -876,5 +878,5 @@ export function PastRoundMap({
+   // between feet and yards shows the new value at once (snapKey).
+@@ -875,7 +877,7 @@ export function PastRoundMap({
+         distance={heroDistance}
          emptyLabel={effectivePin ? 'no shot\nplaced yet' : undefined}
          expected={expected}
 -        handicap={handicap}
 +        handicap={SG_BENCHMARK_HANDICAP}
          onPrev={() => goToHole(holeNumber - 1)}
          onNext={() => goToHole(holeNumber + 1)}
+       />
 diff --git a/apps/mobile/components/round/coachSteps.ts b/apps/mobile/components/round/coachSteps.ts
 index 9c9e1a33..f188be4c 100644
 --- a/apps/mobile/components/round/coachSteps.ts
 +++ b/apps/mobile/components/round/coachSteps.ts
-@@ -8,5 +8,5 @@ const hero: CoachStep = {
+@@ -7,7 +7,7 @@ import type { CoachStep } from '../help/CoachMarks'
+ const hero: CoachStep = {
    id: 'live.hero',
    title: 'Distance to the pin',
 -  body: 'From your ball to the flag. Next to it: how many strokes a player at your handicap usually takes from here.',
 +  body: 'From your ball to the flag. Next to it: how many strokes a scratch golfer usually takes from here.',
  }
  const holes: CoachStep = {
-@@ -118,5 +118,5 @@ export const PAST_CARD_STEPS: CoachStep[] = [
+   id: 'live.holes',
+@@ -117,7 +117,7 @@ export const PAST_CARD_STEPS: CoachStep[] = [
+   {
      id: 'past.totals',
      title: 'Score and strokes gained',
 -    body: 'Your score against par, and strokes gained against golfers of your handicap — then where they came from: off the tee, approach, around the green, putting.',
 +    body: 'Your score against par, and strokes gained against a scratch golfer — then where they came from: off the tee, approach, around the green, putting.',
    },
    {
-@@ -142,5 +142,5 @@ export const PLAYED_HOLE_STEPS: CoachStep[] = [
+     id: 'past.fix',
+@@ -141,7 +141,7 @@ export const PLAYED_HOLE_STEPS: CoachStep[] = [
+   {
      id: hero.id,
      title: 'The picked shot',
 -    body: 'Pick a shot with ‹ and › to see its distance to the pin, and how many strokes a player at your handicap usually takes from there.',
 +    body: 'Pick a shot with ‹ and › to see its distance to the pin, and how many strokes a scratch golfer usually takes from there.',
    },
    card,
+ ]
+diff --git a/apps/mobile/components/round/green/GreenRedraw.tsx b/apps/mobile/components/round/green/GreenRedraw.tsx
+index 144fbf57..5d8b677d 100644
+--- a/apps/mobile/components/round/green/GreenRedraw.tsx
++++ b/apps/mobile/components/round/green/GreenRedraw.tsx
+@@ -7,6 +7,7 @@ import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg'
+ import { decodeOutline, fitRing, lidarCredit, redrawStatus, type GeoPoint, type RedrawStatus } from '@oga/core'
+ import { getGreenOutlines } from '@oga/supabase'
+ import { supabase } from '../../../lib/supabase'
++import { SATELLITE } from '../../../lib/satellite'
+ import { haptic } from '../../../lib/haptics'
+ import { TYPE } from '../../../lib/typography'
+ import { Primary, Secondary } from '../../paper/Dock'
+@@ -160,7 +161,7 @@ function Redraw({
+         <View style={{ width: 70 }} />
+       </View>
+       <View style={{ flex: 1 }}>
+-        <Mapbox.MapView style={{ flex: 1 }} styleURL={Mapbox.StyleURL.Satellite} scaleBarEnabled={false} pitchEnabled={false} rotateEnabled={false} onPress={tap}>
++        <Mapbox.MapView style={{ flex: 1 }} styleURL={SATELLITE} scaleBarEnabled={false} pitchEnabled={false} rotateEnabled={false} onPress={tap}>
+           <Mapbox.Camera defaultSettings={{ bounds, pitch: 0 }} maxZoomLevel={20} />
+           <Mapbox.ShapeSource id="redraw-ours" shape={oursShape}>
+             <Mapbox.LineLayer id="redraw-ours-line" style={{ lineColor: OURS, lineWidth: 2, lineOpacity: 0.85, lineDasharray: [2, 2] }} />
 diff --git a/apps/mobile/components/round/hooks/useHeroReadout.ts b/apps/mobile/components/round/hooks/useHeroReadout.ts
 index 2cab72b9..2e8c38da 100644
 --- a/apps/mobile/components/round/hooks/useHeroReadout.ts
 +++ b/apps/mobile/components/round/hooks/useHeroReadout.ts
-@@ -1,14 +1,10 @@
+@@ -1,15 +1,11 @@
 -import { useEffect, useMemo, useState } from 'react'
 -import { DEFAULT_HANDICAP, FEET_PER_YARD, ballReadout, isPuttShot, type DistanceUnit } from '@oga/core'
 -import { getProfile } from '@oga/supabase'
@@ -206,13 +331,17 @@ index 2cab72b9..2e8c38da 100644
 -  userId,
    heroBall,
    pin,
-@@ -20,5 +16,4 @@ export function useHeroReadout({
+   teeShot,
+@@ -19,7 +15,6 @@ export function useHeroReadout({
+   selected,
    puttingLive,
  }: {
 -  userId: string | undefined
    heroBall: LatLng | null
    pin: LatLng | null | undefined
-@@ -46,32 +41,4 @@ export function useHeroReadout({
+   teeShot: boolean
+@@ -45,43 +40,17 @@ export function useHeroReadout({
+   const puttDistanceFt =
      ballToPinYards != null ? Math.round(ballToPinYards * FEET_PER_YARD) : null
  
 -  // Handicap for the live expected-strokes / SG readouts. Read once from the
@@ -245,7 +374,8 @@ index 2cab72b9..2e8c38da 100644
 -
    // Header hero (§3): ball → pin with one decimal, in feet (or metres) while
    // putting, plus expected strokes to hole out from there.
-@@ -80,7 +47,9 @@ export function useHeroReadout({
+   // In played-hole mode, whether the selected shot is a putt (its lie), so a putt reads in feet.
+   const putting = editMode ? isPuttShot(selected?.lie_type ?? null) : puttingLive
    // A putt reads its saved length first (played-hole mode); a putt being played has none yet.
    const savedPuttFt = editMode ? selected?.putt_distance_ft ?? null : null
 +  // A played shot reads from its saved lie; a live ball has none yet (fairway).
@@ -257,7 +387,9 @@ index 2cab72b9..2e8c38da 100644
 +    [ballToPinYards, putting, savedPuttFt, teeShot, lie],
    )
    const heroDistance = useMemo(() => {
-@@ -93,4 +62,4 @@ export function useHeroReadout({
+     if (!hero) return null
+@@ -92,5 +61,5 @@ export function useHeroReadout({
+     const [value = '', u = ''] = text.split(' ')
      return { value, unit: u }
    }, [hero, unit, toDisplay])
 -  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap }
@@ -267,84 +399,138 @@ diff --git a/apps/mobile/components/round/past/RoundScorecardTab.tsx b/apps/mobi
 index d30ebc2f..0d9e4a4f 100644
 --- a/apps/mobile/components/round/past/RoundScorecardTab.tsx
 +++ b/apps/mobile/components/round/past/RoundScorecardTab.tsx
-@@ -194,5 +194,5 @@ export function RoundScorecardTab({
+@@ -193,7 +193,7 @@ export function RoundScorecardTab({
+             {round.sg_total == null || sgTotal == null ? '—' : sg(sgTotal)}
            </Text>
            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 12, lineHeight: 15, color: P.ink, textAlign: 'right' }]}>
 -            strokes gained{handicap != null ? `\nvs a ${formatHandicapIndex(handicap)} handicap` : ''}
 +            strokes gained{'\n'}vs scratch
            </Text>
          </View>
+       </View>
 diff --git a/apps/mobile/components/stats/StatsPreview.tsx b/apps/mobile/components/stats/StatsPreview.tsx
 index c8bc7df8..ce3d240b 100644
 --- a/apps/mobile/components/stats/StatsPreview.tsx
 +++ b/apps/mobile/components/stats/StatsPreview.tsx
-@@ -72,5 +72,5 @@ export function StatsEmpty() {
+@@ -71,7 +71,7 @@ export function StatsEmpty() {
+         Where do your strokes go?
        </Text>
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 21, color: P.inkDim, marginBottom: 16 }]}>
 -        Stats weighs every shot against golfers at your handicap, so you see where you lose strokes and where you win
 +        Stats weighs every shot against a scratch golfer, so you see where you lose strokes and where you win
          them back.
        </Text>
+       <PaperTile>
+diff --git a/apps/mobile/lib/satellite.ts b/apps/mobile/lib/satellite.ts
+new file mode 100644
+index 00000000..da500b93
+--- /dev/null
++++ b/apps/mobile/lib/satellite.ts
+@@ -0,0 +1,30 @@
++import Mapbox from '@rnmapbox/maps'
++
++/** Satellite pictures from Esri (free, no card), drawn by the Mapbox SDK.
++ *  Mapbox serves its own only to accounts with a payment method on file.
++ *  Past `maxzoom` the last pictures are enlarged. Glyphs stay Mapbox's: the
++ *  green's pace labels need a font. */
++export function esriSatelliteStyle(key: string): string {
++  return JSON.stringify({
++    version: 8,
++    name: 'Esri World Imagery',
++    glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
++    sources: {
++      'esri-imagery': {
++        type: 'raster',
++        tiles: [`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(key)}`],
++        tileSize: 256,
++        maxzoom: 19,
++        attribution: 'Powered by Esri | Esri, Vantor, Earthstar Geographics, and the GIS User Community',
++      },
++    },
++    layers: [
++      { id: 'background', type: 'background', paint: { 'background-color': '#1f2a1f' } },
++      { id: 'esri-imagery', type: 'raster', source: 'esri-imagery' },
++    ],
++  })
++}
++
++const key = (process.env.EXPO_PUBLIC_ESRI_KEY ?? '').trim()
++export const ESRI = key !== ''
++export const SATELLITE: string = ESRI ? esriSatelliteStyle(key) : Mapbox.StyleURL.Satellite
 diff --git a/packages/core/src/finish-round.ts b/packages/core/src/finish-round.ts
 index af69372b..5128d8be 100644
 --- a/packages/core/src/finish-round.ts
 +++ b/packages/core/src/finish-round.ts
-@@ -4,4 +4,5 @@ import { resolveCourseTee, resolveHole } from './hole-tees'
+@@ -3,6 +3,7 @@ import { adjustedScore, calculateDifferential } from './handicap'
+ import { resolveCourseTee, resolveHole } from './hole-tees'
  import { inferHoleStats } from './holeInference'
  import { handicapHoleCount, obCount, playedRowsForDifferential } from './round'
 +import { SG_BENCHMARK_HANDICAP } from './sg-scratch'
  import { computeRoundSG, type RoundSGResult, type SGCategoryKey } from './sg'
  import type { SGBreakdown } from './types'
-@@ -70,4 +71,5 @@ export interface FinishRoundInput {
+ 
+@@ -69,6 +70,7 @@ export interface FinishRoundInput {
+   teeColor: string | null | undefined
    /** rounds.hole_count. */
    roundHoleCount: number | null | undefined
 +  /** The player's real index, for the differential only. */
    handicap: number
  }
-@@ -87,5 +89,5 @@ export function finishRoundPlan(input: FinishRoundInput): FinishRoundPlan {
+ 
+@@ -86,7 +88,7 @@ export function finishRoundPlan(input: FinishRoundInput): FinishRoundPlan {
+   const holes = holesAsPlayed(input.holes, input.holeScores, teeRows)
    const repaired = repairStampedZeros(input.holeScores, input.shots)
    const { holeScores, upserts } = inferHoleStatUpserts(repaired, holes, input.shots)
 -  const result = computeRoundSG({ holes, holeScores, shots: input.shots, handicap: input.handicap })
 +  const result = computeRoundSG({ holes, holeScores, shots: input.shots, handicap: SG_BENCHMARK_HANDICAP })
    const differential = roundDifferential({
      tee,
+     roundHoleCount: input.roundHoleCount,
 diff --git a/packages/core/src/helpContent.ts b/packages/core/src/helpContent.ts
 index 318d56c2..d9c4ece4 100644
 --- a/packages/core/src/helpContent.ts
 +++ b/packages/core/src/helpContent.ts
-@@ -16,5 +16,5 @@ export const HELP_TOPICS = {
+@@ -15,7 +15,7 @@ export const HELP_TOPICS = {
+     id: 'stats',
      title: 'Reading your stats',
      body:
 -      'Strokes gained compares each shot to what golfers of your handicap ' +
 +      'Strokes gained compares each shot to what a scratch golfer ' +
        'would average from the same spot. A positive number means you ' +
        'gained strokes on the field; negative means you lost them. Use it to ' +
+       'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
 index 14c9446e..961ad0b4 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
-@@ -3,4 +3,5 @@ export * from './types'
+@@ -2,6 +2,7 @@ export * from './constants'
+ export * from './types'
  export * from './units'
  export * from './sg-baselines'
 +export * from './sg-scratch'
  export * from './putt-make'
  export * from './sg-calculator'
+ export * from './shot-patterns'
 diff --git a/packages/core/src/sg-calculator.ts b/packages/core/src/sg-calculator.ts
 index 11005e86..ded05219 100644
 --- a/packages/core/src/sg-calculator.ts
 +++ b/packages/core/src/sg-calculator.ts
-@@ -1,3 +1,3 @@
+@@ -1,4 +1,4 @@
 -import { NEAR_GREEN_YARDS, type ShotCategory } from './constants'
 +import { NEAR_GREEN_YARDS, type LieType, type ShotCategory } from './constants'
  import {
    APPROACH_BASELINES,
-@@ -8,4 +8,5 @@ import {
+   AROUND_GREEN_BASELINES,
+@@ -7,6 +7,7 @@ import {
+   teeBaseline,
    type HandicapBracket,
  } from './sg-baselines'
 +import { scratchExpectedOffGreen, scratchExpectedPutts } from './sg-scratch'
  import { FEET_PER_YARD, haversineYards } from './units'
  import type { SGBreakdown, Shot } from './types'
-@@ -67,6 +68,7 @@ export function expectedFromBall(
+ 
+@@ -66,8 +67,9 @@ export function expectedFromBall(
+   distanceYards: number,
    teeShot: boolean,
    handicap: number,
 +  lie?: LieType | null,
@@ -353,21 +539,25 @@ index 11005e86..ded05219 100644
 +  return getExpectedStrokes(startCategory(distanceYards, teeShot), Math.round(distanceYards), undefined, handicap, lie)
  }
  
-@@ -118,4 +120,6 @@ export function ballReadout(args: {
+ /**
+@@ -117,6 +119,8 @@ export function ballReadout(args: {
+   savedPuttFt: number | null
    teeShot: boolean
    handicap: number
 +  /** The shot's saved lie, when it has one. */
 +  lie?: LieType | null
  }): BallReadout | null {
    const { toPinYards: yards, putt, savedPuttFt, teeShot, handicap } = args
-@@ -125,5 +129,5 @@ export function ballReadout(args: {
+   const puttFt = putt ? puttLengthFt(savedPuttFt, yards) : null
+@@ -124,19 +128,30 @@ export function ballReadout(args: {
+     return { yards, puttFt, expected: getExpectedStrokes('putting', undefined, puttFt, handicap) }
    }
    if (yards == null) return null
 -  return { yards, puttFt: null, expected: expectedFromBall(yards, teeShot, handicap) }
 +  return { yards, puttFt: null, expected: expectedFromBall(yards, teeShot, handicap, args.lie) }
  }
  
-@@ -131,4 +135,9 @@ export function ballReadout(args: {
+ // A handicap between two brackets blends their baselines by how far it sits
  // between them (#1541): a 12.4 is 52% the 10 row and 48% the 15 row. Snapping
  // graded a 12.4 as a 15 and moved every SG a whole bracket at 12.0 → 12.1.
 +//
@@ -377,7 +567,7 @@ index 11005e86..ded05219 100644
 +// gained (SG_BENCHMARK_HANDICAP).
  export function getExpectedStrokes(
    category: ShotCategory,
-@@ -136,6 +145,12 @@ export function getExpectedStrokes(
+   distanceYards: number | undefined,
    distanceFt: number | undefined,
    handicap: number,
 +  lie?: LieType | null,
@@ -390,7 +580,9 @@ index 11005e86..ded05219 100644
 +  }
    const h = Math.min(30, Math.max(0, handicap))
    const lo = Math.min(25, Math.floor(h / 5) * 5) as HandicapBracket
-@@ -231,15 +246,17 @@ export function perShotSG(
+   const w = (h - lo) / 5
+@@ -230,17 +245,19 @@ export function perShotSG(
+   // Each shot's start: its category and the expected strokes from there. The
    // replay after an OB or a penalty (water) keeps that shot's category (#1094,
    // #1097) — a re-tee is a tee shot whatever its shot number or inferred lie.
 -  const starts: { category: ShotCategory; expected: number | null }[] = []
@@ -414,6 +606,7 @@ index 11005e86..ded05219 100644
 +      expected: getExpectedStrokes(category, shot.distanceToTarget, startDistanceFt(shot), handicap, lie),
      })
    }
+ 
 diff --git a/packages/core/src/sg-scratch.test.ts b/packages/core/src/sg-scratch.test.ts
 new file mode 100644
 index 00000000..8c27bc77
@@ -586,3 +779,17 @@ index 00000000..41cfebf6
 +  const tour = interpolateBaseline(TOUR_PUTTS, feet)
 +  return tour == null ? null : tour + interpolateBaseline(SCRATCH_GAP_FEET, feet)!
 +}
+diff --git a/turbo.json b/turbo.json
+index 0f5acfb9..f2c57794 100644
+--- a/turbo.json
++++ b/turbo.json
+@@ -11,7 +11,8 @@
+     "VITE_MAPBOX_TOKEN",
+     "EXPO_PUBLIC_SUPABASE_URL",
+     "EXPO_PUBLIC_SUPABASE_ANON_KEY",
+-    "EXPO_PUBLIC_MAPBOX_TOKEN"
++    "EXPO_PUBLIC_MAPBOX_TOKEN",
++    "EXPO_PUBLIC_ESRI_KEY"
+   ],
+   "tasks": {
+     "dev": {
