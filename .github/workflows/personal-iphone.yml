@@ -10,7 +10,13 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Two kinds of Mac, because GitHub sometimes has none of one kind free.
+    # Either result is the same app: use whichever finishes.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 90
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -39,9 +45,11 @@ jobs:
         with:
           node-version: 24.22.2
 
-      - name: Use Xcode 26.2
+      - name: Use Xcode 26
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.2.app
+          for v in 26.2 26.3 26.1.1; do [ -d "/Applications/Xcode_$v.app" ] && break; done
+          [ -d "/Applications/Xcode_$v.app" ] || { echo "::error::no suitable Xcode here"; ls -d /Applications/Xcode*; exit 1; }
+          sudo xcode-select -s "/Applications/Xcode_$v.app"
           xcodebuild -version
 
       - name: Install packages
@@ -81,7 +89,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OGAScratch-unsigned
+          name: ${{ matrix.mac == 'macos-26' && 'OGAScratch-unsigned' || 'OGAScratch-unsigned-intel' }}
           path: ${{ runner.temp }}/out/OGAScratch-unsigned.ipa
           if-no-files-found: error
           retention-days: 90
