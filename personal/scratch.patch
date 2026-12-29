@@ -2048,7 +2048,7 @@ index 7bc6249e..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/profile.tsx b/apps/mobile/app/(app)/profile.tsx
-index 3a2f78d6..7ff42786 100644
+index 3a2f78d6..a05d1ca3 100644
 --- a/apps/mobile/app/(app)/profile.tsx
 +++ b/apps/mobile/app/(app)/profile.tsx
 @@ -3,7 +3,6 @@ import {
@@ -2079,7 +2079,12 @@ index 3a2f78d6..7ff42786 100644
    stepPlusHandicap,
    typedHandicapSign,
    isValidUsername,
-@@ -56,11 +52,8 @@ import { PressableTouch } from '../../components/ui/PressableTouch'
+@@ -52,15 +48,13 @@ import { AppBar } from '../../components/ui/AppBar'
+ import { PencilDraw } from '../../components/paper/PencilDraw'
+ import { haptic } from '../../lib/haptics'
+ import { Chips, CLOSE_MS, Group, Hint, NavRow, Row } from '../../components/profile/SettingsRows'
++import { MapPictures } from '../../components/profile/MapPictures'
+ import { PressableTouch } from '../../components/ui/PressableTouch'
  import { FONT_CAP, P, R } from '../../components/paper/tokens'
  import { HardShadow, Key, KeyText, PaperSurface } from '../../components/paper/Paper'
  import { TYPE } from '../../lib/typography'
@@ -2091,7 +2096,7 @@ index 3a2f78d6..7ff42786 100644
  
  const USERNAME_HELPER =
    '3–32 characters. Letters, numbers, - and _ only.'
-@@ -80,27 +73,6 @@ function humanizeProfileSaveError(message: string | undefined): string {
+@@ -80,27 +74,6 @@ function humanizeProfileSaveError(message: string | undefined): string {
    return 'Could not save profile. Please try again.'
  }
  
@@ -2119,7 +2124,7 @@ index 3a2f78d6..7ff42786 100644
  export default function ProfileTab() {
    const router = useRouter()
    const { user, loading: authLoading } = useAuth()
-@@ -115,13 +87,9 @@ export default function ProfileTab() {
+@@ -115,13 +88,9 @@ export default function ProfileTab() {
      if (next.plus && !plusToggle.plus) setHandicap((t) => plusStartText(t))
      setPlusToggle(next)
    }
@@ -2133,7 +2138,7 @@ index 3a2f78d6..7ff42786 100644
    // Device-local (lib/aimTilt), so it saves on tap rather than with the
    // profile row below.
    const [aimTilt, setAimTiltState] = useState<AimTilt>(0)
-@@ -244,12 +212,8 @@ export default function ProfileTab() {
+@@ -244,12 +213,8 @@ export default function ProfileTab() {
        setUsername(data.username ?? '')
        setHandicap(handicapIndexField(data.handicap_index).text)
        setPlusToggle(plusHandicapToggle(data.handicap_index))
@@ -2146,7 +2151,7 @@ index 3a2f78d6..7ff42786 100644
      })
      supabase
        .from('rounds')
-@@ -285,12 +249,8 @@ export default function ProfileTab() {
+@@ -285,12 +250,8 @@ export default function ProfileTab() {
      const { data, error } = await updateProfile(supabase, user.id, {
        username: trimmedUsername || null,
        handicap_index: handicapField.index,
@@ -2159,7 +2164,7 @@ index 3a2f78d6..7ff42786 100644
      })
      setSaving(false)
      if (error) {
-@@ -305,31 +265,14 @@ export default function ProfileTab() {
+@@ -305,31 +266,14 @@ export default function ProfileTab() {
      setSavedAt(Date.now())
    }
  
@@ -2192,7 +2197,7 @@ index 3a2f78d6..7ff42786 100644
  
    return (
      <PaperSurface style={{ flex: 1 }}>
-@@ -342,7 +285,7 @@ export default function ProfileTab() {
+@@ -342,7 +286,7 @@ export default function ProfileTab() {
              accessibilityLabel="Back to Home"
              hitSlop={10}
            >
@@ -2201,7 +2206,7 @@ index 3a2f78d6..7ff42786 100644
            </PressableTouch>
          }
        />
-@@ -360,7 +303,6 @@ export default function ProfileTab() {
+@@ -360,7 +304,6 @@ export default function ProfileTab() {
              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13 }]}>
                {[
                  profile?.handicap_index != null ? HANDICAP_PROVENANCE_LABEL[provenance] : null,
@@ -2209,7 +2214,7 @@ index 3a2f78d6..7ff42786 100644
                  profile?.username ? `@${profile.username}` : null,
                ]
                  .filter(Boolean)
-@@ -369,8 +311,7 @@ export default function ProfileTab() {
+@@ -369,8 +312,7 @@ export default function ProfileTab() {
            </View>
          </View>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 22 }]}>
@@ -2219,7 +2224,7 @@ index 3a2f78d6..7ff42786 100644
          </Text>
  
          <Group title="Your game">
-@@ -445,28 +386,6 @@ export default function ProfileTab() {
+@@ -445,28 +387,6 @@ export default function ProfileTab() {
                </View>
              ) : null}
            </Row>
@@ -2248,7 +2253,7 @@ index 3a2f78d6..7ff42786 100644
          </Group>
  
          <Group title="Clubs and distances">
-@@ -486,16 +405,6 @@ export default function ProfileTab() {
+@@ -486,16 +406,6 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -2265,7 +2270,15 @@ index 3a2f78d6..7ff42786 100644
  
          <Group title="On this phone" note="These save straight away.">
            <Row label="Aim view" value={aimTilt === 60 ? 'Flyover' : 'Flat'} open={openRow === 'aim'} onToggle={() => toggleRow('aim')} first>
-@@ -525,33 +434,9 @@ export default function ProfileTab() {
+@@ -504,6 +414,7 @@ export default function ProfileTab() {
+               <Chip label="Flyover" active={aimTilt === 60} onPress={() => chooseAimTilt(60)} />
+             </Chips>
+           </Row>
++          <MapPictures open={openRow === 'pictures'} onToggle={() => toggleRow('pictures')} inputStyle={inputStyle} Chip={Chip} />
+           <Row label="Live round layout" value={leftHand ? 'Left-handed' : 'Right-handed'} open={openRow === 'layout'} onToggle={() => toggleRow('layout')}>
+             <Chips>
+               <Chip label="Right-handed" active={!leftHand} onPress={() => chooseLeftHand(false)} />
+@@ -525,33 +436,9 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -2300,7 +2313,7 @@ index 3a2f78d6..7ff42786 100644
  
          <Group title="Account">
            <NavRow
-@@ -618,7 +503,7 @@ const inputStyle = {
+@@ -618,7 +505,7 @@ const inputStyle = {
    ...TYPE.body,
    backgroundColor: P.raised,
    borderWidth: 1,
@@ -2309,7 +2322,7 @@ index 3a2f78d6..7ff42786 100644
    borderRadius: R,
    paddingHorizontal: 12,
    paddingVertical: 10,
-@@ -703,7 +588,7 @@ function SaveStrip({
+@@ -703,7 +590,7 @@ function SaveStrip({
            bottom: 0,
            backgroundColor: P.raised,
            borderTopWidth: 1,
@@ -2318,7 +2331,7 @@ index 3a2f78d6..7ff42786 100644
            paddingHorizontal: 18,
            paddingTop: 10,
            paddingBottom: 12,
-@@ -792,7 +677,7 @@ function DeleteAccountModal({
+@@ -792,7 +679,7 @@ function DeleteAccountModal({
          style={{ flex: 1, backgroundColor: P.scrim, alignItems: 'center', justifyContent: 'center', padding: 18 }}
        >
          <HardShadow style={{ width: '100%', maxWidth: 360 }}>
@@ -2634,10 +2647,16 @@ index 78e21df6..c75360a0 100644
      // (Fraunces-MediumItalic). On Android, layering an italic style on a face
      // whose name encodes the italic axis breaks resolution → system-font fallback.
 diff --git a/apps/mobile/app/_layout.tsx b/apps/mobile/app/_layout.tsx
-index 733d2eda..fd7bbd5f 100644
+index 733d2eda..7b2ab2c2 100644
 --- a/apps/mobile/app/_layout.tsx
 +++ b/apps/mobile/app/_layout.tsx
-@@ -40,13 +40,7 @@ export default function RootLayout() {
+@@ -1,3 +1,5 @@
++// Reads the saved Google key before any map shows.
++import '../lib/satellite'
+ import { useEffect, useState } from 'react'
+ import { StyleSheet } from 'react-native'
+ import { Stack } from 'expo-router'
+@@ -40,13 +42,7 @@ export default function RootLayout() {
  
  function RootLayoutContent() {
    const [fontsLoaded] = useFonts({
@@ -2651,7 +2670,7 @@ index 733d2eda..fd7bbd5f 100644
    })
    const { loading: authLoading } = useAuth()
    const reduceMotion = useReducedMotion()
-@@ -88,7 +82,7 @@ function RootLayoutContent() {
+@@ -88,7 +84,7 @@ function RootLayoutContent() {
  
    return (
      <GestureHandlerRootView style={{ flex: 1 }}>
@@ -2660,7 +2679,7 @@ index 733d2eda..fd7bbd5f 100644
            covers the screen, then auto-resolve takes over. */}
        <StatusBar style={gateMounted ? 'light' : 'auto'} animated />
        <ErrorBoundary>
-@@ -116,7 +110,7 @@ function RootLayoutContent() {
+@@ -116,7 +112,7 @@ function RootLayoutContent() {
  
  const styles = StyleSheet.create({
    gate: {
@@ -13299,6 +13318,104 @@ index 0312abc2..47b2c753 100644
  }
  
  // Tiny markdown-ish renderer scoped to the drill `instructions` format, ported
+diff --git a/apps/mobile/components/profile/MapPictures.tsx b/apps/mobile/components/profile/MapPictures.tsx
+new file mode 100644
+index 00000000..0888fb3e
+--- /dev/null
++++ b/apps/mobile/components/profile/MapPictures.tsx
+@@ -0,0 +1,92 @@
++import { useState } from 'react'
++import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native'
++import { chooseMapSource, removeGoogleKey, saveGoogleKey, useMapSource } from '../../lib/satellite'
++import { TYPE } from '../../lib/typography'
++import { Key, KeyText } from '../paper/Paper'
++import { FONT_CAP, P } from '../paper/tokens'
++import { Chips, Hint, Row } from './SettingsRows'
++
++type ChipLike = (p: { label: string; active: boolean; onPress: () => void }) => React.ReactNode
++
++/** Profile's "Satellite pictures": paste a Google key, or switch back to Esri. */
++export function MapPictures({
++  open,
++  onToggle,
++  inputStyle,
++  Chip,
++}: {
++  open: boolean
++  onToggle: () => void
++  inputStyle: object
++  Chip: ChipLike
++}) {
++  const { hasKey, use } = useMapSource()
++  const [typed, setTyped] = useState('')
++  const [busy, setBusy] = useState(false)
++  const [problem, setProblem] = useState<string | null>(null)
++
++  const save = async () => {
++    if (busy) return
++    setBusy(true)
++    setProblem(null)
++    const wrong = await saveGoogleKey(typed)
++    setBusy(false)
++    setProblem(wrong)
++    // Never left on screen once it's in the keychain.
++    if (!wrong) setTyped('')
++  }
++  const choose = (to: 'google' | 'esri') => {
++    chooseMapSource(to).catch(() => setProblem("Couldn't save that. Try again."))
++  }
++  const remove = () =>
++    Alert.alert('Remove the Google key?', 'The map goes back to Esri. You can paste the key again later.', [
++      { text: 'Cancel', style: 'cancel' },
++      { text: 'Remove', style: 'destructive', onPress: () => void removeGoogleKey().catch(() => setProblem("Couldn't remove it. Try again.")) },
++    ])
++
++  return (
++    <Row label="Satellite pictures" value={use === 'google' ? 'Google' : 'Esri'} open={open} onToggle={onToggle}>
++      {hasKey ? (
++        <View style={{ gap: 12 }}>
++          <Chips>
++            <Chip label="Google" active={use === 'google'} onPress={() => choose('google')} />
++            <Chip label="Esri" active={use === 'esri'} onPress={() => choose('esri')} />
++          </Chips>
++          <Hint>Your Google key is saved on this phone only. If Google says no, the map uses Esri until it works again.</Hint>
++          <Key faceStyle={{ paddingVertical: 11, paddingHorizontal: 16 }} accessibilityLabel="Remove Google key" onPress={remove} style={{ alignSelf: 'flex-start' }}>
++            <KeyText style={{ color: P.neg }}>Remove key</KeyText>
++          </Key>
++        </View>
++      ) : (
++        <View style={{ gap: 12 }}>
++          <TextInput
++            secureTextEntry
++            autoCapitalize="none"
++            autoCorrect={false}
++            spellCheck={false}
++            autoComplete="off"
++            textContentType="none"
++            value={typed}
++            placeholder="Paste your Google key"
++            placeholderTextColor={P.inkDim}
++            accessibilityLabel="Google Maps key"
++            onChangeText={(v) => {
++              setTyped(v)
++              setProblem(null)
++            }}
++            style={inputStyle}
++          />
++          <Key faceStyle={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Check and save key" tone="primary" onPress={() => void save()} disabled={busy || typed.trim() === ''}>
++            {busy ? <ActivityIndicator color="#FFFFFF" /> : <KeyText tone="primary" disabled={typed.trim() === ''}>Check and save</KeyText>}
++          </Key>
++        </View>
++      )}
++      {problem ? (
++        <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.neg, fontSize: 14, lineHeight: 19, marginTop: 10 }]}>
++          {problem}
++        </Text>
++      ) : null}
++      {hasKey ? null : <Hint>Saved on this phone only, and never sent anywhere except Google.</Hint>}
++    </Row>
++  )
++}
 diff --git a/apps/mobile/components/round/BackOnline.tsx b/apps/mobile/components/round/BackOnline.tsx
 index 030868e1..32ab0681 100644
 --- a/apps/mobile/components/round/BackOnline.tsx
@@ -13388,7 +13505,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..edb85018 100644
+index 5f5b448c..fd116fc9 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,6 +1,6 @@
@@ -13403,20 +13520,47 @@ index 5f5b448c..edb85018 100644
  import { Gesture, GestureDetector } from 'react-native-gesture-handler'
  import { runOnJS, useReducedMotion } from 'react-native-reanimated'
  import { distanceYards, ensureMapboxInitialized } from '../../lib/maps'
-+import { ESRI, SATELLITE } from '../../lib/satellite'
++import { useImagery, type Imagery } from '../../lib/satellite'
  import { useUnits } from '../../hooks/useUnits'
  import { Marker } from './markers/Marker'
  import { P } from '../paper/tokens'
-@@ -550,7 +551,7 @@ export function HoleMap({
+@@ -72,7 +73,16 @@ function extractCoord(feature: unknown): LatLng | null {
+   return { lat, lng }
+ }
+ 
+-export function HoleMap({
++// The pictures are settled first (Google or Esri, and the credit to show), so
++// the map is built once and never swaps its pictures under the player.
++export function HoleMap(props: HoleMapProps) {
++  const imagery = useImagery(props.center)
++  if (!imagery) return <View style={{ flex: 1, backgroundColor: '#1f2a1f' }} />
++  return <HoleMapView {...props} imagery={imagery} />
++}
++
++function HoleMapView({
++  imagery,
+   center,
+   pin,
+   roundPin,
+@@ -120,7 +130,7 @@ export function HoleMap({
+   projectRef,
+   hideBall = false,
+   greenLayers,
+-}: HoleMapProps) {
++}: HoleMapProps & { imagery: Imagery }) {
+   const { unit, toDisplay, toDisplayFt } = useUnits()
+   const mapViewRef = useRef<Mapbox.MapView>(null)
+   // Native side fires "Source X is not in style" when a ShapeSource /
+@@ -550,7 +560,7 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
 -          styleURL={Mapbox.StyleURL.Satellite}
-+          styleURL={SATELLITE}
++          styleURL={imagery.style}
            // Off by default it's on — the scale bar reads like a stray
            // overlay on the satellite HUD and gets mistaken for the
            // dispersion arc. Attribution/logo stay (Mapbox ToS).
-@@ -825,16 +826,16 @@ export function HoleMap({
+@@ -825,16 +835,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -13437,23 +13581,31 @@ index 5f5b448c..edb85018 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -846,6 +847,15 @@ export function HoleMap({
+@@ -846,6 +856,15 @@ export function HoleMap({
              <ObCallout at={lastShot} onPress={obCallout.onPress} busy={obCallout.busy} onWidth={setObPillWidth} />
            )}
          </Mapbox.MapView>
-+        {ESRI && (
-+          // Esri's terms: name them on the map. Beside the Mapbox logo.
++        {imagery.credit && (
++          // Both firms' terms: name them on the map. Beside the Mapbox logo.
 +          <Text
 +            pointerEvents="none"
-+            style={[{ position: 'absolute', left: 104, fontSize: 10, color: '#fff', opacity: 0.8 }, ornamentsTop ? { top: 13 } : { bottom: 12 }]}
++            style={[{ position: 'absolute', left: 104, right: 44, fontSize: 10, color: '#fff', opacity: 0.8 }, ornamentsTop ? { top: 13 } : { bottom: 12 }]}
 +          >
-+            Powered by Esri
++            {imagery.credit}
 +          </Text>
 +        )}
          <WayfinderLayer
            feed={wayfinderFeed}
            mapViewRef={mapViewRef}
-@@ -912,7 +922,7 @@ function PaperPuck() {
+@@ -862,6 +881,7 @@ export function HoleMap({
+         />
+         <Magnifier
+           ref={loupe}
++          mapStyle={imagery.style}
+           live={loupeLive}
+           map={mapViewRef}
+           heading={() => settledCamRef.current?.heading ?? 0}
+@@ -912,7 +932,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -13591,18 +13743,28 @@ index 38ea6a7f..20dcc9e7 100644
    })
  
 diff --git a/apps/mobile/components/round/Magnifier.tsx b/apps/mobile/components/round/Magnifier.tsx
-index 44ef0643..861d4bce 100644
+index 44ef0643..e3206085 100644
 --- a/apps/mobile/components/round/Magnifier.tsx
 +++ b/apps/mobile/components/round/Magnifier.tsx
-@@ -13,6 +13,7 @@ import Mapbox from '@rnmapbox/maps'
- import { placeLoupe, type ScreenBox, type ScreenPt } from '@oga/core'
- import type { LatLng } from './HoleMap.types'
- import { P } from '../paper/tokens'
-+import { SATELLITE } from '../../lib/satellite'
- 
- const LOUPE = 130
- const R = LOUPE / 2
-@@ -160,7 +161,7 @@ export const Magnifier = forwardRef<
+@@ -50,6 +50,8 @@ export const Magnifier = forwardRef<
+     /** The aim step: false unmounts the loupe's map. */
+     live: boolean
+     map: RefObject<Mapbox.MapView | null>
++    /** The main map's pictures. */
++    mapStyle: string
+     /** The main camera's heading (the hole runs up the screen). */
+     heading: () => number
+     size: { w: number; h: number } | null
+@@ -58,7 +60,7 @@ export const Magnifier = forwardRef<
+     /** Logo and attribution at the map's top corners (else bottom-left). */
+     ornamentsTop: boolean
+   }
+->(function Magnifier({ live, map, heading, size, pin, lefty, ornamentsTop }, ref) {
++>(function Magnifier({ live, map, mapStyle, heading, size, pin, lefty, ornamentsTop }, ref) {
+   const [start, setStart] = useState<{ center: [number, number]; zoom: number; heading: number } | null>(null)
+   const [ready, setReady] = useState(false)
+   const [dragging, setDragging] = useState(false)
+@@ -160,7 +162,7 @@ export const Magnifier = forwardRef<
          height: LOUPE,
          borderRadius: R,
          borderWidth: 2,
@@ -13611,12 +13773,12 @@ index 44ef0643..861d4bce 100644
          backgroundColor: P.chrome,
          overflow: 'hidden',
          opacity: dragging && ready ? 1 : 0,
-@@ -168,7 +169,7 @@ export const Magnifier = forwardRef<
+@@ -168,7 +170,7 @@ export const Magnifier = forwardRef<
      >
        <Mapbox.MapView
          style={{ flex: 1 }}
 -        styleURL={Mapbox.StyleURL.Satellite}
-+        styleURL={SATELLITE}
++        styleURL={mapStyle}
          // TextureView, so the circle clips it (a GLSurfaceView ignores the parent's radius).
          surfaceView={false}
          scrollEnabled={false}
@@ -13854,14 +14016,14 @@ index 32939b14..b10db58d 100644
              textAnchor: 'right',
              textOffset: [-0.4, 0],
 diff --git a/apps/mobile/components/round/green/GreenRedraw.tsx b/apps/mobile/components/round/green/GreenRedraw.tsx
-index 144fbf57..d7a0e74f 100644
+index 144fbf57..ccd45c12 100644
 --- a/apps/mobile/components/round/green/GreenRedraw.tsx
 +++ b/apps/mobile/components/round/green/GreenRedraw.tsx
 @@ -7,6 +7,7 @@ import Svg, { Circle, Line, Polygon, Rect } from 'react-native-svg'
  import { decodeOutline, fitRing, lidarCredit, redrawStatus, type GeoPoint, type RedrawStatus } from '@oga/core'
  import { getGreenOutlines } from '@oga/supabase'
  import { supabase } from '../../../lib/supabase'
-+import { SATELLITE } from '../../../lib/satellite'
++import { ESRI_IMAGERY } from '../../../lib/satellite'
  import { haptic } from '../../../lib/haptics'
  import { TYPE } from '../../../lib/typography'
  import { Primary, Secondary } from '../../paper/Dock'
@@ -13879,7 +14041,7 @@ index 144fbf57..d7a0e74f 100644
        </View>
        <View style={{ flex: 1 }}>
 -        <Mapbox.MapView style={{ flex: 1 }} styleURL={Mapbox.StyleURL.Satellite} scaleBarEnabled={false} pitchEnabled={false} rotateEnabled={false} onPress={tap}>
-+        <Mapbox.MapView style={{ flex: 1 }} styleURL={SATELLITE} scaleBarEnabled={false} pitchEnabled={false} rotateEnabled={false} onPress={tap}>
++        <Mapbox.MapView style={{ flex: 1 }} styleURL={ESRI_IMAGERY.style} scaleBarEnabled={false} pitchEnabled={false} rotateEnabled={false} onPress={tap}>
            <Mapbox.Camera defaultSettings={{ bounds, pitch: 0 }} maxZoomLevel={20} />
            <Mapbox.ShapeSource id="redraw-ours" shape={oursShape}>
              <Mapbox.LineLayer id="redraw-ours-line" style={{ lineColor: OURS, lineWidth: 2, lineOpacity: 0.85, lineDasharray: [2, 2] }} />
@@ -15021,11 +15183,26 @@ index ea76e75d..00000000
 -}
 diff --git a/apps/mobile/lib/satellite.ts b/apps/mobile/lib/satellite.ts
 new file mode 100644
-index 00000000..da500b93
+index 00000000..12254d5c
 --- /dev/null
 +++ b/apps/mobile/lib/satellite.ts
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,236 @@
++import { useEffect, useState, useSyncExternalStore } from 'react'
 +import Mapbox from '@rnmapbox/maps'
++import * as SecureStore from 'expo-secure-store'
++import {
++  GOOGLE_SESSION_BODY,
++  googleRefusal,
++  googleSatelliteStyle,
++  googleSessionUrl,
++  googleTileUrl,
++  googleViewportUrl,
++  readGoogleArea,
++  readGoogleSession,
++  tileAt,
++  type GoogleArea,
++  type GoogleSession,
++} from '@oga/core'
 +
 +/** Satellite pictures from Esri (free, no card), drawn by the Mapbox SDK.
 + *  Mapbox serves its own only to accounts with a payment method on file.
@@ -15052,9 +15229,200 @@ index 00000000..da500b93
 +  })
 +}
 +
-+const key = (process.env.EXPO_PUBLIC_ESRI_KEY ?? '').trim()
-+export const ESRI = key !== ''
-+export const SATELLITE: string = ESRI ? esriSatelliteStyle(key) : Mapbox.StyleURL.Satellite
++const esriKey = (process.env.EXPO_PUBLIC_ESRI_KEY ?? '').trim()
++
++/** The pictures under a map, and the credit that must be shown with them. */
++export interface Imagery {
++  style: string
++  credit: string | null
++}
++/** Esri's. Also what a green is redrawn over: Google's terms don't allow
++ *  tracing its pictures. */
++export const ESRI_IMAGERY: Imagery = esriKey
++  ? { style: esriSatelliteStyle(esriKey), credit: 'Powered by Esri' }
++  : { style: Mapbox.StyleURL.Satellite, credit: null }
++
++// --- Google -----------------------------------------------------------------
++// The player's own key, pasted in Profile. It's kept in the keychain on this
++// phone only (not in backups), and never written to the build or a log.
++
++export type MapSource = 'google' | 'esri'
++interface Saved {
++  key: string
++  session: GoogleSession | null
++  use: MapSource
++}
++type LatLng = { lat: number; lng: number }
++
++const STORE_KEY = 'google-maps'
++const STORE_OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
++const DAY = 86_400_000
++const WAIT_MS = 4000
++
++let saved: Saved | null = null
++const listeners = new Set<() => void>()
++
++async function put(next: Saved | null): Promise<void> {
++  if (next) await SecureStore.setItemAsync(STORE_KEY, JSON.stringify(next), STORE_OPTIONS)
++  else await SecureStore.deleteItemAsync(STORE_KEY, STORE_OPTIONS)
++  saved = next
++  listeners.forEach((l) => l())
++}
++
++/** Read once as the app opens, so it's known before any map shows. */
++const loaded: Promise<void> = SecureStore.getItemAsync(STORE_KEY, STORE_OPTIONS)
++  .then((raw) => {
++    if (raw && !saved) saved = JSON.parse(raw) as Saved
++    listeners.forEach((l) => l())
++  })
++  .catch(() => undefined)
++
++/** Undefined when there's no answer (no signal, or too slow). */
++async function ask(url: string, init?: RequestInit): Promise<Response | undefined> {
++  const stop = new AbortController()
++  const timer = setTimeout(() => stop.abort(), WAIT_MS)
++  try {
++    return await fetch(url, { ...init, signal: stop.signal })
++  } catch {
++    return undefined
++  } finally {
++    clearTimeout(timer)
++  }
++}
++
++type Outcome<T> = { ok: T } | { no: string } | 'silent'
++
++async function newSession(key: string): Promise<Outcome<GoogleSession>> {
++  const res = await ask(googleSessionUrl(key), {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify(GOOGLE_SESSION_BODY),
++  })
++  if (!res) return 'silent'
++  const body: unknown = await res.json().catch(() => null)
++  if (!res.ok) return { no: googleRefusal(res.status, body) }
++  const session = readGoogleSession(body)
++  return session ? { ok: session } : { no: googleRefusal(res.status, body) }
++}
++
++/** One picture at the spot: proves the key, the session and today's limit. */
++async function tryTile(key: string, session: string, at: LatLng): Promise<Outcome<true>> {
++  const z = 17
++  const { x, y } = tileAt(at.lat, at.lng, z)
++  const res = await ask(googleTileUrl(key, session, z, x, y))
++  if (!res) return 'silent'
++  if (res.ok) return { ok: true }
++  return { no: googleRefusal(res.status, await res.json().catch(() => null)) }
++}
++
++const BABERTON: LatLng = { lat: 55.9035, lng: -3.2935 }
++
++/** Checks a pasted key with Google and keeps it if it works. Returns what's
++ *  wrong, or null when it's saved. */
++export async function saveGoogleKey(typed: string): Promise<string | null> {
++  const key = typed.trim()
++  if (!key || /\s/.test(key)) return "That doesn't look like a key. Copy it again from Google."
++  const noSignal = 'No answer from Google. Check your signal and try again.'
++  const made = await newSession(key)
++  if (made === 'silent') return noSignal
++  if ('no' in made) return made.no
++  const tile = await tryTile(key, made.ok.session, BABERTON)
++  if (tile === 'silent') return noSignal
++  if ('no' in tile) return tile.no
++  areas = []
++  try {
++    await put({ key, session: made.ok, use: 'google' })
++  } catch {
++    return "The key works, but this phone couldn't save it. Try again."
++  }
++  return null
++}
++
++export async function removeGoogleKey(): Promise<void> {
++  areas = []
++  await put(null)
++}
++
++export async function chooseMapSource(use: MapSource): Promise<void> {
++  if (!saved) return
++  areas = []
++  await put({ ...saved, use })
++}
++
++/** What Profile shows. */
++export function useMapSource(): { hasKey: boolean; use: MapSource } {
++  const now = useSyncExternalStore(
++    (l) => {
++      listeners.add(l)
++      return () => listeners.delete(l)
++    },
++    () => saved,
++    () => saved,
++  )
++  return { hasKey: now != null, use: now?.use ?? 'esri' }
++}
++
++// One answer per course: how far Google's pictures go there and whose they
++// are. A refusal is remembered for a while too, then tried again.
++let areas: { at: LatLng; until: number; imagery: Imagery }[] = []
++const NEAR_DEG = 0.03
++
++function known(at: LatLng): Imagery | undefined {
++  return areas.find((a) => a.until > Date.now() && Math.abs(a.at.lat - at.lat) < NEAR_DEG && Math.abs(a.at.lng - at.lng) < NEAR_DEG)?.imagery
++}
++
++function googleImagery(key: string, session: string, area: GoogleArea): Imagery {
++  return { style: googleSatelliteStyle(key, session, area.maxZoom), credit: area.copyright ? `Google Maps · ${area.copyright}` : 'Google Maps' }
++}
++
++async function find(at: LatLng): Promise<Imagery> {
++  const keep = (imagery: Imagery, ms: number) => {
++    areas.push({ at, until: Date.now() + ms, imagery })
++    return imagery
++  }
++  await loaded
++  if (!saved || saved.use !== 'google') return ESRI_IMAGERY
++  const { key } = saved
++  let session = saved.session
++  const renew = async (): Promise<boolean> => {
++    const made = await newSession(key)
++    if (made === 'silent' || 'no' in made) return false
++    session = made.ok
++    if (saved?.key === key) await put({ ...saved, session }).catch(() => undefined)
++    return true
++  }
++  // Half a day to spare, so it can't run out in the middle of a round.
++  if (!session || session.expires < Date.now() + DAY / 2) {
++    if (!(await renew()) && (!session || session.expires < Date.now())) return keep(ESRI_IMAGERY, 5 * 60_000)
++  }
++  let tile = await tryTile(key, session!.session, at)
++  if (tile !== 'silent' && 'no' in tile && (await renew())) tile = await tryTile(key, session!.session, at)
++  if (tile !== 'silent' && 'no' in tile) return keep(ESRI_IMAGERY, 15 * 60_000)
++  // No signal: Google with whatever the phone already holds.
++  if (tile === 'silent') return keep(googleImagery(key, session!.session, readGoogleArea(null, at.lat, at.lng)), 60_000)
++  const view = await ask(googleViewportUrl(key, session!.session, at.lat, at.lng))
++  const area = readGoogleArea(view?.ok ? await view.json().catch(() => null) : null, at.lat, at.lng)
++  return keep(googleImagery(key, session!.session, area), DAY / 2)
++}
++
++/** The pictures for a map here; undefined for the moment it takes to ask.
++ *  Settled once per map, so a map never changes pictures under a player. */
++export function useImagery(at: LatLng): Imagery | undefined {
++  const [imagery, setImagery] = useState<Imagery | undefined>(() => (saved && saved.use === 'google' ? known(at) : undefined))
++  useEffect(() => {
++    if (imagery) return
++    let on = true
++    find(at)
++      .catch(() => ESRI_IMAGERY)
++      .then((i) => on && setImagery(i))
++    return () => {
++      on = false
++    }
++    // Asked once, for the first place this map shows.
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [])
++  return imagery
++}
 diff --git a/apps/mobile/lib/typography.ts b/apps/mobile/lib/typography.ts
 index 48cfba55..69e6fb56 100644
 --- a/apps/mobile/lib/typography.ts
@@ -15536,6 +15904,166 @@ index af69372b..5128d8be 100644
    const differential = roundDifferential({
      tee,
      roundHoleCount: input.roundHoleCount,
+diff --git a/packages/core/src/google-tiles.test.ts b/packages/core/src/google-tiles.test.ts
+new file mode 100644
+index 00000000..6cf536ea
+--- /dev/null
++++ b/packages/core/src/google-tiles.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from 'vitest'
++import { googleRefusal, googleSatelliteStyle, googleViewportUrl, readGoogleArea, readGoogleSession, tileAt } from './google-tiles'
++
++describe('Google satellite pictures', () => {
++  it('finds the tile holding a point', () => {
++    expect(tileAt(41.85, -87.65, 7)).toEqual({ x: 32, y: 47 })
++    const { x, y } = tileAt(55.9035, -3.2935, 19)
++    const n = 2 ** 19
++    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
++    expect((x / n) * 360 - 180).toBeCloseTo(-3.2935, 2)
++    expect(lat).toBeCloseTo(55.9035, 2)
++  })
++  it('reads a session, and rejects junk', () => {
++    expect(readGoogleSession({ session: 'abc', expiry: '1800000000' })).toEqual({ session: 'abc', expires: 1.8e12 })
++    for (const bad of [null, {}, { session: '', expiry: '1' }, { session: 'a' }, { session: 'a', expiry: 'soon' }]) expect(readGoogleSession(bad)).toBeNull()
++  })
++  it('uses the closest rectangle’s zoom, never more than 21', () => {
++    const world = { maxZoom: 14, north: 84, south: -84, east: 180, west: -180 }
++    const town = { maxZoom: 20, north: 56, south: 55, east: -3, west: -4 }
++    const elsewhere = { maxZoom: 22, north: 10, south: 0, east: 10, west: 0 }
++    expect(readGoogleArea({ copyright: '©', maxZoomRects: [world, town, elsewhere] }, 55.9, -3.3)).toEqual({ copyright: '©', maxZoom: 20 })
++    expect(readGoogleArea({ maxZoomRects: [{ ...town, maxZoom: 22 }] }, 55.9, -3.3).maxZoom).toBe(21)
++    expect(readGoogleArea(null, 55.9, -3.3)).toEqual({ copyright: '', maxZoom: 20 })
++  })
++  it('writes a style Mapbox can fill in', () => {
++    const s = JSON.parse(googleSatelliteStyle('k&1', 's/1', 20))
++    expect(s.sources['google-imagery'].tiles[0]).toBe('https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=s%2F1&key=k%261')
++    expect(s.sources['google-imagery'].maxzoom).toBe(20)
++    expect(googleViewportUrl('k', 's', 55.9, -3.3)).toContain('north=55.90400&south=55.89600&east=-3.29600&west=-3.30400')
++  })
++  it('explains a refusal', () => {
++    expect(googleRefusal(400, { error: { message: 'API key not valid. Please pass a valid API key.' } })).toMatch(/recognise/)
++    expect(googleRefusal(403, { error: { message: 'Map Tiles API has not been used in project 1 before or it is disabled.' } })).toMatch(/not turned on/)
++    expect(googleRefusal(403, { error: { message: 'This API method requires billing to be enabled.' } })).toMatch(/Billing/)
++    expect(googleRefusal(403, { error: { details: [{ reason: 'API_KEY_IOS_APP_BLOCKED' }] } })).toMatch(/restrictions/)
++    expect(googleRefusal(403, { error: { details: [{ reason: 'API_KEY_SERVICE_BLOCKED' }] } })).toMatch(/not allowed/)
++    expect(googleRefusal(429, null)).toMatch(/limit/)
++    expect(googleRefusal(500, null)).toMatch(/500/)
++  })
++})
+diff --git a/packages/core/src/google-tiles.ts b/packages/core/src/google-tiles.ts
+new file mode 100644
+index 00000000..1eeb2fa1
+--- /dev/null
++++ b/packages/core/src/google-tiles.ts
+@@ -0,0 +1,108 @@
++// Google's satellite pictures (Map Tiles API): the web addresses, the map
++// style, and what a refusal means. No network calls here. The key belongs to
++// the player and lives in the phone's keychain, never in the build.
++
++const API = 'https://tile.googleapis.com'
++
++export interface GoogleSession {
++  session: string
++  /** Epoch ms. Google gives two weeks. */
++  expires: number
++}
++
++export interface GoogleArea {
++  /** The credit Google asks to be shown with these pictures. */
++  copyright: string
++  maxZoom: number
++}
++
++/** Pictures past this cost requests without showing more on a phone. */
++export const GOOGLE_MAX_ZOOM = 21
++
++export const googleSessionUrl = (key: string) => `${API}/v1/createSession?key=${encodeURIComponent(key)}`
++
++export const GOOGLE_SESSION_BODY = {
++  mapType: 'satellite',
++  language: 'en-GB',
++  region: 'GB',
++  imageFormat: 'jpeg',
++  // Twice the pixels for the same ground, for the same one request.
++  scale: 'scaleFactor2x',
++  highDpi: true,
++} as const
++
++export function readGoogleSession(body: unknown): GoogleSession | null {
++  const b = body as { session?: unknown; expiry?: unknown } | null
++  const secs = Number(b?.expiry)
++  if (typeof b?.session !== 'string' || !b.session || !Number.isFinite(secs) || secs <= 0) return null
++  return { session: b.session, expires: secs * 1000 }
++}
++
++const auth = (key: string, session: string) => `session=${encodeURIComponent(session)}&key=${encodeURIComponent(key)}`
++
++export function googleTileUrl(key: string, session: string, z: number | string, x: number | string, y: number | string): string {
++  return `${API}/v1/2dtiles/${z}/${x}/${y}?${auth(key, session)}`
++}
++
++/** The tile holding a point. */
++export function tileAt(lat: number, lng: number, z: number): { x: number; y: number } {
++  const n = 2 ** z
++  const s = Math.sin((lat * Math.PI) / 180)
++  return {
++    x: Math.floor(((lng + 180) / 360) * n),
++    y: Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n),
++  }
++}
++
++export function googleViewportUrl(key: string, session: string, lat: number, lng: number): string {
++  const d = 0.004
++  const f = (n: number) => n.toFixed(5)
++  return `${API}/tile/v1/viewport?${auth(key, session)}&zoom=19&north=${f(lat + d)}&south=${f(lat - d)}&east=${f(lng + d)}&west=${f(lng - d)}`
++}
++
++/** The credit, and how far the pictures go at a point. */
++export function readGoogleArea(body: unknown, lat: number, lng: number): GoogleArea {
++  const b = (body ?? {}) as { copyright?: unknown; maxZoomRects?: unknown }
++  const rects = Array.isArray(b.maxZoomRects) ? (b.maxZoomRects as Record<string, number>[]) : []
++  const zooms = rects
++    .filter((r) => lat <= r.north! && lat >= r.south! && lng <= r.east! && lng >= r.west! && Number.isFinite(r.maxZoom))
++    .map((r) => r.maxZoom!)
++  return {
++    copyright: typeof b.copyright === 'string' ? b.copyright : '',
++    maxZoom: Math.min(GOOGLE_MAX_ZOOM, zooms.length ? Math.max(...zooms) : 20),
++  }
++}
++
++export function googleSatelliteStyle(key: string, session: string, maxZoom: number): string {
++  return JSON.stringify({
++    version: 8,
++    name: 'Google satellite',
++    // Mapbox's font, for the green's pace labels.
++    glyphs: 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf',
++    sources: {
++      'google-imagery': {
++        type: 'raster',
++        tiles: [googleTileUrl(key, session, '{z}', '{x}', '{y}')],
++        tileSize: 256,
++        maxzoom: maxZoom,
++        attribution: 'Google Maps',
++      },
++    },
++    layers: [
++      { id: 'background', type: 'background', paint: { 'background-color': '#1f2a1f' } },
++      { id: 'google-imagery', type: 'raster', source: 'google-imagery' },
++    ],
++  })
++}
++
++/** Why Google said no, in plain words. Never repeats the key. */
++export function googleRefusal(status: number, body: unknown): string {
++  const text = JSON.stringify(body ?? '')
++  if (status === 429 || /RESOURCE_EXHAUSTED|RATE_LIMIT/.test(text)) return "Today's limit is used up. It starts again in the morning."
++  if (/API_KEY_INVALID|API key not valid/i.test(text)) return "Google doesn't recognise that key. Copy it again and check nothing is missing."
++  if (/billing/i.test(text)) return 'Billing is not turned on for this Google project.'
++  if (/SERVICE_DISABLED|has not been used|is disabled/i.test(text)) return 'Map Tiles API is not turned on for this Google project.'
++  if (/API_KEY_(IOS|ANDROID|HTTP|IP)|referer|client application/i.test(text)) return 'The key is limited to certain apps or websites. Set "Application restrictions" to None, and keep the limit to Map Tiles API.'
++  if (/API_KEY_SERVICE_BLOCKED|are blocked/i.test(text)) return 'The key is not allowed to use Map Tiles API. Add it under "API restrictions".'
++  return `Google said no (error ${status}). A new key can take a few minutes to start working.`
++}
 diff --git a/packages/core/src/helpContent.ts b/packages/core/src/helpContent.ts
 index 318d56c2..d9c4ece4 100644
 --- a/packages/core/src/helpContent.ts
@@ -15550,7 +16078,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..8da08c8a 100644
+index 14c9446e..92f75844 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -15561,11 +16089,12 @@ index 14c9446e..8da08c8a 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,7 @@ export * from './practice-plan'
+@@ -40,6 +41,8 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
 +export * from './sg-benchmark'
++export * from './google-tiles'
  export * from './facilities'
  export * from './hole-tees'
  export * from './aim-frame'
