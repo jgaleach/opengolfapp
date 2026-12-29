@@ -68,7 +68,13 @@ jobs:
         working-directory: apps/mobile
         run: |
           npx expo prebuild -p ios --no-install
-          cd ios && pod install
+          cd ios
+          # The package site sometimes answers "too many requests": wait and retry.
+          for wait in 60 120 240 0; do
+            pod install && exit 0
+            [ $wait = 0 ] || sleep $wait
+          done
+          exit 1
 
       - name: Build
         working-directory: apps/mobile/ios

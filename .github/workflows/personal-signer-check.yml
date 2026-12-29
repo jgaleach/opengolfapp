@@ -1,0 +1,32 @@
+name: 4 - Check the Mac setup kit
+
+# Builds the small OGASigner project (personal/OGA.zip) without signing, to
+# prove Xcode opens it. Only needed when that project changes.
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/personal-signer-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          unzip -q personal/OGA.zip -d "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/OGA"
+          bash -n install-iphone.sh
+          xcodebuild -project OGASigner/OGASigner.xcodeproj -scheme OGASigner -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build | tail -5
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" dd/Build/Products/Debug-iphoneos/OGASigner.app/Info.plist | grep -x com.jgaleach.ogascratch
+        shell: bash -eo pipefail {0}
