@@ -14352,6 +14352,141 @@ index cb88fb88..42285fae 100644
              strokeWidth={1.5}
              strokeDasharray={[length, length]}
              animatedProps={lineProps}
+diff --git a/apps/mobile/components/insights/ApproachPlot.tsx b/apps/mobile/components/insights/ApproachPlot.tsx
+new file mode 100644
+index 00000000..bcaf5dd6
+--- /dev/null
++++ b/apps/mobile/components/insights/ApproachPlot.tsx
+@@ -0,0 +1,129 @@
++import { useMemo, useState } from 'react'
++import { ScrollView, Text, View } from 'react-native'
++import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg'
++import {
++  APPROACH_SCATTER_BANDS,
++  approachPattern,
++  approachScatter,
++  approachWords,
++  distanceUnitAbbr,
++  inApproachBand,
++  shortClubLabel,
++  wholeDistance,
++  type ApproachBandKey,
++  type ApproachDot,
++  type DetailedRound,
++  type DistanceUnit,
++} from '@oga/core'
++import { FONT, TYPE } from '../../lib/typography'
++import { Key, KeyText, Rocker } from '../paper/Paper'
++import { SectionHead } from '../paper/Section'
++import { FONT_CAP, P } from '../paper/tokens'
++
++const BANDS = APPROACH_SCATTER_BANDS.map((b) => ({ value: b.key, label: b.label, accessibilityLabel: b.key === 'all' ? 'Every distance' : `${b.label} yards` }))
++const note = [TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19 }]
++const pct = (v: number) => `${Math.round(v * 100)}%`
++
++/** Every shot at the green as a dot around the flag, seen from where it was
++ *  hit. Filled = on the green, a ring = missed it. */
++export function ApproachPlot({ rounds, unit, width }: { rounds: DetailedRound[]; unit: DistanceUnit; width: number }) {
++  const [band, setBand] = useState<ApproachBandKey>('all')
++  const [club, setClub] = useState<string | null>(null)
++  const { dots, noSide, layUps } = useMemo(() => approachScatter(rounds), [rounds])
++  const inBand = useMemo(() => dots.filter((d) => inApproachBand(d, band)), [dots, band])
++  // The clubs hit from this distance, the most used first.
++  const clubs = useMemo(() => {
++    const n = new Map<string, number>()
++    for (const d of inBand) if (d.club) n.set(d.club, (n.get(d.club) ?? 0) + 1)
++    return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c)
++  }, [inBand])
++  const picked = club && clubs.includes(club) ? club : null
++  const shown = picked ? inBand.filter((d) => d.club === picked) : inBand
++  const p = approachPattern(shown)
++  if (dots.length === 0) return null
++  const yd = distanceUnitAbbr(unit)
++  const guessed = shown.filter((d) => !d.pinSet).length
++  const left = [
++    layUps && `${layUps} lay-up${layUps === 1 ? '' : 's'}`,
++    noSide && `${noSide} with a typed first putt, so no side`,
++  ].filter(Boolean)
++
++  return (
++    <View style={{ marginBottom: 28 }}>
++      <SectionHead title="Approach shots" />
++      <Rocker options={BANDS} value={band} onChange={(v) => v && setBand(v)} height={40} fontSize={12} />
++      {clubs.length > 1 && (
++        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -18 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }}>
++          {[null, ...clubs].map((c) => (
++            <Key key={c ?? 'all'} accessibilityLabel={c ? `Only ${shortClubLabel({ club_type: c })}` : 'Every club'} latched={picked === c} onPress={() => setClub(c)} faceStyle={{ minHeight: 40, paddingHorizontal: 14 }}>
++              <KeyText size={13} bold={picked === c}>{c ? shortClubLabel({ club_type: c }) : 'All clubs'}</KeyText>
++            </Key>
++          ))}
++        </ScrollView>
++      )}
++      {!p ? (
++        <Text maxFontSizeMultiplier={FONT_CAP} style={[note, { marginTop: 14 }]}>No shots from this distance yet.</Text>
++      ) : (
++        <>
++          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 19, lineHeight: 25, marginTop: 16 }]}>{approachWords(p)}</Text>
++          <Text maxFontSizeMultiplier={FONT_CAP} style={note}>
++            {p.shots} shot{p.shots === 1 ? '' : 's'} · {pct(p.onGreen)} on the green · typical finish {wholeDistance(p.typical, unit)} {yd} from the flag
++          </Text>
++          <View style={{ marginTop: 10, backgroundColor: P.raised, borderRadius: 20, paddingVertical: 10, alignItems: 'center' }}>
++            <Plot dots={shown} reach={p.reach} ring={p.ring} unit={unit} size={width - 20} share={{ short: pct(p.short), long: pct(p.long), left: pct(p.left), right: pct(p.right) }} />
++          </View>
++          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, marginTop: 10, marginBottom: 4 }}>
++            <Legend on /><Legend on={false} />
++          </View>
++          <Text maxFontSizeMultiplier={FONT_CAP} style={note}>
++            Seen from where you hit it.{guessed ? ` ${guessed === p.shots ? 'The flag wasn’t moved for these, so it’s where the course has it' : `${guessed} use the course’s flag, as it wasn’t moved`}.` : ''}{left.length ? ` Left out: ${left.join('; ')}.` : ''}
++          </Text>
++        </>
++      )}
++    </View>
++  )
++}
++
++function Legend({ on }: { on: boolean }) {
++  return (
++    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
++      <Svg width={12} height={12}><Mark x={6} y={6} on={on} /></Svg>
++      <Text maxFontSizeMultiplier={FONT_CAP} style={note}>{on ? 'On the green' : 'Missed it'}</Text>
++    </View>
++  )
++}
++
++const Mark = ({ x, y, on }: { x: number; y: number; on: boolean }) =>
++  on ? <Circle cx={x} cy={y} r={4.5} fill={P.forest} fillOpacity={0.75} /> : <Circle cx={x} cy={y} r={4} fill={P.raised} fillOpacity={0.6} stroke={P.inkDim} strokeWidth={1.5} />
++
++function Plot({ dots, reach, ring, unit, size, share }: { dots: ApproachDot[]; reach: number; ring: number; unit: DistanceUnit; size: number; share: Record<'short' | 'long' | 'left' | 'right', string> }) {
++  const mid = size / 2
++  // Room round the outside for the four words.
++  const k = (mid - 26) / reach
++  const rings: number[] = []
++  for (let r = ring; r <= reach + 0.01; r += ring) rings.push(r)
++  const word = { fontSize: 12, fontFamily: FONT.body, fill: P.inkDim }
++  return (
++    <View accessible accessibilityLabel={`Around the flag: ${share.short} short, ${share.long} long, ${share.left} left, ${share.right} right.`}>
++      <Svg width={size} height={size}>
++        {rings.map((r) => <Circle key={r} cx={mid} cy={mid} r={r * k} fill="none" stroke={P.line} strokeWidth={1} />)}
++        <Line x1={mid} x2={mid} y1={mid - reach * k} y2={mid + reach * k} stroke={P.line} strokeWidth={1} />
++        <Line y1={mid} y2={mid} x1={mid - reach * k} x2={mid + reach * k} stroke={P.line} strokeWidth={1} />
++        {dots.map((d, i) => {
++          // A shot off the plot sits on its edge.
++          const f = Math.min(1, reach / Math.max(0.01, Math.hypot(d.long, d.right)))
++          return <Mark key={i} x={mid + d.right * f * k} y={mid - d.long * f * k} on={d.onGreen} />
++        })}
++        {rings.map((r) => (
++          <SvgText key={r} x={mid + r * k * 0.707 + 3} y={mid + r * k * 0.707 + 10} {...word} fontSize={10}>{`${wholeDistance(r, unit)}`}</SvgText>
++        ))}
++        <Path d={`M${mid} ${mid}V${mid - 22}L${mid + 13} ${mid - 17}L${mid} ${mid - 12}`} fill={P.neg} stroke={P.neg} strokeWidth={1.5} strokeLinejoin="round" />
++        <Circle cx={mid} cy={mid} r={3} fill={P.ink} />
++        <SvgText x={mid} y={14} textAnchor="middle" {...word}>{`Long ${share.long}`}</SvgText>
++        <SvgText x={mid} y={size - 5} textAnchor="middle" {...word}>{`Short ${share.short}`}</SvgText>
++        <SvgText x={14} y={mid} textAnchor="middle" transform={`rotate(-90 14 ${mid})`} {...word}>{`Left ${share.left}`}</SvgText>
++        <SvgText x={size - 14} y={mid} textAnchor="middle" transform={`rotate(90 ${size - 14} ${mid})`} {...word}>{`Right ${share.right}`}</SvgText>
++      </Svg>
++    </View>
++  )
++}
 diff --git a/apps/mobile/components/insights/ClubsTab.tsx b/apps/mobile/components/insights/ClubsTab.tsx
 new file mode 100644
 index 00000000..5c06e930
@@ -15511,7 +15646,7 @@ index c0bb6add..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/insights/SgTrend.tsx b/apps/mobile/components/insights/SgTrend.tsx
-index 78dea995..8b3271cf 100644
+index 78dea995..1fb91ded 100644
 --- a/apps/mobile/components/insights/SgTrend.tsx
 +++ b/apps/mobile/components/insights/SgTrend.tsx
 @@ -16,6 +16,7 @@ import {
@@ -15549,7 +15684,17 @@ index 78dea995..8b3271cf 100644
  
  // Two tiles per row, filling it edge to edge.
  const TILE = { flexGrow: 1, flexBasis: '40%' } as const
-@@ -75,6 +77,7 @@ export function SgTiles({
+@@ -67,7 +69,8 @@ export function SgTiles({
+ }: {
+   avgs: (Series & { value: number | null })[]
+   focus: SeriesKey | null
+-  onFocus: (key: SeriesKey | null) => void
++  /** Absent = the tiles only show their figures: there is no chart to steer. */
++  onFocus?: (key: SeriesKey | null) => void
+ }) {
+   const scale = Math.max(1, ...avgs.map((s) => Math.abs(s.value ?? 0)))
+   return (
+@@ -75,15 +78,16 @@ export function SgTiles({
        {avgs.map((s, i) => (
          <SgTile
            key={s.key}
@@ -15557,7 +15702,18 @@ index 78dea995..8b3271cf 100644
            series={s}
            value={s.value}
            index={i}
-@@ -91,6 +94,7 @@ export function SgTiles({
+           scale={scale}
+           on={focus === s.key}
+-          onPress={() => {
++          onPress={onFocus && (() => {
+             haptic('tick')
+             onFocus(focus === s.key ? null : s.key)
+-          }}
++          })}
+         />
+       ))}
+     </View>
+@@ -91,6 +95,7 @@ export function SgTiles({
  }
  
  function SgTile({
@@ -15565,7 +15721,7 @@ index 78dea995..8b3271cf 100644
    series,
    value,
    index,
-@@ -98,6 +102,8 @@ function SgTile({
+@@ -98,22 +103,25 @@ function SgTile({
    on,
    onPress,
  }: {
@@ -15574,22 +15730,28 @@ index 78dea995..8b3271cf 100644
    series: Series
    value: number | null
    index: number
-@@ -108,12 +114,12 @@ function SgTile({
+   scale: number
+   on: boolean
+-  onPress: () => void
++  onPress?: () => void
+ }) {
    const shown = useCountUp(value, { delay: index * 60 })
    return (
      <PressableTouch
 -      style={TILE}
 +      style={wide ? { flexBasis: '100%' } : TILE}
        onPress={onPress}
-       accessibilityRole="button"
+-      accessibilityRole="button"
++      disabled={!onPress}
++      accessibilityRole={onPress ? 'button' : 'text'}
        accessibilityState={{ selected: on }}
        accessibilityLabel={`${series.label}, ${value == null ? 'no value' : formatSG(value)}`}
 -      accessibilityHint={on ? 'Shows all four lines' : 'Brings its line forward in the trend'}
-+      accessibilityHint={on ? 'Shows every line' : 'Brings its line forward in the trend'}
++      accessibilityHint={!onPress ? undefined : on ? 'Shows every line' : 'Brings its line forward in the trend'}
      >
      {/* Pressed in: the key-choice well (2 dp ink rim, shade band), sat down
          onto its hard shadow. */}
-@@ -133,7 +139,7 @@ function SgTile({
+@@ -133,7 +141,7 @@ function SgTile({
        <View style={{ marginTop: 'auto' }}>
          <Text
            maxFontSizeMultiplier={FONT_CAP}
@@ -15598,7 +15760,7 @@ index 78dea995..8b3271cf 100644
          >
            {shown == null ? '—' : formatSG(shown)}
          </Text>
-@@ -149,7 +155,7 @@ const GROW = Easing.bezier(0.22, 1, 0.36, 1)
+@@ -149,7 +157,7 @@ const GROW = Easing.bezier(0.22, 1, 0.36, 1)
  // its figure.
  const RECOUNT = Easing.out(Easing.poly(4))
  const BAR_POS = P.forest
@@ -15607,7 +15769,7 @@ index 78dea995..8b3271cf 100644
  
  // DESIGN.md diverging SG bar: a 1 px rule, an ink zero tick, the bar in pos /
  // neg growing out of zero (420 ms, the web st-grow curve). A new value (another
-@@ -226,17 +232,20 @@ function seriesRuns(points: SGTrendPoint[]) {
+@@ -226,17 +234,20 @@ function seriesRuns(points: SGTrendPoint[]) {
  
  const courseName = (r: DetailedRound) => (r as { courses?: { name: string | null } | null }).courses?.name ?? null
  
@@ -15629,7 +15791,7 @@ index 78dea995..8b3271cf 100644
    focus: SeriesKey | null
    width: number
    /** The rounds window: the lines ink on again when it changes. */
-@@ -245,11 +254,14 @@ export function TrendChart({
+@@ -245,11 +256,14 @@ export function TrendChart({
    const router = useRouter()
    const reduce = useReducedMotion()
    const points = useMemo(() => sgTrend(rounds), [rounds])
@@ -15646,7 +15808,7 @@ index 78dea995..8b3271cf 100644
  
    // X spans every series: a series has gaps, so its own first/last x differ.
    const plotW = width - PAD.left - PAD.right
-@@ -261,7 +273,7 @@ export function TrendChart({
+@@ -261,7 +275,7 @@ export function TrendChart({
    const yMax = axis.max || 1
    const px = (x: number) => PAD.left + ((x - xMin) / xSpan) * plotW
    const py = (y: number) => PAD.top + (1 - (y + yMax) / (2 * yMax)) * plotH
@@ -15655,7 +15817,7 @@ index 78dea995..8b3271cf 100644
  
    const [sel, setSel] = useState<number | null>(null)
    const selRef = useRef<number | null>(null)
-@@ -336,12 +348,12 @@ export function TrendChart({
+@@ -336,12 +350,12 @@ export function TrendChart({
          <View
            collapsable={false}
            accessible
@@ -15670,7 +15832,7 @@ index 78dea995..8b3271cf 100644
              ))}
              {axis.ticks.map((t) => (
                <SvgText key={`l${t}`} x={PAD.left - 6} y={py(t) + 4} fontSize={11} fontFamily={FONT.serif} fill={P.inkDim} textAnchor="end">
-@@ -356,10 +368,10 @@ export function TrendChart({
+@@ -356,10 +370,10 @@ export function TrendChart({
              {drawn && (
                <>
                  <SvgText x={px(xMin)} y={CHART_HEIGHT - PAD.bottom + 14} fontSize={11} fontFamily={FONT.body} fill={P.inkDim} textAnchor="start">
@@ -15683,7 +15845,7 @@ index 78dea995..8b3271cf 100644
                  </SvgText>
                </>
              )}
-@@ -367,7 +379,6 @@ export function TrendChart({
+@@ -367,7 +381,6 @@ export function TrendChart({
            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, height: CHART_HEIGHT, overflow: 'hidden' }, clipStyle]}>
            <Svg width={width} height={CHART_HEIGHT}>
              {series.map((s) => {
@@ -15691,7 +15853,7 @@ index 78dea995..8b3271cf 100644
                const lead = focus === s.key
                const opacity = focus == null || lead ? 1 : 0.25
                return (
-@@ -383,13 +394,13 @@ export function TrendChart({
+@@ -383,13 +396,13 @@ export function TrendChart({
                          fill="none"
                          stroke={s.color}
                          strokeOpacity={opacity}
@@ -15707,7 +15869,7 @@ index 78dea995..8b3271cf 100644
                  </G>
                )
              })}
-@@ -412,7 +423,7 @@ export function TrendChart({
+@@ -412,7 +425,7 @@ export function TrendChart({
            style={{ position: 'absolute', top: 0, left: plateLeft, width: plateW }}
          >
            <HardShadow>
@@ -15717,7 +15879,7 @@ index 78dea995..8b3271cf 100644
                  {formatPlayedDate(p.date, 'header')}
                </Text>
 diff --git a/apps/mobile/components/insights/StatsBody.tsx b/apps/mobile/components/insights/StatsBody.tsx
-index 489d6ca2..d5d4aad2 100644
+index 489d6ca2..824ac739 100644
 --- a/apps/mobile/components/insights/StatsBody.tsx
 +++ b/apps/mobile/components/insights/StatsBody.tsx
 @@ -1,15 +1,20 @@
@@ -15745,10 +15907,13 @@ index 489d6ca2..d5d4aad2 100644
    formatShotCount,
    formatEnumLabel,
    formatMissLabel,
-@@ -19,11 +24,9 @@ import {
+@@ -17,13 +22,11 @@ import {
+   isWholeRound,
+   wholeRoundWindow,
    sgCoversPhrase,
-   roundHolesPlayed,
+-  roundHolesPlayed,
    sgBreakdown,
++  sgSoFar,
 +  sgPer18,
    sgFinding,
 -  formatWholeHandicap,
@@ -15758,15 +15923,18 @@ index 489d6ca2..d5d4aad2 100644
    type DetailedRound,
    type DetailedStats,
    type SGAverages,
-@@ -38,14 +41,17 @@ import { TYPE } from '../../lib/typography'
+@@ -37,15 +40,19 @@ import { Entrance } from '../../components/ui/Entrance'
+ import { TYPE } from '../../lib/typography'
  import { SectionHead, StatTile } from '../../components/paper/Section'
  import { FONT_CAP, P } from '../../components/paper/tokens'
- import { StatsEmpty, StatsPartialOnly } from '../../components/stats/StatsPreview'
+-import { StatsEmpty, StatsPartialOnly } from '../../components/stats/StatsPreview'
 -import { ApproachBandRow, BestRoundTile, LedgerRow, NineHoleRows, PuttStrip, Sparkline } from '../../components/stats/StatsLedger'
 -import { ClubHistory } from '../../components/stats/ClubHistory'
++import { StatsEmpty } from '../../components/stats/StatsPreview'
 +import { BestRoundTile, LedgerRow, NineHoleRows, PuttStrip, Sparkline } from '../../components/stats/StatsLedger'
 +import { BenchmarkRocker } from '../../components/stats/BenchmarkTotals'
 +import { DistanceBands } from '../../components/stats/DistanceBands'
++import { ApproachPlot } from './ApproachPlot'
 +import { MissedPutts } from './MissedPutts'
 +import { ClubsTab } from './ClubsTab'
 +import { CoursesTab } from './CoursesTab'
@@ -15779,7 +15947,7 @@ index 489d6ca2..d5d4aad2 100644
  
  // Short labels for the standout callout, keyed to SGAverages (camelCase);
  // kept identical to the web stats page so the prose reads the same. #522
-@@ -60,17 +66,26 @@ const SG_STANDOUT_LABEL: Record<keyof SGAverages, string> = {
+@@ -60,17 +67,27 @@ const SG_STANDOUT_LABEL: Record<keyof SGAverages, string> = {
  const TILE = { flexGrow: 1, flexBasis: '40%' } as const
  
  
@@ -15792,6 +15960,7 @@ index 489d6ca2..d5d4aad2 100644
 +  { value: 'courses', label: 'Courses' },
 +]
 +
++const SO_FAR_PART = { sg_off_tee: 'tee', sg_approach: 'approach', sg_around_green: 'short', sg_putting: 'putting' } as const
  const N_OPTIONS = ['5', '10', '20'] as const
  
 -// The Scoring side of Insights (#1535). It owns the rounds window: a rocker at
@@ -15811,7 +15980,7 @@ index 489d6ca2..d5d4aad2 100644
    // Fetch the max window (L20) once and slice client-side per toggle — the
    // L5/L10/L20 chips used to refire the whole nested query (#599). Seeded
    // from the screen cache so a revisit renders instantly.
-@@ -124,9 +139,7 @@ export function StatsBody() {
+@@ -124,9 +141,7 @@ export function StatsBody() {
      useCallback(() => {
        if (!user) return
        let active = true
@@ -15822,7 +15991,7 @@ index 489d6ca2..d5d4aad2 100644
          if (!active) return
          if (error) {
            // eslint-disable-next-line no-console
-@@ -148,51 +161,44 @@ export function StatsBody() {
+@@ -148,51 +163,46 @@ export function StatsBody() {
    // Round-level numbers (SG cards, trend, headline) read only the whole
    // rounds; partials inside the span still feed per-hole stats, matching
    // computeDetailedStats' contract (packages/core/src/stats.ts).
@@ -15866,6 +16035,7 @@ index 489d6ca2..d5d4aad2 100644
    const avgScore = useCountUp(stats?.scoring.avgScore ?? null)
    const bestScore = useCountUp(stats?.scoring.bestRound ?? null)
 -  const bandMax = Math.max(0.5, ...(stats?.approachByDistance ?? []).map((b) => Math.abs(b.avgSg ?? 0)))
++  const soFar = useMemo(() => sgSoFar(rounds, who), [rounds, who])
 +  const bands = useMemo(() => sgByDistance(rounds, who), [rounds, who])
  
    return (
@@ -15873,8 +16043,9 @@ index 489d6ca2..d5d4aad2 100644
        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
 -        <Rocker
 +        <Rocker options={TABS} value={tab} onChange={(v) => v && setTab(v)} height={44} fontSize={15} style={{ marginBottom: 14 }} />
-+        <BenchmarkRocker value={who} onChange={setWho} />
-+        {tab === 'game' && <Rocker
++        {/* Nothing to set before there is a round: the sample below is fixed. */}
++        {!(status === 'ready' && rounds.length === 0) && <BenchmarkRocker value={who} onChange={setWho} />}
++        {tab === 'game' && !(status === 'ready' && wholeRounds.length === 0) && <Rocker
            options={N_OPTIONS.map((v) => ({ value: v, label: `Last ${v}`, accessibilityLabel: `Last ${v} rounds` }))}
            value={String(n) as (typeof N_OPTIONS)[number]}
            onChange={(v) => v && setN(Number(v))}
@@ -15886,7 +16057,7 @@ index 489d6ca2..d5d4aad2 100644
          {status === 'loading' || handicap === undefined ? (
            <StatsSkeleton />
          ) : status === 'failed' ? (
-@@ -213,6 +219,10 @@ export function StatsBody() {
+@@ -213,22 +223,31 @@ export function StatsBody() {
            </View>
          ) : rounds.length === 0 ? (
            <StatsEmpty />
@@ -15895,9 +16066,24 @@ index 489d6ca2..d5d4aad2 100644
 +        ) : tab === 'courses' ? (
 +          <CoursesTab rounds={allRounds} who={who} />
          ) : wholeRounds.length === 0 ? (
-           // Partial rounds only (#1078): the averages would read 0.00.
-           <StatsPartialOnly
-@@ -224,11 +234,10 @@ export function StatsBody() {
+-          // Partial rounds only (#1078): the averages would read 0.00.
+-          <StatsPartialOnly
+-            holes={roundHolesPlayed(rounds[0]!.hole_scores, rounds[0]!.hole_count)?.played ?? null}
+-            course={rounds[0]!.courses?.name ?? null}
+-          />
++          // Partial rounds only: the player's own finished holes, never a sample.
++          <>
++            <Section title="Strokes gained so far">
++              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 12 }]}>
++                {soFar.holes > 0 ? `Added up over the ${soFar.holes} hole${soFar.holes === 1 ? '' : 's'} you’ve finished, against ${SG_BENCHMARK_VS[who]}. ` : ''}
++                Your average per round starts with your first full round, and the rolling averages at {ROLLING_MIN}.
++              </Text>
++              {soFar.holes > 0 && <SgTiles avgs={SERIES.map((x) => ({ ...x, value: x.key === 'sg_total' ? soFar.total : soFar.parts[SO_FAR_PART[x.key]] }))} focus={null} />}
++            </Section>
++            <ApproachPlot rounds={rounds} unit={unit} width={screenWidth - 36} />
++          </>
+         ) : (
+           <>
              {/* Drawn in the skeleton's place in the same frame: a fade here
                  left the page blank for ~0.3 s between the two (INS-13). The
                  figures count in and the bars grow instead. */}
@@ -15911,7 +16097,7 @@ index 489d6ca2..d5d4aad2 100644
                </Text>
                <SgTiles avgs={avgs} focus={focus} onFocus={setPicked} />
              </Section>
-@@ -236,7 +245,7 @@ export function StatsBody() {
+@@ -236,7 +255,7 @@ export function StatsBody() {
              <Entrance index={1}>
              <View style={{ marginBottom: 28 }}>
                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -15920,7 +16106,7 @@ index 489d6ca2..d5d4aad2 100644
                  {focus != null && (
                    <Pressable
                      accessibilityRole="button"
-@@ -250,23 +259,20 @@ export function StatsBody() {
+@@ -250,23 +269,21 @@ export function StatsBody() {
                        maxFontSizeMultiplier={FONT_CAP}
                        style={[TYPE.body, { color: P.inkDim, fontSize: 13, textDecorationLine: 'underline' }]}
                      >
@@ -15946,12 +16132,13 @@ index 489d6ca2..d5d4aad2 100644
              </View>
              </Entrance>
  
++            <ApproachPlot rounds={rounds} unit={unit} width={screenWidth - 36} />
 +            <DistanceBands bands={bands} who={who} unit={unit} />
 +
              {stats && (
                <Entrance index={2}>
                <Section title="Scoring">
-@@ -327,8 +333,15 @@ export function StatsBody() {
+@@ -327,8 +344,15 @@ export function StatsBody() {
  
              {stats && (
                <Entrance index={5}>
@@ -15969,7 +16156,7 @@ index 489d6ca2..d5d4aad2 100644
                <Section title="Misses and lies">
                  <SubHead>Miss tendency</SubHead>
                  {stats.missTendency.length === 0 ? (
-@@ -357,42 +370,6 @@ export function StatsBody() {
+@@ -357,42 +381,6 @@ export function StatsBody() {
                    </View>
                  )}
  
@@ -16012,7 +16199,7 @@ index 489d6ca2..d5d4aad2 100644
                  <SubHead style={{ marginTop: 18 }}>Slope impact</SubHead>
                  {stats.slopeImpact.forward.length === 0 && stats.slopeImpact.side.length === 0 ? (
                    <Insufficient note="Three shots from a slope and how they finish shows up here." />
-@@ -434,100 +411,28 @@ export function StatsBody() {
+@@ -434,100 +422,28 @@ export function StatsBody() {
                </Entrance>
              )}
  
@@ -16128,7 +16315,7 @@ index 489d6ca2..d5d4aad2 100644
  function Section({
    title,
    children,
-@@ -575,7 +480,7 @@ function StatRow({
+@@ -575,7 +491,7 @@ function StatRow({
        }}
      >
        {/* The count sits under the label, as in the lie rows, so a narrow
@@ -16137,7 +16324,7 @@ index 489d6ca2..d5d4aad2 100644
        <View style={{ flex: 1 }}>
          <Text
            maxFontSizeMultiplier={FONT_CAP}
-@@ -707,7 +612,7 @@ function GrowSlice({ flex, color, index, first }: { flex: number; color: string;
+@@ -707,7 +623,7 @@ function GrowSlice({ flex, color, index, first }: { flex: number; color: string;
  
  function Insufficient({ note }: { note: string }) {
    return (
@@ -16146,7 +16333,7 @@ index 489d6ca2..d5d4aad2 100644
        {note}
      </Text>
    )
-@@ -734,7 +639,7 @@ function StandoutCallout({ sg }: { sg: SGAverages }) {
+@@ -734,7 +650,7 @@ function StandoutCallout({ sg }: { sg: SGAverages }) {
      <View style={{ marginBottom: 4 }}>
        <Text
          style={[TYPE.serif, {
@@ -39739,7 +39926,7 @@ index 744326f3..3d6e6b0a 100644
            <Animated.View
              style={[
 diff --git a/apps/mobile/components/stats/StatsPreview.tsx b/apps/mobile/components/stats/StatsPreview.tsx
-index c8bc7df8..a65cb1b7 100644
+index c8bc7df8..7b7f7c16 100644
 --- a/apps/mobile/components/stats/StatsPreview.tsx
 +++ b/apps/mobile/components/stats/StatsPreview.tsx
 @@ -1,6 +1,6 @@
@@ -39750,7 +39937,17 @@ index c8bc7df8..a65cb1b7 100644
  import { TYPE } from '../../lib/typography'
  import { Key, KeyText } from '../paper/Paper'
  import { PaperTile } from '../paper/Section'
-@@ -30,7 +30,7 @@ function Callout({ children }: { children: React.ReactNode }) {
+@@ -8,8 +8,7 @@ import { FONT_CAP, P } from '../paper/tokens'
+ import { SGBar } from '../home/SGBreakdown'
+ 
+ // #1076: Stats before the player has a whole round. A = no rounds (what the
+-// page answers, on a sample 14-handicap); P = only partial rounds (#1078: the
+-// averages read 0.00 there), Home's words first, then the same sample.
++// page answers, on a sample 14-handicap).
+ 
+ const SAMPLE = [
+   { label: 'Off tee', value: 0.42 },
+@@ -30,7 +29,7 @@ function Callout({ children }: { children: React.ReactNode }) {
    return (
      <Text
        maxFontSizeMultiplier={FONT_CAP}
@@ -39759,7 +39956,7 @@ index c8bc7df8..a65cb1b7 100644
      >
        {children}
      </Text>
-@@ -50,15 +50,9 @@ function LogARound() {
+@@ -50,15 +49,9 @@ function LogARound() {
    const router = useRouter()
    return (
      <View style={{ marginTop: 22 }}>
@@ -39778,7 +39975,7 @@ index c8bc7df8..a65cb1b7 100644
      </View>
    )
  }
-@@ -71,8 +65,8 @@ export function StatsEmpty() {
+@@ -71,8 +64,8 @@ export function StatsEmpty() {
          Where do your strokes go?
        </Text>
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 21, color: P.inkDim, marginBottom: 16 }]}>
@@ -39789,7 +39986,7 @@ index c8bc7df8..a65cb1b7 100644
        </Text>
        <PaperTile>
          <Callout>
-@@ -81,7 +75,7 @@ export function StatsEmpty() {
+@@ -81,7 +74,7 @@ export function StatsEmpty() {
          </Callout>
          <Bars />
          {/* paddingLeft 44: the bars' zero line sits 22 right of centre (label 112 vs value 68). */}
@@ -39798,16 +39995,38 @@ index c8bc7df8..a65cb1b7 100644
            ↑ a typical 14-handicap
          </Text>
          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-@@ -104,7 +98,8 @@ export function StatsPartialOnly({ holes, course }: { holes: number | null; cour
-       <PaperTile innerStyle={{ padding: 18 }}>
-         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 22, color: P.ink }]}>No full rounds yet.</Text>
-         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 20, color: P.inkDim, marginTop: 6 }]}>
+@@ -95,31 +88,3 @@ export function StatsEmpty() {
+     </View>
+   )
+ }
+-
+-// P: rounds, but none whole. `saved` names the latest one ("9 holes at …").
+-export function StatsPartialOnly({ holes, course }: { holes: number | null; course: string | null }) {
+-  const saved = holes ? `Your ${holes} hole${holes === 1 ? '' : 's'}${course ? ` at ${course}` : ''} are saved.` : 'Your round is saved.'
+-  return (
+-    <View>
+-      <PaperTile innerStyle={{ padding: 18 }}>
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 22, color: P.ink }]}>No full rounds yet.</Text>
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 20, color: P.inkDim, marginTop: 6 }]}>
 -          {saved} Finish a full round to see your own numbers.
-+          {saved} Finish a full round to see your strokes gained: the total, off the tee, approach, around the green and
-+          putting. Their rolling averages start at {ROLLING_MIN} full rounds.
-         </Text>
-       </PaperTile>
-       <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 19, color: P.ink, marginTop: 22, marginBottom: 10 }]}>
+-        </Text>
+-      </PaperTile>
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 19, color: P.ink, marginTop: 22, marginBottom: 10 }]}>
+-        What you’ll see
+-      </Text>
+-      <PaperTile>
+-        <View style={{ position: 'absolute', right: 10, top: -12 }}>
+-          <ExampleTag />
+-        </View>
+-        <Callout>
+-          <Text style={TYPE.serif}>Approach</Text> is the biggest leak, about 1.6 strokes a round.
+-        </Callout>
+-        <Bars />
+-      </PaperTile>
+-      <LogARound />
+-    </View>
+-  )
+-}
 diff --git a/apps/mobile/components/ui/AppBar.tsx b/apps/mobile/components/ui/AppBar.tsx
 index b9bcd3f8..634100e2 100644
 --- a/apps/mobile/components/ui/AppBar.tsx
@@ -41781,6 +42000,211 @@ index 1225c27d..ec7a5601 100644
    })
  })
  
+diff --git a/packages/core/src/approach-scatter.test.ts b/packages/core/src/approach-scatter.test.ts
+new file mode 100644
+index 00000000..f42f192f
+--- /dev/null
++++ b/packages/core/src/approach-scatter.test.ts
+@@ -0,0 +1,63 @@
++import { describe, expect, it } from 'vitest'
++import { approachPattern, approachScatter, approachWords, inApproachBand, type ApproachDot } from './approach-scatter'
++import { puttSpot } from './shot-entry'
++import type { DetailedRound } from './stats'
++
++const pin = { lat: 55.907, lng: -3.29 }
++const M = 111_320
++/** Yards from the flag: north, east. */
++const at = (n: number, e: number) => ({ start_lat: pin.lat + (n * 0.9144) / M, start_lng: pin.lng + (e * 0.9144) / (M * Math.cos((pin.lat * Math.PI) / 180)) })
++const shot = (n: number, spot: { start_lat: number; start_lng: number }, lie: string, more = {}) => ({ id: `s${n}`, shot_number: n, ...spot, end_lat: null, end_lng: null, club: '7i', lie_type: lie, ob: false, penalty: false, ...more })
++const hole = (shots: object[], par = 4, more = {}) => [{ hole_scores: [{ par, pin_lat: pin.lat, pin_lng: pin.lng, holes: { number: 1, par }, shots, ...more }] }] as unknown as DetailedRound[]
++
++describe('approachScatter', () => {
++  it('puts a finish short and right of the flag as seen from the shot', () => {
++    // Played from the south, going north.
++    const [d, ...rest] = approachScatter(hole([shot(1, at(-400, 0), 'tee'), shot(2, at(-150, 0), 'fairway'), shot(3, at(-8, 5), 'green')])).dots
++    expect(rest).toHaveLength(0)
++    expect(d!.from).toBeCloseTo(150, 0)
++    expect(d!.long).toBeCloseTo(-8, 1)
++    expect(d!.right).toBeCloseTo(5, 1)
++    expect(d!.onGreen).toBe(true)
++    // The same spot is long and left played from the north.
++    const [u] = approachScatter(hole([shot(1, at(400, 0), 'tee'), shot(2, at(150, 0), 'fairway'), shot(3, at(-8, 5), 'rough')])).dots
++    expect(u!.long).toBeCloseTo(8, 1)
++    expect(u!.right).toBeCloseTo(-5, 1)
++    expect(u!.onGreen).toBe(false)
++  })
++  it('counts a par 3 tee shot, not a drive, a putt, a recovery or one out of bounds', () => {
++    expect(approachScatter(hole([shot(1, at(-160, 0), 'tee'), shot(2, at(6, 3), 'green'), shot(3, at(1, 1), 'green')], 3)).dots.map((d) => d.id)).toEqual(['s1'])
++    expect(approachScatter(hole([shot(1, at(-400, 0), 'tee'), shot(2, at(-150, 0), 'recovery'), shot(3, at(-60, 0), 'rough', { ob: true })])).dots).toEqual([])
++  })
++  it('leaves lay-ups out, but not a bad long shot past or near the green', () => {
++    const s = approachScatter(hole([shot(1, at(-500, 0), 'tee'), shot(2, at(-250, 0), 'fairway'), shot(3, at(-90, 4), 'fairway'), shot(4, at(-3, 2), 'green')], 5))
++    expect(s.layUps).toBe(1)
++    expect(s.dots.map((d) => d.id)).toEqual(['s3'])
++    expect(approachScatter(hole([shot(1, at(-500, 0), 'tee'), shot(2, at(-250, 0), 'fairway'), shot(3, at(-60, 4), 'rough')], 5)).dots.map((d) => d.id)).toEqual(['s2'])
++  })
++  it('knows a first putt whose length was typed has no side', () => {
++    const from = at(-140, 12)
++    const p = puttSpot(pin, { lat: from.start_lat, lng: from.start_lng }, 20)
++    const s = approachScatter(hole([shot(1, at(-400, 0), 'tee'), shot(2, from, 'fairway'), shot(3, { start_lat: p.lat, start_lng: p.lng }, 'green')]))
++    expect(s).toMatchObject({ dots: [], noSide: 1 })
++  })
++  it('takes a holed shot as finishing at the flag, and the course flag when none was placed', () => {
++    const s = approachScatter(hole([shot(1, at(-400, 0), 'tee'), shot(2, at(-20, 0), 'rough', { end_lat: pin.lat, end_lng: pin.lng })], 4, { pin_lat: null, pin_lng: null, holes: { number: 1, par: 4, pin_lat: pin.lat, pin_lng: pin.lng } }))
++    expect(s.dots[0]).toMatchObject({ onGreen: true, pinSet: false })
++    expect(Math.hypot(s.dots[0]!.long, s.dots[0]!.right)).toBeCloseTo(0, 5)
++  })
++})
++
++describe('approachPattern', () => {
++  const d = (long: number, right: number, from = 120): ApproachDot => ({ id: `${long}${right}`, club: '7i', from, long, right, onGreen: Math.hypot(long, right) < 10, pinSet: true })
++  it('bands by the distance it was hit from', () => {
++    expect(['u50', 'b50', 'b100', 'b150', 'o200', 'all'].map((k) => inApproachBand({ from: 100 }, k as 'all'))).toEqual([false, false, true, false, false, true])
++  })
++  it('names a lean only with enough shots, and frames most of them', () => {
++    const p = approachPattern([...Array(18)].map((_, i) => d(i % 6 === 0 ? 4 : -9, i % 2 ? 5 : -5)).concat(d(-90, 0), d(-8, 6)))!
++    expect(approachWords(p)).toBe('Mostly short')
++    expect(p.reach).toBeLessThan(30)
++    expect(approachWords(approachPattern([d(-9, 5), d(-9, 5)])!)).toBe('2 shots, too few for a pattern')
++    expect(approachPattern([])).toBeNull()
++  })
++})
+diff --git a/packages/core/src/approach-scatter.ts b/packages/core/src/approach-scatter.ts
+new file mode 100644
+index 00000000..aa1e6ddb
+--- /dev/null
++++ b/packages/core/src/approach-scatter.ts
+@@ -0,0 +1,130 @@
++// Where shots at the green finish, seen from where they were played, with the
++// flag in the middle (#personal). Lay-ups, recoveries and shots whose finish
++// isn't known are left out and counted.
++import { aroundHole } from './putt-entry'
++import type { DetailedRound } from './stats'
++import { haversineYards } from './units'
++
++export const APPROACH_SCATTER_BANDS = [
++  { key: 'all', label: 'All', min: 0, max: Infinity },
++  { key: 'u50', label: '<50', min: 0, max: 50 },
++  { key: 'b50', label: '50–100', min: 50, max: 100 },
++  { key: 'b100', label: '100–150', min: 100, max: 150 },
++  { key: 'b150', label: '150–200', min: 150, max: 200 },
++  { key: 'o200', label: '200+', min: 200, max: Infinity },
++] as const
++export type ApproachBandKey = (typeof APPROACH_SCATTER_BANDS)[number]['key']
++
++export interface ApproachDot {
++  id: string
++  club: string | null
++  /** Yards to the flag when it was hit. */
++  from: number
++  /** Yards past (+) or short (−) of the flag, and right (+) or left (−) of it. */
++  long: number
++  right: number
++  onGreen: boolean
++  /** The flag was placed for the round, not taken from the course. */
++  pinSet: boolean
++}
++
++export interface ApproachScatter {
++  dots: ApproachDot[]
++  /** Finishes with a length but no side: the first putt's length was typed. */
++  noSide: number
++  layUps: number
++}
++
++/** From here out, a shot left well short was meant to be. */
++const LAY_UP_FROM = 200
++/** The app puts a typed putt exactly on the line back to the last shot; a tap never lands this close to it (feet). */
++const TYPED_WITHIN_FT = 0.05
++
++export function approachScatter(rounds: readonly DetailedRound[]): ApproachScatter {
++  const out: ApproachScatter = { dots: [], noSide: 0, layUps: 0 }
++  for (const r of rounds) {
++    for (const h of r.hole_scores ?? []) {
++      const pinSet = h.pin_lat != null && h.pin_lng != null
++      const pin = pinSet ? { lat: h.pin_lat!, lng: h.pin_lng! } : h.holes?.pin_lat != null && h.holes.pin_lng != null ? { lat: h.holes.pin_lat, lng: h.holes.pin_lng } : null
++      if (!pin) continue
++      const shots = [...(h.shots ?? [])].sort((a, b) => a.shot_number - b.shot_number)
++      const par = h.par ?? h.holes?.par ?? null
++      shots.forEach((s, i) => {
++        if (s.start_lat == null || s.start_lng == null || s.ob || s.penalty) return
++        if (s.lie_type === 'green' || s.lie_type === 'recovery') return
++        // Off the tee only a par 3 is played at the green.
++        if ((i === 0 || s.lie_type === 'tee') && par !== 3) return
++        const start = { lat: s.start_lat, lng: s.start_lng }
++        const next = shots[i + 1]
++        const end = next?.start_lat != null && next.start_lng != null ? { lat: next.start_lat, lng: next.start_lng } : s.end_lat != null && s.end_lng != null ? { lat: s.end_lat, lng: s.end_lng } : null
++        if (!end) return
++        const from = haversineYards(start.lat, start.lng, pin.lat, pin.lng)
++        const { past, right } = aroundHole(end, start, pin)
++        const long = past / 3
++        if (from >= LAY_UP_FROM && long < 0 && haversineYards(end.lat, end.lng, pin.lat, pin.lng) > from / 3) {
++          out.layUps += 1
++          return
++        }
++        const putted = next?.lie_type === 'green'
++        if (putted && past < 0 && Math.abs(right) < TYPED_WITHIN_FT) {
++          out.noSide += 1
++          return
++        }
++        out.dots.push({ id: s.id, club: s.club, from, long, right: right / 3, onGreen: putted || !next, pinSet })
++      })
++    }
++  }
++  return out
++}
++
++export function inApproachBand(d: Pick<ApproachDot, 'from'>, key: ApproachBandKey): boolean {
++  const b = APPROACH_SCATTER_BANDS.find((x) => x.key === key)!
++  return d.from >= b.min && d.from < b.max
++}
++
++export interface ApproachPattern {
++  shots: number
++  short: number
++  long: number
++  left: number
++  right: number
++  onGreen: number
++  /** The middle finish, in yards from the flag. */
++  typical: number
++  /** How far out the plot reaches: most shots are inside it. */
++  reach: number
++  /** A yard ring every this many. */
++  ring: number
++}
++
++/** Under this many shots there are dots but no pattern to name. */
++export const APPROACH_PATTERN_MIN = 10
++const RINGS = [2, 5, 10, 20, 50]
++
++export function approachPattern(dots: readonly ApproachDot[]): ApproachPattern | null {
++  if (dots.length === 0) return null
++  const away = dots.map((d) => Math.hypot(d.long, d.right)).sort((a, b) => a - b)
++  const wide = Math.max(6, away[Math.min(away.length - 1, Math.ceil(away.length * 0.85) - 1)]! * 1.08)
++  const ring = RINGS.find((s) => wide / s <= 4) ?? 100
++  const share = (f: (d: ApproachDot) => boolean) => dots.filter(f).length / dots.length
++  return {
++    shots: dots.length,
++    short: share((d) => d.long < 0),
++    long: share((d) => d.long > 0),
++    left: share((d) => d.right < 0),
++    right: share((d) => d.right > 0),
++    onGreen: share((d) => d.onGreen),
++    typical: away[Math.floor(away.length / 2)]!,
++    reach: Math.ceil(wide / ring) * ring,
++    ring,
++  }
++}
++
++/** "Mostly short and right", "Mostly short, left and right even", "No clear pattern". */
++export function approachWords(p: ApproachPattern): string {
++  if (p.shots < APPROACH_PATTERN_MIN) return `${p.shots} shot${p.shots === 1 ? '' : 's'}, too few for a pattern`
++  // Three in five on one side, and more when there are few shots to go on.
++  const lean = Math.max(0.6, 0.5 + 1 / Math.sqrt(p.shots))
++  const said = [p.short >= lean ? 'short' : p.long >= lean ? 'long' : null, p.right >= lean ? 'right' : p.left >= lean ? 'left' : null].filter(Boolean)
++  return said.length ? `Mostly ${said.join(' and ')}` : 'No clear pattern'
++}
 diff --git a/packages/core/src/camera-flight.test.ts b/packages/core/src/camera-flight.test.ts
 new file mode 100644
 index 00000000..b16f85b1
@@ -42038,12 +42462,12 @@ index 00000000..7ffc2caa
 +}
 diff --git a/packages/core/src/club-stats.test.ts b/packages/core/src/club-stats.test.ts
 new file mode 100644
-index 00000000..80e51dd6
+index 00000000..c1dd4076
 --- /dev/null
 +++ b/packages/core/src/club-stats.test.ts
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,97 @@
 +import { describe, expect, it } from 'vitest'
-+import { clubTable, costliestHole, courseHistories, rollingTrend } from './club-stats'
++import { clubTable, costliestHole, courseHistories, rollingTrend, sgSoFar } from './club-stats'
 +import { clubShotYards, type DetailedRound } from './stats'
 +
 +const north = (yd: number) => 55.9 + (yd * 0.9144) / 111320
@@ -42120,12 +42544,31 @@ index 00000000..80e51dd6
 +    expect(t.every((x) => x.approach === null)).toBe(true)
 +  })
 +})
++
++describe('sgSoFar', () => {
++  const part = (finished: boolean) => ({ ...round([{ ...PAR4, finished_at: '2026-12-30' }, { ...TREES, finished_at: finished ? '2026-12-30' : null }] as never), completed_at: null, sg_total: null }) as DetailedRound
++  it('adds up finished holes of a part round, its parts making the total', () => {
++    const s = sgSoFar([part(true)], 'scratch')
++    expect(s.holes).toBe(2)
++    expect(Object.values(s.parts).reduce((a, b) => a + b, 0)).toBeCloseTo(s.total, 6)
++  })
++  it('leaves out the hole still being entered, whose last shot would count as holed', () => {
++    expect(sgSoFar([part(false)], 'scratch').holes).toBe(1)
++    expect(clubTable([part(false)], 'scratch').long.find((c) => c.club === '7i')!.shots).toBe(1)
++  })
++  it('is worked out again for each level', () => {
++    const t = (['five', 'scratch', 'tour'] as never[]).map((w) => sgSoFar([part(true)], w).total)
++    expect(new Set(t).size).toBe(3)
++    expect(t[0]).toBeGreaterThan(t[1]!)
++    expect(t[1]).toBeGreaterThan(t[2]!)
++  })
++})
 diff --git a/packages/core/src/club-stats.ts b/packages/core/src/club-stats.ts
 new file mode 100644
-index 00000000..b9c4be38
+index 00000000..66503ff5
 --- /dev/null
 +++ b/packages/core/src/club-stats.ts
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,260 @@
 +// Clubs and courses in Insights (#personal), read from every shot saved.
 +import { CLUBS } from './constants'
 +import { fullShots } from './shot-entry'
@@ -42148,11 +42591,14 @@ index 00000000..b9c4be38
 +const SHOT_SPREAD = 0.4
 +const SPREAD_WEIGHT = 5
 +
-+/** A hole's shots in order, each with its strokes gained; null where a hole's shots don't add up to its score. */
-+function valued(hs: DetailedHoleScore, who: SgBenchmark): { row: ShotRow; category: ShotCategory | null; sg: number | null }[] {
++/** A hole's shots in order, each with its strokes gained; null where a hole's
++ *  shots don't add up to its score, or it isn't finished: its last shot would
++ *  count as holed. */
++function valued(r: DetailedRound, hs: DetailedHoleScore, who: SgBenchmark): { row: ShotRow; category: ShotCategory | null; sg: number | null }[] {
 +  const rows = (hs.shots ?? []).slice().sort((a, b) => a.shot_number - b.shot_number)
 +  const par = hs.par ?? hs.holes?.par
-+  if (!rows.length || par == null || !shotsCoverScore(rows, hs.score)) return rows.map((row) => ({ row, category: null, sg: null }))
++  const out = r.completed_at != null || hs.finished_at != null
++  if (!out || !rows.length || par == null || !shotsCoverScore(rows, hs.score)) return rows.map((row) => ({ row, category: null, sg: null }))
 +  const v = perShotSG(rows.map((s, i) => ({ ...shotRowToShot(s), par, isLastShot: i === rows.length - 1 })), who)
 +  return rows.map((row, i) => ({ row, category: v[i]?.category ?? null, sg: v[i]?.sg ?? null }))
 +}
@@ -42209,7 +42655,7 @@ index 00000000..b9c4be38
 +  let recovery = 0
 +  for (const r of rounds) {
 +    for (const hs of r.hole_scores ?? []) {
-+      for (const { row, category, sg } of valued(hs, who)) {
++      for (const { row, category, sg } of valued(r, hs, who)) {
 +        if (row.lie_type === 'green' || row.club === 'putter' || category === 'putting') continue
 +        if (row.lie_type === 'recovery') {
 +          recovery++
@@ -42284,7 +42730,7 @@ index 00000000..b9c4be38
 +      course.holes.set(hs.holes.number, h)
 +      h.scores.push(hs.score)
 +      h.toPar.push(hs.score - par)
-+      const shots = valued(hs, who).filter((s) => s.sg != null)
++      const shots = valued(r, hs, who).filter((s) => s.sg != null)
 +      if (!shots.length) continue
 +      h.sg.push(shots.reduce((a, s) => a + s.sg!, 0))
 +      for (const s of shots) {
@@ -42357,6 +42803,32 @@ index 00000000..b9c4be38
 +  })
 +}
 +
++
++export interface SgSoFar {
++  /** Finished holes behind the figures. */
++  holes: number
++  total: number
++  parts: Record<HolePart, number>
++}
++
++/** Strokes gained added up over every finished hole, whole round or not: what
++ *  there is to show before the first full round. */
++export function sgSoFar(rounds: readonly DetailedRound[], who: SgBenchmark): SgSoFar {
++  const out: SgSoFar = { holes: 0, total: 0, parts: Object.fromEntries(Object.values(PART).map((p) => [p, 0])) as Record<HolePart, number> }
++  for (const r of rounds) {
++    for (const hs of r.hole_scores ?? []) {
++      const shots = valued(r, hs, who).filter((s) => s.sg != null)
++      if (!shots.length) continue
++      out.holes += 1
++      for (const s of shots) {
++        out.total += s.sg!
++        const part = s.category ? PART[s.category] : undefined
++        if (part) out.parts[part] += s.sg!
++      }
++    }
++  }
++  return out
++}
 diff --git a/packages/core/src/constants.ts b/packages/core/src/constants.ts
 index 8f5bef1d..f9403e48 100644
 --- a/packages/core/src/constants.ts
@@ -43261,7 +43733,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..604481d5 100644
+index 14c9446e..cdd6bca4 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -43272,7 +43744,7 @@ index 14c9446e..604481d5 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,16 @@ export * from './practice-plan'
+@@ -40,6 +41,17 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
@@ -43282,6 +43754,7 @@ index 14c9446e..604481d5 100644
 +export * from './putt-entry'
 +export * from './club-guess'
 +export * from './camera-flight'
++export * from './approach-scatter'
 +export * from './club-stats'
 +export * from './google-tiles'
 +export * as courseCard from './course-card'
