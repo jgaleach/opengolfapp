@@ -1,0 +1,20 @@
+name: 7 - Check the install script
+
+# Runs whenever the install script changes, with the bash that comes with macOS.
+on:
+  workflow_dispatch:
+  push:
+    paths: [personal/install-iphone.sh, personal/install-check.sh, .github/workflows/personal-install-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: /bin/bash personal/install-check.sh
