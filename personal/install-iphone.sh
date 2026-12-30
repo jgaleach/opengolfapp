@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sign the app built on GitHub with your free Apple ID and put it on your iPhone.
 #
-#   bash install-iphone.sh ~/Downloads/OGAScratch-unsigned.zip   first time, or a new build
+#   bash install-iphone.sh ~/Downloads/StrokesGained-unsigned.zip   first time, or a new build
 #   bash install-iphone.sh                                       weekly renewal
 #
 # Needs once: Xcode signed in to your Apple ID, and the small "OGA Signer" app
@@ -53,7 +53,7 @@ IDENTITY="$(openssl x509 -inform DER -in "$WORK/codesign0" -noout -fingerprint -
 [ -n "$IDENTITY" ] || stop "Couldn't read your signing certificate."
 
 # 3. Sign the real app, inside out.
-echo "2/4  Signing OGA…"
+echo "2/4  Signing Strokes Gained…"
 unzip -qo "$IPA" -d "$WORK/app"
 APP="$(find "$WORK/app/Payload" -maxdepth 1 -name '*.app' -type d | head -1)"
 [ -n "$APP" ] || stop "The build has no app in it."
@@ -91,5 +91,5 @@ xcrun devicectl device install app --device "$DEVICE" "$APP" >"$WORK/install.log
   || { tail -8 "$WORK/install.log"; stop "The install failed. Unlock the phone, check the cable, and try again."; }
 
 echo
-echo "Done. OGA Scratch is on your iPhone and opens until: $(pb ExpirationDate)"
+echo "Done. Strokes Gained is on your iPhone and opens until: $(pb ExpirationDate)"
 echo "Run this again before then to renew it:  bash $0"
