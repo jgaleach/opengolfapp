@@ -120,7 +120,7 @@ index b28a197e..a20985e9 100644
 -export default withKeepActivity(config)
 +export default withoutAppleSignIn(withKeepActivity(config))
 diff --git a/apps/mobile/app/(app)/_layout.tsx b/apps/mobile/app/(app)/_layout.tsx
-index 84f4e801..c96bbd33 100644
+index 84f4e801..3b11d2f1 100644
 --- a/apps/mobile/app/(app)/_layout.tsx
 +++ b/apps/mobile/app/(app)/_layout.tsx
 @@ -1,18 +1,17 @@
@@ -203,13 +203,13 @@ index 84f4e801..c96bbd33 100644
          tabBarInactiveTintColor: P.inkDim,
          tabBarLabel: ({ focused, children }) => <TabLabel on={focused} text={children} />,
          tabBarButton: (props) => <PencilTabButton {...props} />,
-@@ -222,29 +221,10 @@ export default function AppLayout() {
-           tabBarIcon: ({ focused }) => <TabIcon name="chart-line" on={focused} />,
+@@ -223,28 +222,15 @@ export default function AppLayout() {
          }}
        />
--      <Tabs.Screen
+       <Tabs.Screen
 -        name="practice"
--        options={{
++        name="profile"
+         options={{
 -          title: 'Practice',
 -          tabBarAccessibilityLabel: tabName('Practice', 5),
 -          tabBarIcon: ({ focused }) => <TabIcon name="golf-tee" on={focused || practiceLit} />,
@@ -217,13 +217,15 @@ index 84f4e801..c96bbd33 100644
 -          ...(practiceLit && {
 -            tabBarButton: (props: BottomTabBarButtonProps) => <PencilTabButton {...props} aria-selected />,
 -          }),
--        }}
--      />
++          title: 'Profile',
++          tabBarAccessibilityLabel: tabName('Profile', 5),
++          tabBarIcon: ({ focused }) => <TabIcon name="account-circle-outline" on={focused} />,
+         }}
+       />
 -      {/* Opened from Home's header icon (#1535); Stats and Shot patterns
 -          now live under Insights and redirect there. */}
-+      {/* Opened from Home's header icon (#1535); Stats
-+          now lives under Insights and redirects there. */}
-       <Tabs.Screen name="profile" options={{ href: null }} />
+-      <Tabs.Screen name="profile" options={{ href: null }} />
++      {/* Stats now lives under Insights and redirects there. */}
        <Tabs.Screen name="stats" options={{ href: null }} />
 -      <Tabs.Screen name="patterns" options={{ href: null }} />
 -      {/* Learn is a nested stack (learn/_layout.tsx owns index + [article]),
@@ -235,16 +237,10 @@ index 84f4e801..c96bbd33 100644
        <Tabs.Screen name="bag" options={{ href: null }} />
        <Tabs.Screen name="round/new" options={{ href: null }} />
        {/* Live round is full-bleed — hide the tab bar entirely while it's
-@@ -264,22 +244,9 @@ export default function AppLayout() {
- // The cross-fade label (a function tabBarLabel) leaves the tab with no name:
- // bottom-tabs names a tab only from a string label, so iOS fell back to reading
- // the icon glyph and both label copies. Name it as bottom-tabs did, counting
--// the 5 tabs on the bar.
-+// the 4 tabs on the bar.
- function tabName(title: string, n: number) {
--  return Platform.OS === 'ios' ? `${title}, tab, ${n} of 5` : title
--}
--
+@@ -269,19 +255,6 @@ function tabName(title: string, n: number) {
+   return Platform.OS === 'ios' ? `${title}, tab, ${n} of 5` : title
+ }
+ 
 -// The splash's 'oga.' at rest: cream, the period in forest lifted for the ink.
 -// Built like the splash's mark (two Texts in a baseline row, not one Text with
 -// a nested '.') so the two lay out to the same pixels at the hand-off.
@@ -256,11 +252,12 @@ index 84f4e801..c96bbd33 100644
 -      <Text style={[mark, { color: P.forestOnInk }]}>.</Text>
 -    </View>
 -  )
-+  return Platform.OS === 'ios' ? `${title}, tab, ${n} of 4` : title
- }
- 
+-}
+-
  // The loading monogram over the app as the gate opens, crossfading to the
-@@ -299,29 +266,18 @@ function MonogramCover({ onDone }: { onDone: () => void }) {
+ // paper underneath (200 ms). Reduce motion: an instant swap.
+ function MonogramCover({ onDone }: { onDone: () => void }) {
+@@ -299,29 +272,18 @@ function MonogramCover({ onDone }: { onDone: () => void }) {
    return (
      <Animated.View
        pointerEvents="none"
@@ -293,7 +290,7 @@ index 84f4e801..c96bbd33 100644
    return (
      <Pressable
        {...rest}
-@@ -332,16 +288,9 @@ function PencilTabButton(props: BottomTabBarButtonProps) {
+@@ -332,16 +294,9 @@ function PencilTabButton(props: BottomTabBarButtonProps) {
        style={[style, { alignItems: 'center', justifyContent: 'center' }]}
      >
        {children}
@@ -310,7 +307,7 @@ index 84f4e801..c96bbd33 100644
  
  // A tab's icon and label cross-fade between ink-dim and forest (150 ms) as it
  // becomes active; Reduce Motion swaps at once.
-@@ -382,12 +331,8 @@ function TabLabel({ on, text }: { on: boolean; text: string }) {
+@@ -382,12 +337,8 @@ function TabLabel({ on, text }: { on: boolean; text: string }) {
    )
  }
  
@@ -325,7 +322,7 @@ index 84f4e801..c96bbd33 100644
  // Bar coordinates: y = 0 is the bar's top rule (the tab's content starts 8 dp
  // below it, the bar's paddingTop); the icon and label sit on the other tabs' lines.
  const PLAY_ICON_Y = 12.3
-@@ -397,11 +342,8 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
+@@ -397,11 +348,8 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
    const active = useActiveRoundOnRoute()
    const reduceMotion = useReducedMotion()
    const press = useSharedValue(0)
@@ -338,7 +335,7 @@ index 84f4e801..c96bbd33 100644
    const sinkStyle = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ translateY: press.value }] }))
  
    const onPress = () =>
-@@ -410,7 +352,7 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
+@@ -410,7 +358,7 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
            pathname: '/(app)/round/[id]',
            params: { id: active.id, hole: String(active.currentHole), mode: 'live' },
          })
@@ -347,7 +344,7 @@ index 84f4e801..c96bbd33 100644
  
    return (
      <Pressable
-@@ -429,16 +371,6 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
+@@ -429,16 +377,6 @@ function PlayTabButton(props: BottomTabBarButtonProps) {
        style={style}
      >
        <View pointerEvents="none" style={{ position: 'absolute', top: -8, left: 0, right: 0, height: 64, alignItems: 'center' }}>
@@ -1029,12 +1026,12 @@ index 4cb7d395..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/index.tsx b/apps/mobile/app/(app)/index.tsx
-index 1f2ce6a2..973ea864 100644
+index 1f2ce6a2..53337ba8 100644
 --- a/apps/mobile/app/(app)/index.tsx
 +++ b/apps/mobile/app/(app)/index.tsx
-@@ -1,7 +1,7 @@
+@@ -1,7 +1,6 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
- import { MaterialCommunityIcons } from '@expo/vector-icons'
+-import { MaterialCommunityIcons } from '@expo/vector-icons'
 -import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 -import { Alert, DeviceEventEmitter, Pressable, ScrollView, Text, View } from 'react-native'
 +import { useFocusEffect, useRouter } from 'expo-router'
@@ -1042,7 +1039,14 @@ index 1f2ce6a2..973ea864 100644
  import NetInfo from '@react-native-community/netinfo'
  import { bestRound, formatHandicapIndex, formatSG, homeSummary, isStaleEmptyRound, nineHoleAverageLine, pencilTick, pencilUnderline, sgCoversPhrase, wholeRoundsPhrase } from '@oga/core'
  import Svg, { Path } from 'react-native-svg'
-@@ -38,17 +38,12 @@ import { ResumeRoundBanner } from '../../components/home/ResumeRoundBanner'
+@@ -31,24 +30,18 @@ import { SYNC_DONE_EVENT, syncPendingShots } from '../../lib/sync'
+ import { pendingCount } from '../../lib/db'
+ import { clearScreenCache, getCached, setCached } from '../../lib/screenCache'
+ import { AppBar } from '../../components/ui/AppBar'
+-import { PressableTouch } from '../../components/ui/PressableTouch'
+ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+ import { Entrance } from '../../components/ui/Entrance'
+ import { ResumeRoundBanner } from '../../components/home/ResumeRoundBanner'
  import { SGBreakdown } from '../../components/home/SGBreakdown'
  import { SGTrendChart } from '../../components/home/SGTrendChart'
  import {
@@ -1061,7 +1065,7 @@ index 1f2ce6a2..973ea864 100644
  import { TYPE } from '../../lib/typography'
  import { PaperTile, StatTile } from '../../components/paper/Section'
  import { FONT_CAP, P } from '../../components/paper/tokens'
-@@ -69,7 +64,6 @@ interface RecentRound extends RecentRoundRow {
+@@ -69,7 +62,6 @@ interface RecentRound extends RecentRoundRow {
  export default function Home() {
    const { user, offline: authOffline } = useAuth()
    const router = useRouter()
@@ -1069,7 +1073,7 @@ index 1f2ce6a2..973ea864 100644
    // Seed from the screen cache so a revisit renders instantly; the focus
    // fetch below always re-runs and replaces this (#599).
    const [profile, setProfile] = useState<Profile | null>(
-@@ -113,16 +107,6 @@ export default function Home() {
+@@ -113,16 +105,6 @@ export default function Home() {
      name: string
    } | null>(null)
    const [deleting, setDeleting] = useState(false)
@@ -1086,7 +1090,7 @@ index 1f2ce6a2..973ea864 100644
  
    const handleDelete = useCallback(
      async (id: string) => {
-@@ -255,53 +239,6 @@ export default function Home() {
+@@ -255,53 +237,6 @@ export default function Home() {
      }, [user?.id, authOffline, reconnects]),
    )
  
@@ -1140,7 +1144,7 @@ index 1f2ce6a2..973ea864 100644
    useEffect(() => {
      if (user) syncPendingShots().catch(() => undefined)
    }, [user?.id])
-@@ -347,20 +284,8 @@ export default function Home() {
+@@ -347,51 +282,12 @@ export default function Home() {
    const avgShown = useCountUp(summary.avgScore, { delay: 240, onceKey: 'home-avg' })
    const sgShown = useCountUp(summary.totalSG, { delay: 300, onceKey: 'home-sg' })
  
@@ -1158,19 +1162,22 @@ index 1f2ce6a2..973ea864 100644
 -          router.push('/(app)/round/new?mode=live')
 -        }}
 -      />
-       <AppBar
-         title="Home"
-         right={
-@@ -371,27 +296,13 @@ export default function Home() {
-             accessibilityLabel="Profile"
-             style={{ width: 44, height: 44, marginVertical: -12, marginRight: -10, alignItems: 'center', justifyContent: 'center' }}
-           >
+-      <AppBar
+-        title="Home"
+-        right={
+-          // Profile left the tab bar for Play (#1535); this is its way in.
+-          <PressableTouch
+-            onPress={() => router.push('/(app)/profile')}
+-            accessibilityRole="button"
+-            accessibilityLabel="Profile"
+-            style={{ width: 44, height: 44, marginVertical: -12, marginRight: -10, alignItems: 'center', justifyContent: 'center' }}
+-          >
 -            <MaterialCommunityIcons name="account-circle-outline" color="#F2EEE5" size={26} />
-+            <MaterialCommunityIcons name="account-circle-outline" color={P.ink} size={28} />
-           </PressableTouch>
-         }
-       />
+-          </PressableTouch>
+-        }
+-      />
 -      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
++      <AppBar title="Home" />
 +      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
          <Entrance index={0}>
 -        <Text
@@ -1192,7 +1199,7 @@ index 1f2ce6a2..973ea864 100644
            {/* No full rounds: the empty card says it, so it's said once (as web, #1937). */}
            {[
              roundsLoading ? (offline ? 'Offline' : null) : wholeRounds.length === 0 ? null : `Last ${covers}`,
-@@ -400,11 +311,6 @@ export default function Home() {
+@@ -400,11 +296,6 @@ export default function Home() {
              .filter(Boolean)
              .join(' · ')}
          </Text>
@@ -1204,7 +1211,7 @@ index 1f2ce6a2..973ea864 100644
          </Entrance>
  
          {summary.finding != null && (
-@@ -421,14 +327,13 @@ export default function Home() {
+@@ -421,14 +312,13 @@ export default function Home() {
                accessibilityElementsHidden
                importantForAccessibility="no-hide-descendants"
              >
@@ -1222,7 +1229,7 @@ index 1f2ce6a2..973ea864 100644
              </Entrance>
            )}
          </Entrance>
-@@ -444,9 +349,9 @@ export default function Home() {
+@@ -444,9 +334,9 @@ export default function Home() {
                <StatTile style={{ flex: 1 }} label="Average score" value={avgShown != null ? avgShown.toFixed(1) : '—'} />
                <StatTile
                  style={{ flex: 1 }}
@@ -1234,7 +1241,7 @@ index 1f2ce6a2..973ea864 100644
                />
              </View>
              {/* 18-hole rounds only in the tile; the 9s' own average beside it (#1926). */}
-@@ -502,16 +407,9 @@ export default function Home() {
+@@ -502,16 +392,9 @@ export default function Home() {
                ]}
              >
                {rounds.length === 0
@@ -1252,7 +1259,7 @@ index 1f2ce6a2..973ea864 100644
            </PaperTile>
          ) : (
            <View style={{ marginBottom: 28 }}>
-@@ -533,13 +431,6 @@ export default function Home() {
+@@ -533,13 +416,6 @@ export default function Home() {
            />}
          </Entrance>
  
@@ -2529,7 +2536,7 @@ index 7bc6249e..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/profile.tsx b/apps/mobile/app/(app)/profile.tsx
-index 3a2f78d6..1ca3783f 100644
+index 3a2f78d6..4c9ceaf9 100644
 --- a/apps/mobile/app/(app)/profile.tsx
 +++ b/apps/mobile/app/(app)/profile.tsx
 @@ -3,7 +3,6 @@ import {
@@ -2569,12 +2576,12 @@ index 3a2f78d6..1ca3783f 100644
  import { getLeftHand, setLeftHand } from '../../lib/leftHand'
  import { getSoundsOn, setSoundsOn } from '../../lib/sounds'
  import { getKeepScreenOn, setKeepScreenOn } from '../../lib/keepScreenOn'
-@@ -52,15 +48,13 @@ import { AppBar } from '../../components/ui/AppBar'
+@@ -52,15 +48,12 @@ import { AppBar } from '../../components/ui/AppBar'
  import { PencilDraw } from '../../components/paper/PencilDraw'
  import { haptic } from '../../lib/haptics'
  import { Chips, CLOSE_MS, Group, Hint, NavRow, Row } from '../../components/profile/SettingsRows'
+-import { PressableTouch } from '../../components/ui/PressableTouch'
 +import { MapPictures } from '../../components/profile/MapPictures'
- import { PressableTouch } from '../../components/ui/PressableTouch'
  import { FONT_CAP, P, R } from '../../components/paper/tokens'
  import { HardShadow, Key, KeyText, PaperSurface } from '../../components/paper/Paper'
  import { TYPE } from '../../lib/typography'
@@ -2586,7 +2593,7 @@ index 3a2f78d6..1ca3783f 100644
  
  const USERNAME_HELPER =
    '3–32 characters. Letters, numbers, - and _ only.'
-@@ -80,27 +74,6 @@ function humanizeProfileSaveError(message: string | undefined): string {
+@@ -80,27 +73,6 @@ function humanizeProfileSaveError(message: string | undefined): string {
    return 'Could not save profile. Please try again.'
  }
  
@@ -2614,7 +2621,7 @@ index 3a2f78d6..1ca3783f 100644
  export default function ProfileTab() {
    const router = useRouter()
    const { user, loading: authLoading } = useAuth()
-@@ -115,22 +88,18 @@ export default function ProfileTab() {
+@@ -115,22 +87,18 @@ export default function ProfileTab() {
      if (next.plus && !plusToggle.plus) setHandicap((t) => plusStartText(t))
      setPlusToggle(next)
    }
@@ -2644,7 +2651,7 @@ index 3a2f78d6..1ca3783f 100644
    }
    const [leftHand, setLeftHandState] = useState(false)
    useEffect(() => {
-@@ -244,12 +213,8 @@ export default function ProfileTab() {
+@@ -244,12 +212,8 @@ export default function ProfileTab() {
        setUsername(data.username ?? '')
        setHandicap(handicapIndexField(data.handicap_index).text)
        setPlusToggle(plusHandicapToggle(data.handicap_index))
@@ -2657,7 +2664,7 @@ index 3a2f78d6..1ca3783f 100644
      })
      supabase
        .from('rounds')
-@@ -285,12 +250,8 @@ export default function ProfileTab() {
+@@ -285,12 +249,8 @@ export default function ProfileTab() {
      const { data, error } = await updateProfile(supabase, user.id, {
        username: trimmedUsername || null,
        handicap_index: handicapField.index,
@@ -2670,7 +2677,7 @@ index 3a2f78d6..1ca3783f 100644
      })
      setSaving(false)
      if (error) {
-@@ -305,31 +266,14 @@ export default function ProfileTab() {
+@@ -305,47 +265,18 @@ export default function ProfileTab() {
      setSavedAt(Date.now())
    }
  
@@ -2703,16 +2710,24 @@ index 3a2f78d6..1ca3783f 100644
  
    return (
      <PaperSurface style={{ flex: 1 }}>
-@@ -342,7 +286,7 @@ export default function ProfileTab() {
-             accessibilityLabel="Back to Home"
-             hitSlop={10}
-           >
+-      <AppBar
+-        title="Profile"
+-        right={
+-          <PressableTouch
+-            onPress={() => router.back()}
+-            accessibilityRole="button"
+-            accessibilityLabel="Back to Home"
+-            hitSlop={10}
+-          >
 -            <Text style={[TYPE.body, { color: 'rgba(242,238,229,0.75)', fontSize: 13 }]}>← Back</Text>
-+            <Text style={[TYPE.body, { color: P.forest, fontSize: 16 }]}>‹ Back</Text>
-           </PressableTouch>
-         }
-       />
-@@ -360,7 +304,6 @@ export default function ProfileTab() {
+-          </PressableTouch>
+-        }
+-      />
++      <AppBar title="Profile" />
+       {/* Room under the last group for the save strip when it is up. */}
+       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: dirty || savedAt ? 120 : 40 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+         {/* The one headline number: no tile, just the figure and what it is. */}
+@@ -360,7 +291,6 @@ export default function ProfileTab() {
              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13 }]}>
                {[
                  profile?.handicap_index != null ? HANDICAP_PROVENANCE_LABEL[provenance] : null,
@@ -2720,7 +2735,7 @@ index 3a2f78d6..1ca3783f 100644
                  profile?.username ? `@${profile.username}` : null,
                ]
                  .filter(Boolean)
-@@ -369,8 +312,7 @@ export default function ProfileTab() {
+@@ -369,8 +299,7 @@ export default function ProfileTab() {
            </View>
          </View>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 22 }]}>
@@ -2730,7 +2745,7 @@ index 3a2f78d6..1ca3783f 100644
          </Text>
  
          <Group title="Your game">
-@@ -445,28 +387,6 @@ export default function ProfileTab() {
+@@ -445,28 +374,6 @@ export default function ProfileTab() {
                </View>
              ) : null}
            </Row>
@@ -2759,7 +2774,7 @@ index 3a2f78d6..1ca3783f 100644
          </Group>
  
          <Group title="Clubs and distances">
-@@ -486,25 +406,16 @@ export default function ProfileTab() {
+@@ -486,25 +393,16 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -2790,7 +2805,7 @@ index 3a2f78d6..1ca3783f 100644
              <Chips>
                <Chip label="Right-handed" active={!leftHand} onPress={() => chooseLeftHand(false)} />
                <Chip label="Left-handed" active={leftHand} onPress={() => chooseLeftHand(true)} />
-@@ -525,33 +436,9 @@ export default function ProfileTab() {
+@@ -525,33 +423,9 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -2825,7 +2840,7 @@ index 3a2f78d6..1ca3783f 100644
  
          <Group title="Account">
            <NavRow
-@@ -618,7 +505,7 @@ const inputStyle = {
+@@ -618,7 +492,7 @@ const inputStyle = {
    ...TYPE.body,
    backgroundColor: P.raised,
    borderWidth: 1,
@@ -2834,7 +2849,7 @@ index 3a2f78d6..1ca3783f 100644
    borderRadius: R,
    paddingHorizontal: 12,
    paddingVertical: 10,
-@@ -703,7 +590,7 @@ function SaveStrip({
+@@ -703,7 +577,7 @@ function SaveStrip({
            bottom: 0,
            backgroundColor: P.raised,
            borderTopWidth: 1,
@@ -2843,7 +2858,7 @@ index 3a2f78d6..1ca3783f 100644
            paddingHorizontal: 18,
            paddingTop: 10,
            paddingBottom: 12,
-@@ -792,12 +679,12 @@ function DeleteAccountModal({
+@@ -792,12 +666,12 @@ function DeleteAccountModal({
          style={{ flex: 1, backgroundColor: P.scrim, alignItems: 'center', justifyContent: 'center', padding: 18 }}
        >
          <HardShadow style={{ width: '100%', maxWidth: 360 }}>
@@ -15496,7 +15511,7 @@ index c0bb6add..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/insights/SgTrend.tsx b/apps/mobile/components/insights/SgTrend.tsx
-index 78dea995..fe19657b 100644
+index 78dea995..8b3271cf 100644
 --- a/apps/mobile/components/insights/SgTrend.tsx
 +++ b/apps/mobile/components/insights/SgTrend.tsx
 @@ -16,6 +16,7 @@ import {
@@ -15507,18 +15522,23 @@ index 78dea995..fe19657b 100644
    sgTrend,
    symmetricNiceTicks,
    type DetailedRound,
-@@ -32,16 +33,16 @@ import { FONT_CAP, P, R } from '../paper/tokens'
- // The four strokes-gained categories: tiles over the round-by-round trend.
+@@ -29,19 +30,20 @@ import { HardShadow } from '../paper/Paper'
+ import { PaperTile } from '../paper/Section'
+ import { FONT_CAP, P, R } from '../paper/tokens'
+ 
+-// The four strokes-gained categories: tiles over the round-by-round trend.
++// The total and the four strokes-gained categories: tiles over the round-by-round trend.
  // Colours and dashes match the web stats page (StrokesGainedSection SG_SERIES).
  export const SERIES = [
 -  { key: 'sg_off_tee', trend: 'offTee', label: 'Off the tee', color: '#1F3D2C', dash: '0' },
 -  { key: 'sg_approach', trend: 'approach', label: 'Approach', color: '#A33A2A', dash: '6,3' },
 -  { key: 'sg_around_green', trend: 'aroundGreen', label: 'Around the green', color: '#A66A1F', dash: '2,3' },
 -  { key: 'sg_putting', trend: 'putting', label: 'Putting', color: '#1C211C', dash: '6,3,2,3' },
++  { key: 'sg_total', trend: 'total', label: 'Total', color: '#1C1C1E', dash: '0' },
 +  { key: 'sg_off_tee', trend: 'offTee', label: 'Off the tee', color: '#1E7B3C', dash: '0' },
 +  { key: 'sg_approach', trend: 'approach', label: 'Approach', color: '#2F6FDE', dash: '6,3' },
 +  { key: 'sg_around_green', trend: 'aroundGreen', label: 'Around the green', color: '#A85B00', dash: '2,3' },
-+  { key: 'sg_putting', trend: 'putting', label: 'Putting', color: '#1C1C1E', dash: '6,3,2,3' },
++  { key: 'sg_putting', trend: 'putting', label: 'Putting', color: '#8A3FC4', dash: '6,3,2,3' },
  ] as const
  
  export type Series = (typeof SERIES)[number]
@@ -15529,7 +15549,56 @@ index 78dea995..fe19657b 100644
  
  // Two tiles per row, filling it edge to edge.
  const TILE = { flexGrow: 1, flexBasis: '40%' } as const
-@@ -149,7 +150,7 @@ const GROW = Easing.bezier(0.22, 1, 0.36, 1)
+@@ -75,6 +77,7 @@ export function SgTiles({
+       {avgs.map((s, i) => (
+         <SgTile
+           key={s.key}
++          wide={s.key === 'sg_total'}
+           series={s}
+           value={s.value}
+           index={i}
+@@ -91,6 +94,7 @@ export function SgTiles({
+ }
+ 
+ function SgTile({
++  wide,
+   series,
+   value,
+   index,
+@@ -98,6 +102,8 @@ function SgTile({
+   on,
+   onPress,
+ }: {
++  /** The total has a row to itself, over its four parts. */
++  wide: boolean
+   series: Series
+   value: number | null
+   index: number
+@@ -108,12 +114,12 @@ function SgTile({
+   const shown = useCountUp(value, { delay: index * 60 })
+   return (
+     <PressableTouch
+-      style={TILE}
++      style={wide ? { flexBasis: '100%' } : TILE}
+       onPress={onPress}
+       accessibilityRole="button"
+       accessibilityState={{ selected: on }}
+       accessibilityLabel={`${series.label}, ${value == null ? 'no value' : formatSG(value)}`}
+-      accessibilityHint={on ? 'Shows all four lines' : 'Brings its line forward in the trend'}
++      accessibilityHint={on ? 'Shows every line' : 'Brings its line forward in the trend'}
+     >
+     {/* Pressed in: the key-choice well (2 dp ink rim, shade band), sat down
+         onto its hard shadow. */}
+@@ -133,7 +139,7 @@ function SgTile({
+       <View style={{ marginTop: 'auto' }}>
+         <Text
+           maxFontSizeMultiplier={FONT_CAP}
+-          style={[TYPE.serif, { fontSize: 26, color: tone(value), fontVariant: ['tabular-nums'] }]}
++          style={[TYPE.serif, { fontSize: wide ? 34 : 26, color: tone(value), fontVariant: ['tabular-nums'] }]}
+         >
+           {shown == null ? '—' : formatSG(shown)}
+         </Text>
+@@ -149,7 +155,7 @@ const GROW = Easing.bezier(0.22, 1, 0.36, 1)
  // its figure.
  const RECOUNT = Easing.out(Easing.poly(4))
  const BAR_POS = P.forest
@@ -15538,12 +15607,12 @@ index 78dea995..fe19657b 100644
  
  // DESIGN.md diverging SG bar: a 1 px rule, an ink zero tick, the bar in pos /
  // neg growing out of zero (420 ms, the web st-grow curve). A new value (another
-@@ -226,17 +227,20 @@ function seriesRuns(points: SGTrendPoint[]) {
+@@ -226,17 +232,20 @@ function seriesRuns(points: SGTrendPoint[]) {
  
  const courseName = (r: DetailedRound) => (r as { courses?: { name: string | null } | null }).courses?.name ?? null
  
 -// The trend: the four categories per round, `focus` drawn forward and the rest
-+// The trend: the four categories' rolling averages, `focus` drawn forward and the rest
++// The trend: the total's and the four categories' rolling averages, `focus` drawn forward and the rest
  // faint. Hold and drag (or tap) to read a round: an ink rule snaps to the
  // nearest round with a tick, and a paper plate gives its date, course and the
  // four values; tapping the plate opens the round (#1635).
@@ -15560,7 +15629,7 @@ index 78dea995..fe19657b 100644
    focus: SeriesKey | null
    width: number
    /** The rounds window: the lines ink on again when it changes. */
-@@ -245,11 +249,14 @@ export function TrendChart({
+@@ -245,11 +254,14 @@ export function TrendChart({
    const router = useRouter()
    const reduce = useReducedMotion()
    const points = useMemo(() => sgTrend(rounds), [rounds])
@@ -15577,7 +15646,7 @@ index 78dea995..fe19657b 100644
  
    // X spans every series: a series has gaps, so its own first/last x differ.
    const plotW = width - PAD.left - PAD.right
-@@ -261,7 +268,7 @@ export function TrendChart({
+@@ -261,7 +273,7 @@ export function TrendChart({
    const yMax = axis.max || 1
    const px = (x: number) => PAD.left + ((x - xMin) / xSpan) * plotW
    const py = (y: number) => PAD.top + (1 - (y + yMax) / (2 * yMax)) * plotH
@@ -15586,7 +15655,7 @@ index 78dea995..fe19657b 100644
  
    const [sel, setSel] = useState<number | null>(null)
    const selRef = useRef<number | null>(null)
-@@ -336,12 +343,12 @@ export function TrendChart({
+@@ -336,12 +348,12 @@ export function TrendChart({
          <View
            collapsable={false}
            accessible
@@ -15601,7 +15670,7 @@ index 78dea995..fe19657b 100644
              ))}
              {axis.ticks.map((t) => (
                <SvgText key={`l${t}`} x={PAD.left - 6} y={py(t) + 4} fontSize={11} fontFamily={FONT.serif} fill={P.inkDim} textAnchor="end">
-@@ -356,10 +363,10 @@ export function TrendChart({
+@@ -356,10 +368,10 @@ export function TrendChart({
              {drawn && (
                <>
                  <SvgText x={px(xMin)} y={CHART_HEIGHT - PAD.bottom + 14} fontSize={11} fontFamily={FONT.body} fill={P.inkDim} textAnchor="start">
@@ -15614,7 +15683,7 @@ index 78dea995..fe19657b 100644
                  </SvgText>
                </>
              )}
-@@ -367,7 +374,6 @@ export function TrendChart({
+@@ -367,7 +379,6 @@ export function TrendChart({
            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, height: CHART_HEIGHT, overflow: 'hidden' }, clipStyle]}>
            <Svg width={width} height={CHART_HEIGHT}>
              {series.map((s) => {
@@ -15622,7 +15691,14 @@ index 78dea995..fe19657b 100644
                const lead = focus === s.key
                const opacity = focus == null || lead ? 1 : 0.25
                return (
-@@ -389,7 +395,7 @@ export function TrendChart({
+@@ -383,13 +394,13 @@ export function TrendChart({
+                         fill="none"
+                         stroke={s.color}
+                         strokeOpacity={opacity}
+-                        strokeWidth={lead ? 2.5 : 1.5}
++                        strokeWidth={lead || s.key === 'sg_total' ? 2.5 : 1.5}
+                         strokeDasharray={lead ? undefined : s.dash}
+                       />
                      ),
                    )}
                    {/* The brought-forward line shows every round as a dot. */}
@@ -15631,7 +15707,7 @@ index 78dea995..fe19657b 100644
                  </G>
                )
              })}
-@@ -412,7 +418,7 @@ export function TrendChart({
+@@ -412,7 +423,7 @@ export function TrendChart({
            style={{ position: 'absolute', top: 0, left: plateLeft, width: plateW }}
          >
            <HardShadow>
@@ -15641,7 +15717,7 @@ index 78dea995..fe19657b 100644
                  {formatPlayedDate(p.date, 'header')}
                </Text>
 diff --git a/apps/mobile/components/insights/StatsBody.tsx b/apps/mobile/components/insights/StatsBody.tsx
-index 489d6ca2..1b780964 100644
+index 489d6ca2..d5d4aad2 100644
 --- a/apps/mobile/components/insights/StatsBody.tsx
 +++ b/apps/mobile/components/insights/StatsBody.tsx
 @@ -1,15 +1,20 @@
@@ -15669,9 +15745,11 @@ index 489d6ca2..1b780964 100644
    formatShotCount,
    formatEnumLabel,
    formatMissLabel,
-@@ -20,10 +25,7 @@ import {
+@@ -19,11 +24,9 @@ import {
+   sgCoversPhrase,
    roundHolesPlayed,
    sgBreakdown,
++  sgPer18,
    sgFinding,
 -  formatWholeHandicap,
    sgStandouts,
@@ -15680,7 +15758,7 @@ index 489d6ca2..1b780964 100644
    type DetailedRound,
    type DetailedStats,
    type SGAverages,
-@@ -38,14 +40,17 @@ import { TYPE } from '../../lib/typography'
+@@ -38,14 +41,17 @@ import { TYPE } from '../../lib/typography'
  import { SectionHead, StatTile } from '../../components/paper/Section'
  import { FONT_CAP, P } from '../../components/paper/tokens'
  import { StatsEmpty, StatsPartialOnly } from '../../components/stats/StatsPreview'
@@ -15701,7 +15779,7 @@ index 489d6ca2..1b780964 100644
  
  // Short labels for the standout callout, keyed to SGAverages (camelCase);
  // kept identical to the web stats page so the prose reads the same. #522
-@@ -60,13 +65,24 @@ const SG_STANDOUT_LABEL: Record<keyof SGAverages, string> = {
+@@ -60,17 +66,26 @@ const SG_STANDOUT_LABEL: Record<keyof SGAverages, string> = {
  const TILE = { flexGrow: 1, flexBasis: '40%' } as const
  
  
@@ -15723,11 +15801,17 @@ index 489d6ca2..1b780964 100644
    const { user } = useAuth()
 +  const [tab, setTab] = useState<Tab>('game')
    const [n, setN] = useState(10)
+-  // The trend opens on the headline's weakest category, so the chart tells
+-  // the sentence above it (#1635, as the web #1726); a tile brings its own
+-  // line forward and 'Show all four' levels them. undefined = not picked yet.
+-  const [picked, setPicked] = useState<SeriesKey | null | undefined>(undefined)
 +  const [who, setWho] = useState<SgBenchmark>('scratch')
-   // The trend opens on the headline's weakest category, so the chart tells
-   // the sentence above it (#1635, as the web #1726); a tile brings its own
-   // line forward and 'Show all four' levels them. undefined = not picked yet.
-@@ -124,9 +140,7 @@ export function StatsBody() {
++  // Opens on every line, the total heaviest; a tile brings its own forward.
++  const [picked, setPicked] = useState<SeriesKey | null>(null)
+   // Fetch the max window (L20) once and slice client-side per toggle — the
+   // L5/L10/L20 chips used to refire the whole nested query (#599). Seeded
+   // from the screen cache so a revisit renders instantly.
+@@ -124,9 +139,7 @@ export function StatsBody() {
      useCallback(() => {
        if (!user) return
        let active = true
@@ -15738,7 +15822,7 @@ index 489d6ca2..1b780964 100644
          if (!active) return
          if (error) {
            // eslint-disable-next-line no-console
-@@ -148,8 +162,10 @@ export function StatsBody() {
+@@ -148,51 +161,44 @@ export function StatsBody() {
    // Round-level numbers (SG cards, trend, headline) read only the whole
    // rounds; partials inside the span still feed per-hole stats, matching
    // computeDetailedStats' contract (packages/core/src/stats.ts).
@@ -15750,8 +15834,9 @@ index 489d6ca2..1b780964 100644
  
    const avgs = useMemo(() => {
      const { breakdown } = sgBreakdown(wholeRounds)
-@@ -157,22 +173,12 @@ export function StatsBody() {
-     return SERIES.map((s) => ({ ...s, value: breakdown.find((b) => b.key === s.key)?.value ?? null }))
+     // null = no round has the category: a gap ("—"), never 0 (#1450).
+-    return SERIES.map((s) => ({ ...s, value: breakdown.find((b) => b.key === s.key)?.value ?? null }))
++    return SERIES.map((s) => ({ ...s, value: s.key === 'sg_total' ? sgPer18(wholeRounds, (r) => r.sg_total) : breakdown.find((b) => b.key === s.key)?.value ?? null }))
    }, [wholeRounds])
  
 -  // Per-club total distance (max/min/avg), from every tracked shot's
@@ -15773,9 +15858,10 @@ index 489d6ca2..1b780964 100644
 -    [rounds, handicap],
 +    [rounds, handicap, who],
    )
-   const weakest = stats ? sgStandouts(stats.sg).weakest : null
-   const focus = picked === undefined ? (SERIES.find((s) => s.trend === weakest?.key)?.key ?? null) : picked
-@@ -180,19 +186,21 @@ export function StatsBody() {
+-  const weakest = stats ? sgStandouts(stats.sg).weakest : null
+-  const focus = picked === undefined ? (SERIES.find((s) => s.trend === weakest?.key)?.key ?? null) : picked
++  const focus = picked
+ 
    // Headline scoring figures count in, as on the web and Home (#1634).
    const avgScore = useCountUp(stats?.scoring.avgScore ?? null)
    const bestScore = useCountUp(stats?.scoring.bestRound ?? null)
@@ -15800,7 +15886,7 @@ index 489d6ca2..1b780964 100644
          {status === 'loading' || handicap === undefined ? (
            <StatsSkeleton />
          ) : status === 'failed' ? (
-@@ -213,6 +221,10 @@ export function StatsBody() {
+@@ -213,6 +219,10 @@ export function StatsBody() {
            </View>
          ) : rounds.length === 0 ? (
            <StatsEmpty />
@@ -15811,12 +15897,12 @@ index 489d6ca2..1b780964 100644
          ) : wholeRounds.length === 0 ? (
            // Partial rounds only (#1078): the averages would read 0.00.
            <StatsPartialOnly
-@@ -224,11 +236,11 @@ export function StatsBody() {
+@@ -224,11 +234,10 @@ export function StatsBody() {
              {/* Drawn in the skeleton's place in the same frame: a fade here
                  left the page blank for ~0.3 s between the two (INS-13). The
                  figures count in and the bars grow instead. */}
-+            <DistanceBands bands={bands} who={who} unit={unit} />
-             <Section title="Strokes gained">
+-            <Section title="Strokes gained">
++            <Section title={`Strokes gained, last ${wholeRounds.length} round${wholeRounds.length === 1 ? '' : 's'}`}>
                {stats && <StandoutCallout sg={stats.sg} />}
                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, marginBottom: 12 }]}>
 -                Per 18 holes, {sgCoversPhrase(wholeRounds)}, against a{' '}
@@ -15825,16 +15911,22 @@ index 489d6ca2..1b780964 100644
                </Text>
                <SgTiles avgs={avgs} focus={focus} onFocus={setPicked} />
              </Section>
-@@ -236,7 +248,7 @@ export function StatsBody() {
+@@ -236,7 +245,7 @@ export function StatsBody() {
              <Entrance index={1}>
              <View style={{ marginBottom: 28 }}>
                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
 -                <SubHead>Round by round</SubHead>
-+                <SubHead>Rolling average</SubHead>
++                <SubHead>Rolling average, round by round</SubHead>
                  {focus != null && (
                    <Pressable
                      accessibilityRole="button"
-@@ -255,15 +267,10 @@ export function StatsBody() {
+@@ -250,23 +259,20 @@ export function StatsBody() {
+                       maxFontSizeMultiplier={FONT_CAP}
+                       style={[TYPE.body, { color: P.inkDim, fontSize: 13, textDecorationLine: 'underline' }]}
+                     >
+-                      Show all four
++                      Show all
+                     </Text>
                    </Pressable>
                  )}
                </View>
@@ -15854,7 +15946,12 @@ index 489d6ca2..1b780964 100644
              </View>
              </Entrance>
  
-@@ -327,8 +334,15 @@ export function StatsBody() {
++            <DistanceBands bands={bands} who={who} unit={unit} />
++
+             {stats && (
+               <Entrance index={2}>
+               <Section title="Scoring">
+@@ -327,8 +333,15 @@ export function StatsBody() {
  
              {stats && (
                <Entrance index={5}>
@@ -15872,7 +15969,7 @@ index 489d6ca2..1b780964 100644
                <Section title="Misses and lies">
                  <SubHead>Miss tendency</SubHead>
                  {stats.missTendency.length === 0 ? (
-@@ -357,42 +371,6 @@ export function StatsBody() {
+@@ -357,42 +370,6 @@ export function StatsBody() {
                    </View>
                  )}
  
@@ -15915,7 +16012,7 @@ index 489d6ca2..1b780964 100644
                  <SubHead style={{ marginTop: 18 }}>Slope impact</SubHead>
                  {stats.slopeImpact.forward.length === 0 && stats.slopeImpact.side.length === 0 ? (
                    <Insufficient note="Three shots from a slope and how they finish shows up here." />
-@@ -434,100 +412,27 @@ export function StatsBody() {
+@@ -434,100 +411,28 @@ export function StatsBody() {
                </Entrance>
              )}
  
@@ -16017,7 +16114,8 @@ index 489d6ca2..1b780964 100644
 +function rollingNote(rounds: DetailedRound[], focus: SeriesKey | null, n: number): string {
 +  const s = SERIES.find((x) => x.key === focus)
 +  const about = `Each point averages up to ${n} rounds.`
-+  if (!s) return about
++  if (rounds.length < ROLLING_MIN) return `Starts at ${ROLLING_MIN} full rounds. You have ${rounds.length}.`
++  if (!s) return `${about} Tap a tile to bring its line forward.`
 +  const v = rollingTrend(sgTrend(rounds), n).flatMap((p) => (p[s.trend] == null ? [] : [p[s.trend]!]))
 +  const now = v[v.length - 1]
 +  if (now == null) return `The average starts at ${ROLLING_MIN} rounds. Dots are single rounds.`
@@ -28575,10 +28673,10 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..53a2503b 100644
+index 5f5b448c..4a562841 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
-@@ -1,64 +1,40 @@
+@@ -1,64 +1,54 @@
 -import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 +import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
  import { haptic } from '../../lib/haptics'
@@ -28593,6 +28691,7 @@ index 5f5b448c..53a2503b 100644
 -  RING_MIN_SHOTS,
 -  ringSpread,
 -  NEAR_GREEN_YARDS,
++  type CameraSpot,
    type ScreenBox,
 -  FEET_PER_YARD,
  } from '@oga/core'
@@ -28618,6 +28717,7 @@ index 5f5b448c..53a2503b 100644
 -import { ObCallout, offscreenArrow, WayfinderLayer } from './markers/Callouts'
 +import { WayfinderLayer } from './markers/Callouts'
  import { useHoleCamera } from './hooks/useHoleCamera'
++import { useCameraFlight } from './hooks/useCameraFlight'
  import { useCameraMoves } from './hooks/useCameraMoves'
  import { MapTagsContext, useMapTags, type WayfinderFeed } from './hooks/useWayfinder'
  import { BELOW } from './green/GreenMapLayers'
@@ -28629,6 +28729,18 @@ index 5f5b448c..53a2503b 100644
  export type { HoleMapPhase, LatLng }
  
 +const NO_PLATES: [] = []
++const NO_SHOTS: LatLng[] = []
++
++/** What a hole has on the map: its flag and the path of its shots. */
++interface HoleTrail {
++  hole: number
++  pin: LatLng | null
++  shots: LatLng[]
++  obs: boolean[] | undefined
++  line: GeoJSON.Feature | null
++  segments: { id: string; midpoint: LatLng; yards: number }[]
++  plates: PlateSide[]
++}
 +
  function toCoord(l: LatLng): [number, number] {
    return [l.lng, l.lat]
@@ -28652,7 +28764,7 @@ index 5f5b448c..53a2503b 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +48,50 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +62,51 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -28708,6 +28820,7 @@ index 5f5b448c..53a2503b 100644
 -  obCallout,
 -  onLastShotOffscreen,
 +  closeUp,
++  trailToPin = false,
 +  puttLabel,
    pastCrumbs,
 -  tapToSetAim = false,
@@ -28724,7 +28837,7 @@ index 5f5b448c..53a2503b 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,77 +100,21 @@ export function HoleMap({
+@@ -130,79 +115,25 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -28742,8 +28855,11 @@ index 5f5b448c..53a2503b 100644
 -  // hole auto-advance, #1018), which left the aim tag under the ruler. The
 -  // aim view also re-measures once the camera has been still for a moment.
 -  // When onMapIdle does fire, both bump the tick; the re-measure is idempotent.
--  const camStillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
--  useEffect(() => () => clearTimeout(camStillTimer.current ?? undefined), [])
++  const [ballKey, setBallKey] = useState(0)
++  // Camera heading as of the last settle, for the magnifier.
++  const settledCamRef = useRef<CameraSpot | null>(null)
+   const camStillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+   useEffect(() => () => clearTimeout(camStillTimer.current ?? undefined), [])
 -  // Aim tag keeps clear of the dock's stacks (it slid under the ruler at
 -  // approach zoom): the lowest screen y its box may reach, in map dp.
 -  const legTagClamp =
@@ -28758,13 +28874,12 @@ index 5f5b448c..53a2503b 100644
 -        }
 -      : undefined
 -  const [lastShotArrow, setLastShotArrow] = useState<OffscreenArrow | null>(null)
-   const [ballKey, setBallKey] = useState(0)
+-  const [ballKey, setBallKey] = useState(0)
 -  // Measured OB callout width — its label and the font scale both change it.
 -  const [obPillWidth, setObPillWidth] = useState(120)
 -  // Camera centre + heading as of the last settle — the only way to tell
 -  // which way an off-screen point lies (see offscreenArrow).
-+  // Camera heading as of the last settle, for the magnifier.
-   const settledCamRef = useRef<{ lng: number; lat: number; heading: number } | null>(null)
+-  const settledCamRef = useRef<{ lng: number; lat: number; heading: number } | null>(null)
 -  const measureLastShot = useCallback(async () => {
 -    const map = mapViewRef.current
 -    if (!lastShot || !mapSize || !map) {
@@ -28790,8 +28905,6 @@ index 5f5b448c..53a2503b 100644
 -    onLastShotOffscreen?.(lastShotArrow)
 -  }, [lastShotArrow, onLastShotOffscreen])
 -
-+  const camStillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-+  useEffect(() => () => clearTimeout(camStillTimer.current ?? undefined), [])
    // The wayfinder renders in its own layer, fed the camera from here.
    const wayfinderFeed = useRef<WayfinderFeed | null>(null)
 -  const [aimPlate, setAimPlate] = useState<MapPlate | null>(null)
@@ -28805,16 +28918,12 @@ index 5f5b448c..53a2503b 100644
 -  const userGesturedRef = useRef(false)
    const lastHeadingRef = useRef<number | null>(null)
    const feedHeading = (deg: number) => {
++    // It turns with the hole; the wind arrow waits for it to land.
++    if (flight.flying.current) return
      const last = lastHeadingRef.current
-@@ -208,6 +122,7 @@ export function HoleMap({
+     if (last != null && Math.abs(((deg - last + 540) % 360) - 180) < 1) return
      lastHeadingRef.current = deg
-     onHeading?.(deg)
-   }
-+  const touchedAt = useRef(0)
-   const cameraRef = useHoleCamera({
-     center,
-     ball,
-@@ -215,17 +130,13 @@ export function HoleMap({
+@@ -215,17 +146,14 @@ export function HoleMap({
      roundPin,
      phase,
      styleLoaded,
@@ -28831,11 +28940,12 @@ index 5f5b448c..53a2503b 100644
    })
  
 -  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase, onRecenterBall })
-+  const recenterOnGps = useCameraMoves({ cameraRef, mapViewRef, touchedAt, styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
++  const flight = useCameraFlight(cameraRef, settledCamRef)
++  const recenterOnGps = useCameraMoves({ cameraRef, flight, onFramed: () => setLeaving(null), styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,155 +163,12 @@ export function HoleMap({
+@@ -252,162 +180,19 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -28992,7 +29102,25 @@ index 5f5b448c..53a2503b 100644
    // Breadcrumb line through every previous shot start, with a final
    // segment to the current ball so the most recent leg is visible too.
    // Filtered to require at least 2 points so the LineString geometry
-@@ -448,7 +216,7 @@ export function HoleMap({
+-  // is valid.
++  // is valid. On to the flag once the hole is out, or a putt is being entered.
+   const previousShotsLine = useMemo(() => {
+     const pts: LatLng[] = previousShots ?? []
+-    const ordered = ball ? [...pts, ball] : pts
++    const ordered = [...pts, ...(ball ? [ball] : []), ...(trailToPin && effectivePin ? [effectivePin] : [])]
+     if (ordered.length < 2) return null
+     return {
+       type: 'Feature' as const,
+@@ -417,7 +202,7 @@ export function HoleMap({
+         coordinates: ordered.map(toCoord),
+       },
+     }
+-  }, [previousShots, ball?.lat, ball?.lng])
++  }, [previousShots, ball?.lat, ball?.lng, trailToPin, effectivePin?.lat, effectivePin?.lng])
+ 
+   // Per-segment midpoint + distance for the small labels rendered along
+   // the breadcrumb. Only segments between fully-resolved waypoint pairs
+@@ -448,7 +233,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -29001,16 +29129,41 @@ index 5f5b448c..53a2503b 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +229,7 @@ export function HoleMap({
+@@ -461,7 +246,32 @@ export function HoleMap({
      return () => {
        current = false
      }
 -  }, [idleTick, isPast, previousShots, ball?.lat, ball?.lng, aim?.lat, aim?.lng, effectivePin?.lat, effectivePin?.lng])
 +  }, [idleTick, isPast, previousShots, ball?.lat, ball?.lng, effectivePin?.lat, effectivePin?.lng])
++
++  // The hole just left stays on the map, flag, shots and all, until the next
++  // one is in view.
++  const here: HoleTrail = {
++    hole: holeNumber,
++    pin: effectivePin,
++    shots: previousShots ?? NO_SHOTS,
++    obs: previousShotObs,
++    line: previousShotsLine,
++    segments: previousShotSegments,
++    plates: livePlates,
++  }
++  const shown = useRef({ ...here, ball })
++  const [leaving, setLeaving] = useState<HoleTrail | null>(null)
++  const [mapHole, setMapHole] = useState(holeNumber)
++  if (mapHole !== holeNumber) {
++    const { ball: last, ...was } = shown.current
++    setMapHole(holeNumber)
++    // The last spot was the ball's own marker, which moves on: number it too.
++    setLeaving(isPast || !fitHole ? null : last ? { ...was, shots: [...was.shots, last] } : was)
++  }
++  useEffect(() => {
++    shown.current = { ...here, ball }
++  })
++  const trails = leaving && leaving.hole !== holeNumber ? [leaving, here] : [here]
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,28 +288,25 @@ export function HoleMap({
+@@ -520,28 +330,25 @@ export function HoleMap({
        onPlacePin?.(c)
        return
      }
@@ -29034,7 +29187,7 @@ index 5f5b448c..53a2503b 100644
        <View
          style={{ flex: 1, position: 'relative' }}
          onTouchStart={(e) => {
-+          touchedAt.current = Date.now()
++          flight.land()
            // Over a GL marker the touch target is the MapView, which fills this view.
            lastTouchRef.current = [e.nativeEvent.locationX, e.nativeEvent.locationY]
 -          const warmAt = isAimPhase ? aim : ball ?? center
@@ -29043,7 +29196,7 @@ index 5f5b448c..53a2503b 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,13 +315,13 @@ export function HoleMap({
+@@ -550,49 +357,35 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -29060,8 +29213,12 @@ index 5f5b448c..53a2503b 100644
            onPress={handleTap}
            onDidFinishLoadingStyle={() => setStyleLoaded(true)}
            onDidFinishLoadingMap={onMapLoaded}
-@@ -566,33 +331,18 @@ export function HoleMap({
-               settledCamRef.current = { lng, lat, heading: state.properties.heading }
+           onMapIdle={(state) => {
++            if (flight.flying.current) return
+             const [lng, lat] = state.properties.center
+             if (lng != null && lat != null) {
+-              settledCamRef.current = { lng, lat, heading: state.properties.heading }
++              settledCamRef.current = { at: { lat, lng }, zoom: state.properties.zoom, heading: state.properties.heading }
                feedHeading(state.properties.heading)
              }
 -            void measureLastShot()
@@ -29097,7 +29254,7 @@ index 5f5b448c..53a2503b 100644
                    onCameraChanged?.()
                  }
                : onHeading
-@@ -635,6 +385,7 @@ export function HoleMap({
+@@ -635,163 +428,73 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -29105,8 +29262,36 @@ index 5f5b448c..53a2503b 100644
                segment={pastSegmentLine}
                onSelect={pastCrumbs.onSelect}
                belowLayerID={effectivePin ? BELOW : undefined}
-@@ -654,41 +405,22 @@ export function HoleMap({
              />
+           ) : (
+-            <BreadcrumbLayers
+-              previousShots={previousShots ?? []}
+-              previousShotsLine={previousShotsLine}
+-              segments={previousShotSegments}
+-              styleLoaded={styleLoaded}
+-              isPinMode={isPinMode}
+-              toDisplay={toDisplay}
+-              obs={previousShotObs}
+-              numbers={(previousShots ?? []).map((_, i) => i + 1)}
+-              plates={livePlates}
+-              belowLayerID={effectivePin ? BELOW : undefined}
+-            />
++            trails.map((t) => (
++              <BreadcrumbLayers
++                key={`trail-${t.hole}`}
++                idPrefix={`h${t.hole}-`}
++                previousShots={t.shots}
++                previousShotsLine={t.line}
++                segments={t.segments}
++                styleLoaded={styleLoaded}
++                isPinMode={isPinMode}
++                toDisplay={toDisplay}
++                obs={t.obs}
++                numbers={t.shots.map((_, i) => i + 1)}
++                plates={t.plates}
++                belowLayerID={trails.some((x) => x.pin) ? BELOW : undefined}
++              />
++            ))
            )}
  
 -          {/* Mounted for the whole live hole so the map has it before a Mark; see MarkStamp. */}
@@ -29140,12 +29325,9 @@ index 5f5b448c..53a2503b 100644
 -
 -          {styleLoaded && !isPinMode && showAim && ball && aim && pattern && (
 -            <DispersionLayers ball={ball} aim={aim} pattern={pattern} />
-+          {/* The putt: ball to flag, with its length. */}
++          {/* The putt's length, on the trail from ball to flag. */}
 +          {closeUp && ball && effectivePin && styleLoaded && (
 +            <>
-+              <Mapbox.ShapeSource id="puttLine" shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [toCoord(ball), toCoord(effectivePin)] } }}>
-+                <Mapbox.LineLayer id="puttLineLayer" style={{ lineColor: '#FFFFFF', lineWidth: 2.5, lineDasharray: [2, 1.6] }} />
-+              </Mapbox.ShapeSource>
 +              {puttLabel && (
 +                <Mapbox.MarkerView id="puttLabel" coordinate={[(ball.lng + effectivePin.lng) / 2, (ball.lat + effectivePin.lat) / 2]} allowOverlap allowOverlapWithPuck pointerEvents="none">
 +                  <View pointerEvents="none" style={{ backgroundColor: P.raised, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2 }}>
@@ -29161,12 +29343,25 @@ index 5f5b448c..53a2503b 100644
            {/* Single flag at effectivePin (roundPin > pin). Strong tone
                when this round's pin is set, dim when only the stored
                hole pin is known. In PIN mode the annotation is draggable
-@@ -704,12 +436,12 @@ export function HoleMap({
-               coordinate={toCoord(effectivePin)}
-               ref={flagRef}
+               so the player can move it directly; tap-on-map (handled
+               below in handleTap) still places a fresh flag if dragging
+               isn't ergonomic. */}
+-          {effectivePin && (
++          {trails.map((t) => t.pin && (
+             <Mapbox.PointAnnotation
+               // Remount per hole: the snapshot kept the previous hole's number
+               // (the 50 ms refresh below can beat the SVG repaint).
+-              key={`pin-${holeNumber}`}
+-              id="effectivePin"
+-              coordinate={toCoord(effectivePin)}
+-              ref={flagRef}
++              key={`pin-${t.hole}`}
++              id={`pin-${t.hole}`}
++              coordinate={toCoord(t.pin)}
++              ref={t === here ? flagRef : undefined}
                anchor={FLAG_ANCHOR}
 -              draggable={isPinMode}
-+              draggable={isPinMode || flagDrags}
++              draggable={t === here && (isPinMode || flagDrags)}
                onSelected={tapThrough}
                onDeselected={tapThrough}
                onDragStart={() => haptic('grab')}
@@ -29176,9 +29371,12 @@ index 5f5b448c..53a2503b 100644
                  const c = extractCoord(e)
                  if (c) onPlacePin?.(c)
                }}
-@@ -718,80 +450,7 @@ export function HoleMap({
+             >
+-              <FlagMarker tone={flagTone} hole={holeNumber} k={cupK} />
++              <FlagMarker tone={flagTone} hole={t.hole} k={cupK} />
              </Mapbox.PointAnnotation>
-           )}
+-          )}
++          ))}
  
 -          {/* Render whenever an aim exists — NOT gated on showAim — so the
 -              annotation never unmounts when the player dips into PIN
@@ -29258,7 +29456,7 @@ index 5f5b448c..53a2503b 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -825,16 +484,16 @@ export function HoleMap({
+@@ -825,16 +528,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -29279,7 +29477,7 @@ index 5f5b448c..53a2503b 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,27 +501,34 @@ export function HoleMap({
+@@ -842,27 +545,34 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -29304,7 +29502,8 @@ index 5f5b448c..53a2503b 100644
 +          bottom={closeUp ? undefined : wayfinderBottom}
            ball={ball}
            pin={roundPin ?? pin}
-           hidden={isPinMode}
+-          hidden={isPinMode}
++          hidden={isPinMode || trails.length > 1}
            avoid={wayfinderAvoid}
 -          plates={aimPlate ? [aimPlate] : []}
 +          plates={NO_PLATES}
@@ -29320,7 +29519,7 @@ index 5f5b448c..53a2503b 100644
            map={mapViewRef}
            heading={() => settledCamRef.current?.heading ?? 0}
            size={mapSize}
-@@ -912,7 +578,7 @@ function PaperPuck() {
+@@ -912,7 +622,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -29330,7 +29529,7 @@ index 5f5b448c..53a2503b 100644
      </>
    )
 diff --git a/apps/mobile/components/round/HoleMap.types.ts b/apps/mobile/components/round/HoleMap.types.ts
-index e8f548ee..21a98907 100644
+index e8f548ee..f21af8a5 100644
 --- a/apps/mobile/components/round/HoleMap.types.ts
 +++ b/apps/mobile/components/round/HoleMap.types.ts
 @@ -1,7 +1,6 @@
@@ -29444,11 +29643,13 @@ index e8f548ee..21a98907 100644
    /**
     * When set, the camera flies here whenever the point changes — independent
     * of `center`/GPS/phase, so it can't be fought by the auto-center-on-GPS
-@@ -151,24 +100,16 @@ export interface HoleMapProps {
+@@ -151,24 +100,18 @@ export interface HoleMapProps {
    /** Frame the whole hole, first point at the bottom (past round: tee →
     *  pin). Re-frames when the points change (hole change). */
    fitHole?: [LatLng, LatLng] | null
 +  /** Hold the green in close-up while its putts go in; the whole hole comes back after. */
++  /** The trail runs on from the last spot to the flag: a putt being entered, or a finished hole. */
++  trailToPin?: boolean
 +  closeUp?: { at: LatLng; yards: number; heading: number } | null
 +  /** The putt's length, on a line from the ball to the flag. */
 +  puttLabel?: string | null
@@ -29473,7 +29674,7 @@ index e8f548ee..21a98907 100644
    /** Fires on every camera frame (screen-space overlays re-project). */
    onCameraChanged?: () => void
    /** The map's first full load (style and visible tiles). */
-@@ -191,7 +132,7 @@ export type { PlateSide }
+@@ -191,7 +134,7 @@ export type { PlateSide }
  
  export interface PastCrumbs {
    /** Every placed shot start except the selected one (that's `ball`). */
@@ -29496,7 +29697,7 @@ index 2e1076ba..12ef0761 100644
          }}
        >
 diff --git a/apps/mobile/components/round/HoleReviewSheet.tsx b/apps/mobile/components/round/HoleReviewSheet.tsx
-index 6529bdcb..a31d09e0 100644
+index 6529bdcb..6be7f67a 100644
 --- a/apps/mobile/components/round/HoleReviewSheet.tsx
 +++ b/apps/mobile/components/round/HoleReviewSheet.tsx
 @@ -27,8 +27,9 @@ import {
@@ -29510,7 +29711,37 @@ index 6529bdcb..a31d09e0 100644
    horizontalBreakFromAim,
    isPuttEntry,
    lieSlopeLabel,
-@@ -310,7 +311,7 @@ export function HoleReviewSheet({
+@@ -124,9 +125,9 @@ const BREAK_SLOPE_OPTIONS: Opt<BreakDirectionVertical>[] = [
+ 
+ export function HoleReviewSheet({
+   visible,
+-  holeNumber,
++  holeNumber: openHole,
+   isLastHole,
+-  par,
++  par: openPar,
+   initialRows,
+   saving,
+   onSave,
+@@ -189,11 +190,15 @@ export function HoleReviewSheet({
+   // During render, not in an effect: the sheet's first frame shows the seeded
+   // score, so the headline and numbers don't roll over from 0 as it opens.
+   const [hydratedHole, setHydratedHole] = useState<number | null>(null)
++  // The hole it opened on, kept while it slides away: the map has moved on by then.
++  const [shown, setShown] = useState({ holeNumber: openHole, par: openPar })
++  const { holeNumber, par } = shown
+   if (!visible && hydratedHole != null) setHydratedHole(null)
+-  if (visible && hydratedHole !== holeNumber) {
++  if (visible && hydratedHole == null) {
+     const next = initialRowsRef.current
+     const ids = shotIdsRef.current
+-    setHydratedHole(holeNumber)
++    setHydratedHole(openHole)
++    setShown({ holeNumber: openHole, par: openPar })
+     setRows(next.map((r, i) => ({ ...r, _shotId: ids[i] })))
+     // The caller marks a live OB on its row (shotResult 'ob'), so the seed
+     // counts its stroke; without it Save would persist the struck count back
+@@ -310,7 +315,7 @@ export function HoleReviewSheet({
          style={{
            flex: 1,
            borderTopWidth: 1,
@@ -29519,7 +29750,7 @@ index 6529bdcb..a31d09e0 100644
            borderTopLeftRadius: R,
            borderTopRightRadius: R,
            paddingBottom: insets.bottom,
-@@ -415,7 +416,7 @@ export function HoleReviewSheet({
+@@ -415,7 +420,7 @@ export function HoleReviewSheet({
            )}
          </ScrollView>
  
@@ -29528,7 +29759,7 @@ index 6529bdcb..a31d09e0 100644
            {/* The server refuses a score below the hole's shot rows (0065), and
                the queued save would drop it unseen (#1894): say so here. */}
            {(belowShots || unchecked) && (
-@@ -547,7 +548,7 @@ function Ticker({
+@@ -547,7 +552,7 @@ function Ticker({
    return (
      <PaperSurface
        fill={P.raised}
@@ -29537,7 +29768,7 @@ index 6529bdcb..a31d09e0 100644
      >
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 12, textAlign: 'center', paddingHorizontal: 8 }]}>{label}</Text>
        {stacked ? (
-@@ -658,10 +659,11 @@ function ShotRow({
+@@ -658,10 +663,11 @@ function ShotRow({
      for (const c of source) typeCounts.set(c.club_type, (typeCounts.get(c.club_type) ?? 0) + 1)
      const base = source.map((c) => ({
        value: c.club_type,
@@ -29551,7 +29782,7 @@ index 6529bdcb..a31d09e0 100644
      }
      return base
    }, [bag, row.club])
-@@ -669,8 +671,8 @@ function ShotRow({
+@@ -669,8 +675,8 @@ function ShotRow({
    const [open, setOpen] = useState<'club' | 'lie' | 'slope' | 'result' | 'break' | 'length' | null>(null)
    const lengthFt = reviewedPuttLengthFt(row)
    const toggle = (f: NonNullable<typeof open>) => setOpen((o) => (o === f ? null : f))
@@ -29562,7 +29793,7 @@ index 6529bdcb..a31d09e0 100644
    const slopeSet = row.lieSlopeForward != null || row.lieSlopeSide != null
    const result: ResultValue = {
      contact: row.contact ?? null,
-@@ -729,7 +731,7 @@ function ShotRow({
+@@ -729,7 +735,7 @@ function ShotRow({
        {isPutt ? (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -29571,7 +29802,7 @@ index 6529bdcb..a31d09e0 100644
              <Chip
                label={row.puttLengthFt != null ? `Length ${toDisplayFt(row.puttLengthFt)}` : '+ length'}
                state={row.puttLengthFt != null ? 'set' : 'empty'}
-@@ -757,7 +759,7 @@ function ShotRow({
+@@ -757,7 +763,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -29580,7 +29811,7 @@ index 6529bdcb..a31d09e0 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -816,7 +818,7 @@ function ShotRow({
+@@ -816,7 +822,7 @@ function ShotRow({
        ) : (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -29589,7 +29820,7 @@ index 6529bdcb..a31d09e0 100644
              <Chip label={LIE_TYPE_LABELS[row.lieType]} state="set" onPress={() => toggle('lie')} />
              <Chip label={slopeSet ? slopeText : '+ slope'} state={slopeSet ? 'set' : 'empty'} onPress={() => toggle('slope')} />
              <Chip
-@@ -829,7 +831,7 @@ function ShotRow({
+@@ -829,7 +835,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -29598,7 +29829,7 @@ index 6529bdcb..a31d09e0 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -906,7 +908,7 @@ function AimerOverlay({
+@@ -906,7 +912,7 @@ function AimerOverlay({
        accessibilityViewIsModal
        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, paddingTop: insets.top }}
      >
@@ -29607,7 +29838,7 @@ index 6529bdcb..a31d09e0 100644
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 26, lineHeight: 30 }]}>Aim & break</Text>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 13, marginTop: 2 }]}>Shot {stroke} · read the green</Text>
        </View>
-@@ -937,7 +939,7 @@ function AimerOverlay({
+@@ -937,7 +943,7 @@ function AimerOverlay({
            }
          />
        </ScrollView>
@@ -30720,7 +30951,7 @@ index 2db83900..654c3c79 100644
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..19a898a7 100644
+index 38ea6a7f..8aa6486b 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
 @@ -1,411 +1,326 @@
@@ -31546,11 +31777,14 @@ index 38ea6a7f..19a898a7 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +396,196 @@ export default function LiveRoundSession({
+@@ -567,319 +396,200 @@ export default function LiveRoundSession({
      )
    }
  
 +  const beforeSpot = saved ? shotStarts.slice(0, -1) : shotStarts
++  // The path so far. While putting it runs on from the shot that found the green
++  // (the ball on the map is then the putt's own spot).
++  const trail = editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting && !onGreenSpot && spot ? [...beforeSpot, spot] : beforeSpot
 +  const score = data.currentHoleScore.score
    return (
 -    <CoachProvider>
@@ -31778,8 +32012,9 @@ index 38ea6a7f..19a898a7 100644
 +                closeUp={closeUp}
 +                // Under 15 ft it would sit on the ball or the flag; the length is below the map anyway.
 +                puttLabel={putts.ft != null && putts.ft >= 15 ? puttLabel : null}
-+                previousShots={editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting ? [] : beforeSpot}
-+                previousShotObs={editMode ? actions.shotObs.slice(0, activeShotIdx ?? undefined) : actions.shotObs.slice(0, beforeSpot.length)}
++                previousShots={trail}
++                trailToPin={editMode ? activeShotIdx == null || activeShotIdx === data.shots.length - 1 : putting && putts.current != null}
++                previousShotObs={actions.shotObs.slice(0, trail.length)}
 +                gpsPosition={onCourse ? state.gpsPosition : null}
 +                courseCenter={data.courseCenter}
 +                holeNumber={holeNumber}
@@ -32048,7 +32283,7 @@ index 38ea6a7f..19a898a7 100644
        </View>
  
        <HoleModals
-@@ -915,7 +621,7 @@ export default function LiveRoundSession({
+@@ -915,7 +625,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -32057,7 +32292,7 @@ index 38ea6a7f..19a898a7 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +635,6 @@ export default function LiveRoundSession({
+@@ -929,11 +639,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -32069,7 +32304,7 @@ index 38ea6a7f..19a898a7 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +647,31 @@ export default function LiveRoundSession({
+@@ -946,24 +651,31 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -32106,7 +32341,7 @@ index 38ea6a7f..19a898a7 100644
            onEndRound={() => {
              setMenuOpen(false)
              setActiveDialog('end')
-@@ -974,9 +682,7 @@ export default function LiveRoundSession({
+@@ -974,9 +686,7 @@ export default function LiveRoundSession({
            }}
          />
        )}
@@ -32188,7 +32423,7 @@ index 85731cd6..8312a40f 100644
          >
            <Key accessibilityLabel="Cancel" onPress={onClose} style={{ flex: 1 }} faceStyle={{ minHeight: 49 }}>
 diff --git a/apps/mobile/components/round/PastRoundMap.tsx b/apps/mobile/components/round/PastRoundMap.tsx
-index 430a027e..3a645469 100644
+index 430a027e..87ad8f70 100644
 --- a/apps/mobile/components/round/PastRoundMap.tsx
 +++ b/apps/mobile/components/round/PastRoundMap.tsx
 @@ -1,11 +1,15 @@
@@ -32521,20 +32756,22 @@ index 430a027e..3a645469 100644
      }
      return {
        crumbs: others.map(({ s }, ci) => ({
-@@ -764,6 +741,7 @@ export function PastRoundMap({
+@@ -764,21 +741,22 @@ export function PastRoundMap({
          n: s.shotNumber,
          ob: s.ob === true,
          club: clubOf(s.id),
 +        sg: s.id ? sgOf.get(s.id) ?? null : null,
          plate: plateSides[ci],
        })),
-       path: placedReal.map((x) => x.start),
-@@ -771,14 +749,13 @@ export function PastRoundMap({
+-      path: placedReal.map((x) => x.start),
++      // On to the flag once the hole is out.
++      path: [...placedReal.map((x) => x.start), ...(completed && effectivePin && placedReal.length > 0 ? [effectivePin] : [])],
+       segment: active?.start && segEnd ? [active.start, segEnd] : null,
        selectedN: active?.start ? active.shotNumber : null,
        onSelect: selectCrumbs ? (ci) => others[ci] && setActiveIdx(others[ci].i) : undefined,
      }
 -  }, [placedReal, activeIdx, active?.start, active?.shotNumber, segEnd, selectCrumbs, plateSides, shots])
-+  }, [placedReal, activeIdx, active?.start, active?.shotNumber, segEnd, selectCrumbs, plateSides, shots, sgOf])
++  }, [placedReal, completed, effectivePin, activeIdx, active?.start, active?.shotNumber, segEnd, selectCrumbs, plateSides, shots, sgOf])
  
    // Flag callout (§19.9 C) on the selected start: the aim leg while logging
    // an aimed shot, otherwise the leg to the next shot / the pin.
@@ -32547,7 +32784,7 @@ index 430a027e..3a645469 100644
    // A putt's leg to the pin is its putt length: saved first (core shotLegReadout).
    const leg = active?.start && legEnd
      ? shotLegReadout({
-@@ -791,7 +768,7 @@ export function PastRoundMap({
+@@ -791,7 +769,7 @@ export function PastRoundMap({
    const legText = leg ? (leg.puttFt != null ? formatPuttDistance(leg.puttFt, unit) : formatDistance(leg.yards, unit, 1)) : ''
    // The holing stroke (every stroke of the scored hole placed) shows the result,
    // not the hero's distance again (PST-11).
@@ -32556,7 +32793,7 @@ index 430a027e..3a645469 100644
    const callout = !leg
      ? null
      : holed
-@@ -799,12 +776,12 @@ export function PastRoundMap({
+@@ -799,12 +777,12 @@ export function PastRoundMap({
        : { ...splitDisplay(legText), sub: club ? `${club} · ${legTo}` : legTo }
    const calloutMarkers = useMemo(
      () =>
@@ -32572,7 +32809,7 @@ index 430a027e..3a645469 100644
    const projectRef = useRef<Projector['current']>(null)
    const cameraListenerRef = useRef<(() => void) | null>(null)
    const onCameraChanged = useCallback(() => cameraListenerRef.current?.(), [])
-@@ -858,36 +835,33 @@ export function PastRoundMap({
+@@ -858,36 +836,33 @@ export function PastRoundMap({
  
    return (
      <View style={{ flex: 1, backgroundColor: P.chrome }}>
@@ -32620,7 +32857,7 @@ index 430a027e..3a645469 100644
            ball={active?.start ?? null}
            pastCrumbs={pastCrumbs}
            projectRef={projectRef}
-@@ -900,22 +874,16 @@ export function PastRoundMap({
+@@ -900,22 +875,16 @@ export function PastRoundMap({
            // always tap-to-place.
            tapToPlaceBall={completed ? adding : true}
            // The rocker "sets what a map tap does" (§19.4): Aim mode taps aim.
@@ -32643,7 +32880,7 @@ index 430a027e..3a645469 100644
            greenLayers={green.mapLayers}
            onMapLoaded={() => setMapLoaded(true)}
          />
-@@ -935,13 +903,14 @@ export function PastRoundMap({
+@@ -935,13 +904,14 @@ export function PastRoundMap({
              value={callout.value}
              unit={callout.unit}
              sub={callout.sub}
@@ -32659,7 +32896,7 @@ index 430a027e..3a645469 100644
              </CoachTarget>
            </View>
          )}
-@@ -961,6 +930,7 @@ export function PastRoundMap({
+@@ -961,6 +931,7 @@ export function PastRoundMap({
          addingNumber={active?.shotNumber ?? placedReal.length + 1}
          count={placedReal.length}
          pos={activePos}
@@ -32667,7 +32904,7 @@ index 430a027e..3a645469 100644
          summary={summarizeShot(activeShotRow, activeShotNext, unit)}
          isLast={isLastSelected}
          canEdit={active?.id != null}
-@@ -976,6 +946,8 @@ export function PastRoundMap({
+@@ -976,6 +947,8 @@ export function PastRoundMap({
          }}
        />
        </View>
@@ -32676,7 +32913,7 @@ index 430a027e..3a645469 100644
  
        {/* "On the green?" — mirrors the live round prompt. Yes → it's a putt
            (no aim, details on the scorecard); No → aim as a chip/bunker shot
-@@ -989,7 +961,6 @@ export function PastRoundMap({
+@@ -989,7 +962,6 @@ export function PastRoundMap({
          onConfirm={handleGreenYes}
          onCancel={handleGreenNo}
        />
@@ -35312,25 +35549,97 @@ index 53e34f76..328ff159 100644
      data.roundPin,
      data.storedPin,
      data.resolvedHole?.par,
+diff --git a/apps/mobile/components/round/hooks/useCameraFlight.ts b/apps/mobile/components/round/hooks/useCameraFlight.ts
+new file mode 100644
+index 00000000..ab8a2fa9
+--- /dev/null
++++ b/apps/mobile/components/round/hooks/useCameraFlight.ts
+@@ -0,0 +1,65 @@
++import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
++import type Mapbox from '@rnmapbox/maps'
++import { useReducedMotion } from 'react-native-reanimated'
++import { cameraFlight, easeInOut, type CameraSpot } from '@oga/core'
++
++export interface CameraFlight {
++  /** Goes to `to`: at once with nowhere known to come from, else over `ms`. */
++  fly: (to: CameraSpot, opts: { ms: number; delay?: number; points: number; onDone?: () => void }) => void
++  /** Jumps to where the flight was going: a finger on the map ends it. */
++  land: () => void
++  flying: RefObject<boolean>
++}
++
++// Moves the map frame by frame. The map's own animated move was dropped on iOS
++// when a hole was finished (owner, 2026-12-30); a plain one never is.
++export function useCameraFlight(cameraRef: RefObject<Mapbox.Camera | null>, settled: RefObject<CameraSpot | null>): CameraFlight {
++  const reduce = useReducedMotion()
++  const flying = useRef(false)
++  const frame = useRef<number | null>(null)
++  const landing = useRef<(() => void) | null>(null)
++
++  const stop = () => {
++    if (frame.current != null) cancelAnimationFrame(frame.current)
++    frame.current = null
++    landing.current = null
++    flying.current = false
++  }
++  useEffect(() => stop, [])
++
++  const put = useCallback((c: CameraSpot) => {
++    settled.current = c
++    try {
++      cameraRef.current?.setCamera({ centerCoordinate: [c.at.lng, c.at.lat], zoomLevel: c.zoom, heading: c.heading, pitch: 0, animationDuration: 0, animationMode: 'none' })
++    } catch {
++      // native camera released — the next hole frames itself
++    }
++  }, [cameraRef, settled])
++
++  const fly = useCallback<CameraFlight['fly']>((to, { ms, delay = 0, points, onDone }) => {
++    stop()
++    const from = settled.current
++    const land = () => {
++      stop()
++      put(to)
++      onDone?.()
++    }
++    if (!from || reduce) return land()
++    const path = cameraFlight(from, to, points)
++    flying.current = true
++    landing.current = land
++    // The clock starts on the first frame, so a slow render before it costs nothing.
++    let start: number | null = null
++    const step = (now: number) => {
++      start ??= now + delay
++      const t = (now - start) / ms
++      if (t >= 1) return land()
++      if (t > 0) put(path(easeInOut(t)))
++      frame.current = requestAnimationFrame(step)
++    }
++    frame.current = requestAnimationFrame(step)
++  }, [put, reduce, settled])
++
++  const land = useCallback(() => landing.current?.(), [])
++  return useMemo(() => ({ fly, land, flying }), [fly, land])
++}
 diff --git a/apps/mobile/components/round/hooks/useCameraMoves.ts b/apps/mobile/components/round/hooks/useCameraMoves.ts
-index 81cd9d7a..ea465353 100644
+index 81cd9d7a..9a6e3e36 100644
 --- a/apps/mobile/components/round/hooks/useCameraMoves.ts
 +++ b/apps/mobile/components/round/hooks/useCameraMoves.ts
 @@ -1,6 +1,7 @@
- import { useCallback, useEffect, type RefObject } from 'react'
+-import { useCallback, useEffect, type RefObject } from 'react'
++import { useCallback, useEffect, useRef, type RefObject } from 'react'
  import Mapbox from '@rnmapbox/maps'
 -import { bearingDegrees } from '@oga/core'
 +import { holeFrame, zoomFor } from '@oga/core'
-+import { distanceYards } from '../../../lib/maps'
++import type { CameraFlight } from './useCameraFlight'
  import { headingUpTheHole } from './useHoleCamera'
  import type { LatLng } from '../HoleMap.types'
  
-@@ -12,50 +13,80 @@ function toCoord(l: LatLng): [number, number] {
+@@ -12,50 +13,55 @@ function toCoord(l: LatLng): [number, number] {
  // hole (past round), snap to a shot (focusOn), and the recenter key's action.
  export function useCameraMoves({
    cameraRef,
-+  mapViewRef,
-+  touchedAt,
++  flight,
++  onFramed,
    styleLoaded,
    fitHole,
 +  closeUp,
@@ -35343,9 +35652,9 @@ index 81cd9d7a..ea465353 100644
 -  onRecenterBall,
  }: {
    cameraRef: RefObject<Mapbox.Camera | null>
-+  mapViewRef: RefObject<Mapbox.MapView | null>
-+  /** When a finger was last on the map. */
-+  touchedAt: RefObject<number>
++  flight: CameraFlight
++  /** A flight has landed. */
++  onFramed: () => void
    styleLoaded: boolean
    fitHole: [LatLng, LatLng] | null | undefined
 +  closeUp: { at: LatLng; yards: number; heading: number } | null | undefined
@@ -35361,45 +35670,15 @@ index 81cd9d7a..ea465353 100644
 -  // up the hole, both ends inside the map, once per hole. Runs after
 -  // useHoleCamera's own first frame, so it's the one that sticks.
 +  // The whole hole, tee to flag, once per hole and again when the green's
-+  // close-up ends. One move, worked out here: asking the map to fit two points
-+  // while it was zoomed in on the last green left it there (owner, 2026-12-30).
++  // close-up ends.
    const fitKey = fitHole ? `${fitHole[0].lat},${fitHole[0].lng},${fitHole[1].lat},${fitHole[1].lng}` : null
++  const lastFit = useRef(fitKey)
 +  const ready = mapSize != null
    useEffect(() => {
 -    if (!fitHole || !styleLoaded || !cameraRef.current) return
 -    const [a, b] = fitHole
-+    if (!fitHole || closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
-+    const f = holeFrame(fitHole[0], fitHole[1], mapSize, 48, 100)
-+    const go = (how: { animationDuration: number; animationMode?: 'none' }) => {
-+      try {
-+        cameraRef.current?.setCamera({ centerCoordinate: toCoord(f.at), zoomLevel: f.zoom, heading: f.heading, pitch: 0, ...how })
-+      } catch {
-+        // native camera released — the next hole change re-frames
-+      }
-+    }
-+    let live = true
-+    const started = Date.now()
-+    go({ animationDuration: 600 })
-+    // iOS drops an animated move it is interrupted in. If the map never got
-+    // there, and nobody has touched it since, put it there outright.
-+    const t = setTimeout(async () => {
-+      const at = await mapViewRef.current?.getCenter().catch(() => null)
-+      if (!live || !at || touchedAt.current > started) return
-+      if (distanceYards({ lat: at[1]!, lng: at[0]! }, f.at) > 25) go({ animationDuration: 0, animationMode: 'none' })
-+    }, 1000)
-+    return () => {
-+      live = false
-+      clearTimeout(t)
-+    }
-+  }, [fitKey, styleLoaded, !closeUp, ready])
-+
-+  // The green fills the map while its putts go in: near enough that a finger is
-+  // about a foot. Once each time it opens, so the player's own pinch stands.
-+  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
-+  useEffect(() => {
-+    if (!closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
-     try {
-       cameraRef.current.setCamera({
+-    try {
+-      cameraRef.current.setCamera({
 -        bounds: {
 -          ne: [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)],
 -          sw: [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)],
@@ -35409,23 +35688,34 @@ index 81cd9d7a..ea465353 100644
 -          paddingRight: 40,
 -        },
 -        heading: bearingDegrees(a.lat, a.lng, b.lat, b.lng),
-+        centerCoordinate: toCoord(closeUp.at),
-+        zoomLevel: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat),
-+        heading: closeUp.heading,
-         pitch: 0,
+-        pitch: 0,
 -        animationDuration: 600,
-+        animationDuration: 700,
-       })
-     } catch {
+-      })
+-    } catch {
 -      // native camera released — the next hole change re-frames
-+      // native camera released
-     }
+-    }
 -  }, [fitKey, styleLoaded])
++    if (!fitHole || closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
++    const newHole = lastFit.current !== fitKey
++    lastFit.current = fitKey
++    // A moment first on a new hole, for the hole check to slide away.
++    flight.fly(holeFrame(fitHole[0], fitHole[1], mapSize, 48, 100), { ms: newHole ? 1200 : 600, delay: newHole ? 120 : 0, points: Math.max(mapSize.w, mapSize.h), onDone: onFramed })
++  }, [fitKey, styleLoaded, !closeUp, ready])
++
++  // The green fills the map while its putts go in: near enough that a finger is
++  // about a foot. Once each time it opens, so the player's own pinch stands.
++  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
++  useEffect(() => {
++    if (!closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
++    flight.fly(
++      { at: closeUp.at, zoom: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat), heading: closeUp.heading },
++      { ms: 700, points: Math.max(mapSize.w, mapSize.h), onDone: onFramed },
++    )
 +  }, [closeKey, styleLoaded, ready])
  
    // Explicit camera focus, independent of useHoleCamera's `center`/GPS/phase
    // machinery — those effects are tightly interlocked (auto-center-on-GPS
-@@ -116,9 +147,6 @@ export function useCameraMoves({
+@@ -116,9 +122,6 @@ export function useCameraMoves({
      } catch {
        // native camera released — the ball snap below still applies
      }
@@ -36308,7 +36598,7 @@ index 5168c9f1..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
-index 8a6e50af..ea824ff6 100644
+index 8a6e50af..afee00df 100644
 --- a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
 +++ b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
 @@ -1,7 +1,7 @@
@@ -36320,7 +36610,7 @@ index 8a6e50af..ea824ff6 100644
  import type { LatLng, PlateSide } from '../HoleMap.types'
  import { TYPE } from '../../../lib/typography'
  import { P } from '../../paper/tokens'
-@@ -37,6 +37,8 @@ interface BreadcrumbLayersProps {
+@@ -37,16 +37,20 @@ interface BreadcrumbLayersProps {
    plates?: (PlateSide | undefined)[]
    /** The past round's short club label per entry (#737); unset = number only. */
    clubs?: (string | null)[]
@@ -36329,7 +36619,21 @@ index 8a6e50af..ea824ff6 100644
    /** The past round's selected leg, drawn solid. */
    segment?: GeoJSON.Feature | null
    onSelect?: (i: number) => void
-@@ -63,6 +65,7 @@ export function BreadcrumbLayers({
+   /** The flag's annotation layer, once it exists: the dots go under it, so the
+    *  flag and the past round's selected shot draw over them (#1755). */
+   belowLayerID?: string
++  /** Keeps two holes' trails apart while the map moves from one to the next. */
++  idPrefix?: string
+ }
+ 
+-// The paper breadcrumbs (#611 §19.3), live and past alike (#1209): a dotted
+-// cream trail through the shot starts, a numbered crumb at each, and the
++// The paper breadcrumbs (#611 §19.3), live and past alike (#1209): a dashed
++// trail through the shot starts, a numbered crumb at each, and the
+ // leg distances the live round passes in `segments`. The dots are a
+ // CircleLayer under the annotations, tapped through the source's onPress
+ // (#1755): as MarkerViews they drew over the selected shot and the flag, and
+@@ -63,9 +67,11 @@ export function BreadcrumbLayers({
    numbers,
    plates,
    clubs,
@@ -36337,7 +36641,86 @@ index 8a6e50af..ea824ff6 100644
    segment,
    onSelect,
    belowLayerID,
-@@ -205,7 +208,7 @@ export function BreadcrumbLayers({
++  idPrefix = '',
+ }: BreadcrumbLayersProps) {
+   const waypointFeatures = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
+     const coords = previousShots.map(toCoord)
+@@ -121,33 +127,31 @@ export function BreadcrumbLayers({
+   return (
+     <>
+       <Mapbox.ShapeSource
+-        id="prevShotsLine"
++        id={`${idPrefix}prevShotsLine`}
+         shape={previousShotsLine ?? { type: 'FeatureCollection', features: [] }}
+       >
+-        {/* Round-capped near-zero dashes read as dots (dasharray is in
+-            line widths). */}
+         <Mapbox.LineLayer
+-          id="prevShotsLineLayer"
+-          style={{ lineColor: P.raised, lineWidth: 1.5, lineDasharray: [0.01, 2.7], lineCap: 'round' }}
++          id={`${idPrefix}prevShotsLineLayer`}
++          style={{ lineColor: P.raised, lineWidth: 2, lineDasharray: [2, 1.6] }}
+         />
+       </Mapbox.ShapeSource>
+       <Mapbox.ShapeSource
+-        id="pastSegment"
++        id={`${idPrefix}pastSegment`}
+         shape={segment ?? { type: 'FeatureCollection', features: [] }}
+       >
+         <Mapbox.LineLayer
+-          id="pastSegmentCasing"
++          id={`${idPrefix}pastSegmentCasing`}
+           style={{ lineColor: P.ink, lineWidth: 4, lineOpacity: 0.35, lineCap: 'round' }}
+         />
+         <Mapbox.LineLayer
+-          id="pastSegmentLine"
++          id={`${idPrefix}pastSegmentLine`}
+           style={{ lineColor: P.raised, lineWidth: 2, lineCap: 'round' }}
+         />
+       </Mapbox.ShapeSource>
+       {/* OB badge ring (#839): the re-hit starts on the OB shot's spot, so
+           the ring peeks out around whichever crumb ends up on top. */}
+       <Mapbox.ShapeSource
+-        id="prevShotsWaypoints"
++        id={`${idPrefix}prevShotsWaypoints`}
+         shape={waypointFeatures}
+         // The default 44 x 44 hitbox, as the crumb's old tap box. A tap on the
+         // selected shot never gets here: its annotation takes the tap first.
+@@ -168,7 +172,7 @@ export function BreadcrumbLayers({
+         }
+       >
+         <Mapbox.CircleLayer
+-          id="prevShotsObRing"
++          id={`${idPrefix}prevShotsObRing`}
+           belowLayerID={belowLayerID}
+           filter={['==', ['get', 'ob'], true]}
+           style={{
+@@ -180,13 +184,13 @@ export function BreadcrumbLayers({
+         />
+         {/* A 10 dp ink dot (brick for OB) in a 2 dp cream ring. */}
+         <Mapbox.CircleLayer
+-          id="prevShotsDot"
++          id={`${idPrefix}prevShotsDot`}
+           belowLayerID={belowLayerID}
+           filter={['!=', ['get', 'obShifted'], true]}
+           style={{ circleRadius: 3, circleColor: ['case', ['get', 'ob'], P.neg, P.ink], circleStrokeColor: P.raised, circleStrokeWidth: 2 }}
+         />
+         <Mapbox.CircleLayer
+-          id="prevShotsDotShifted"
++          id={`${idPrefix}prevShotsDotShifted`}
+           belowLayerID={belowLayerID}
+           filter={['==', ['get', 'obShifted'], true]}
+           style={{ circleRadius: 3, circleColor: P.neg, circleStrokeColor: P.raised, circleStrokeWidth: 2, circleTranslate: OB_NUDGE }}
+@@ -197,7 +201,7 @@ export function BreadcrumbLayers({
+       {segmentFeatures.features.map((f, i) => (
+         <Mapbox.MarkerView
+           key={`legPlate-${i}`}
+-          id={`legPlate-${i}`}
++          id={`${idPrefix}legPlate-${i}`}
+           coordinate={f.geometry.coordinates as [number, number]}
+           anchor={{ x: 0.5, y: 0.5 }}
+           allowOverlap
+@@ -205,7 +209,7 @@ export function BreadcrumbLayers({
          >
            <View pointerEvents="none" style={{ paddingRight: 2, paddingBottom: 2 }}>
              <View style={{ position: 'absolute', left: 2, top: 2, right: 0, bottom: 0, backgroundColor: P.tagShadow, borderRadius: 2 }} />
@@ -36346,7 +36729,13 @@ index 8a6e50af..ea824ff6 100644
                <Text allowFontScaling={false} style={[TYPE.serifUpright, { fontSize: 13, lineHeight: 16, color: P.ink }]}>
                  {String(f.properties?.label ?? '')}
                </Text>
-@@ -221,6 +224,7 @@ export function BreadcrumbLayers({
+@@ -216,11 +220,12 @@ export function BreadcrumbLayers({
+       {features.map((f, i) => (
+         <PaperCrumb
+           key={`crumb-${i}`}
+-          id={`crumb-${i}`}
++          id={`${idPrefix}crumb-${i}`}
+           coordinate={f.geometry.coordinates as [number, number]}
            n={numbers[i] ?? i + 1}
            plate={plates?.[i]}
            club={clubs?.[i] ?? null}
@@ -36354,7 +36743,7 @@ index 8a6e50af..ea824ff6 100644
            ob={f.properties?.ob === true}
            shifted={f.properties?.obShifted === true}
          />
-@@ -229,6 +233,11 @@ export function BreadcrumbLayers({
+@@ -229,6 +234,11 @@ export function BreadcrumbLayers({
    )
  }
  
@@ -36366,7 +36755,7 @@ index 8a6e50af..ea824ff6 100644
  // Unselected paper crumb (§19.3): a 10 dp ink dot on the spot and the Fraunces-it
  // number on a small plate out to one side on a flat leader (#1208): up and
  // to the right unless ShotCallout fans it to another side clear of its
-@@ -247,16 +256,19 @@ function PaperCrumb({
+@@ -247,16 +257,19 @@ function PaperCrumb({
    shifted,
    plate = 'ur',
    club,
@@ -36386,7 +36775,7 @@ index 8a6e50af..ea824ff6 100644
    return (
      <Mapbox.MarkerView
        id={id}
-@@ -293,16 +305,16 @@ function PaperCrumb({
+@@ -293,16 +306,16 @@ function PaperCrumb({
                position: 'absolute',
                ...(left ? { right: 42 } : { left: 42 }),
                top: plateTop,
@@ -36407,7 +36796,7 @@ index 8a6e50af..ea824ff6 100644
              }}
            >
              <Text
-@@ -311,14 +323,14 @@ function PaperCrumb({
+@@ -311,14 +324,14 @@ function PaperCrumb({
              >
                {n}
              </Text>
@@ -36424,7 +36813,7 @@ index 8a6e50af..ea824ff6 100644
                    }}
                  />
                  <Text
-@@ -327,6 +339,8 @@ function PaperCrumb({
+@@ -327,6 +340,8 @@ function PaperCrumb({
                    style={[TYPE.body, { fontSize: 12, lineHeight: 14, color: ob ? P.raised : P.ink }]}
                  >
                    {club}
@@ -36433,7 +36822,7 @@ index 8a6e50af..ea824ff6 100644
                  </Text>
                </>
              )}
-@@ -346,9 +360,9 @@ export function SelectedCrumb({ n }: { n: number | null }) {
+@@ -346,9 +361,9 @@ export function SelectedCrumb({ n }: { n: number | null }) {
          width: 44,
          height: 44,
          borderRadius: 22,
@@ -39350,9 +39739,17 @@ index 744326f3..3d6e6b0a 100644
            <Animated.View
              style={[
 diff --git a/apps/mobile/components/stats/StatsPreview.tsx b/apps/mobile/components/stats/StatsPreview.tsx
-index c8bc7df8..4b36241f 100644
+index c8bc7df8..a65cb1b7 100644
 --- a/apps/mobile/components/stats/StatsPreview.tsx
 +++ b/apps/mobile/components/stats/StatsPreview.tsx
+@@ -1,6 +1,6 @@
+ import { Text, View } from 'react-native'
+ import { useRouter } from 'expo-router'
+-import { barScale } from '@oga/core'
++import { barScale, ROLLING_MIN } from '@oga/core'
+ import { TYPE } from '../../lib/typography'
+ import { Key, KeyText } from '../paper/Paper'
+ import { PaperTile } from '../paper/Section'
 @@ -30,7 +30,7 @@ function Callout({ children }: { children: React.ReactNode }) {
    return (
      <Text
@@ -39381,15 +39778,17 @@ index c8bc7df8..4b36241f 100644
      </View>
    )
  }
-@@ -71,7 +65,7 @@ export function StatsEmpty() {
+@@ -71,8 +65,8 @@ export function StatsEmpty() {
          Where do your strokes go?
        </Text>
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 21, color: P.inkDim, marginBottom: 16 }]}>
 -        Stats weighs every shot against golfers at your handicap, so you see where you lose strokes and where you win
+-        them back.
 +        Stats weighs every shot against a scratch golfer, so you see where you lose strokes and where you win
-         them back.
++        them back. Rolling averages start at {ROLLING_MIN} full rounds.
        </Text>
        <PaperTile>
+         <Callout>
 @@ -81,7 +75,7 @@ export function StatsEmpty() {
          </Callout>
          <Bars />
@@ -39399,6 +39798,16 @@ index c8bc7df8..4b36241f 100644
            ↑ a typical 14-handicap
          </Text>
          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+@@ -104,7 +98,8 @@ export function StatsPartialOnly({ holes, course }: { holes: number | null; cour
+       <PaperTile innerStyle={{ padding: 18 }}>
+         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 22, color: P.ink }]}>No full rounds yet.</Text>
+         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, lineHeight: 20, color: P.inkDim, marginTop: 6 }]}>
+-          {saved} Finish a full round to see your own numbers.
++          {saved} Finish a full round to see your strokes gained: the total, off the tee, approach, around the green and
++          putting. Their rolling averages start at {ROLLING_MIN} full rounds.
+         </Text>
+       </PaperTile>
+       <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 19, color: P.ink, marginTop: 22, marginBottom: 10 }]}>
 diff --git a/apps/mobile/components/ui/AppBar.tsx b/apps/mobile/components/ui/AppBar.tsx
 index b9bcd3f8..634100e2 100644
 --- a/apps/mobile/components/ui/AppBar.tsx
@@ -41350,6 +41759,130 @@ index d1ce03e1..d1c1bdba 100644
    })
  })
  
+diff --git a/packages/core/src/__tests__/stats.test.ts b/packages/core/src/__tests__/stats.test.ts
+index 1225c27d..ec7a5601 100644
+--- a/packages/core/src/__tests__/stats.test.ts
++++ b/packages/core/src/__tests__/stats.test.ts
+@@ -190,14 +190,14 @@ describe('sgTrend', () => {
+       makeRound({ id: 'r1', played_at: '2026-01-01', sg_total: 0.4, sg_off_tee: 0.1, sg_approach: null, sg_around_green: 0.2, sg_putting: 0.1, hole_scores: [] }),
+     ]
+     expect(sgTrend(rounds)).toEqual([
+-      { id: 'r1', date: '2026-01-01', offTee: 0.1, approach: null, aroundGreen: 0.2, putting: 0.1 },
+-      { id: 'r3', date: '2026-03-01', offTee: 0.5, approach: -1.2, aroundGreen: null, putting: -0.3 },
++      { id: 'r1', date: '2026-01-01', total: 0.4, offTee: 0.1, approach: null, aroundGreen: 0.2, putting: 0.1 },
++      { id: 'r3', date: '2026-03-01', total: -1, offTee: 0.5, approach: -1.2, aroundGreen: null, putting: -0.3 },
+     ])
+   })
+ 
+   it('a stored 0 stays a 0 (it is a value, not a gap)', () => {
+     const r = makeRound({ played_at: '2026-01-01', sg_total: 0, sg_off_tee: 0, sg_approach: 0, sg_around_green: 0, sg_putting: 0, hole_scores: [] })
+-    expect(sgTrend([r])).toEqual([{ id: 'r', date: '2026-01-01', offTee: 0, approach: 0, aroundGreen: 0, putting: 0 }])
++    expect(sgTrend([r])).toEqual([{ id: 'r', date: '2026-01-01', total: 0, offTee: 0, approach: 0, aroundGreen: 0, putting: 0 }])
+   })
+ })
+ 
+diff --git a/packages/core/src/camera-flight.test.ts b/packages/core/src/camera-flight.test.ts
+new file mode 100644
+index 00000000..b16f85b1
+--- /dev/null
++++ b/packages/core/src/camera-flight.test.ts
+@@ -0,0 +1,39 @@
++import { describe, expect, it } from 'vitest'
++import { cameraFlight, easeInOut } from './camera-flight'
++
++const green = { at: { lat: 55.907, lng: -3.29 }, zoom: 19.5, heading: 350 }
++const next = { at: { lat: 55.9046, lng: -3.284 }, zoom: 16.4, heading: 20 }
++
++describe('cameraFlight', () => {
++  const f = cameraFlight(green, next, 700)
++  it('starts and ends exactly where asked', () => {
++    expect(f(0)).toEqual(green)
++    expect(f(1)).toEqual(next)
++    const nearly = f(0.99999)
++    expect(nearly.at.lat).toBeCloseTo(next.at.lat, 5)
++    expect(nearly.at.lng).toBeCloseTo(next.at.lng, 5)
++    expect(nearly.zoom).toBeCloseTo(next.zoom, 3)
++    expect(f(0.00001).zoom).toBeCloseTo(green.zoom, 3)
++  })
++  it('never jumps between frames', () => {
++    let last = f(0)
++    for (let i = 1; i <= 60; i++) {
++      const c = f(easeInOut(i / 60))
++      expect(Number.isFinite(c.zoom + c.at.lat + c.at.lng + c.heading)).toBe(true)
++      expect(Math.abs(c.zoom - last.zoom)).toBeLessThan(0.35)
++      // Under a quarter of the map's width of ground per frame.
++      const metres = Math.hypot((c.at.lat - last.at.lat) * 111195, (c.at.lng - last.at.lng) * 62300)
++      const shown = (700 * 78271.517 * 0.56) / 2 ** Math.min(c.zoom, last.zoom)
++      expect(metres / shown).toBeLessThan(0.25)
++      last = c
++    }
++  })
++  it('turns the short way, through north', () => {
++    expect(f(0.5).heading).toBeCloseTo(5, 5)
++  })
++  it('zooms on the spot without moving', () => {
++    const z = cameraFlight(green, { ...green, zoom: 16 }, 700)(0.5)
++    expect(z.at.lat).toBeCloseTo(green.at.lat, 8)
++    expect(z.zoom).toBeCloseTo(17.75, 5)
++  })
++})
+diff --git a/packages/core/src/camera-flight.ts b/packages/core/src/camera-flight.ts
+new file mode 100644
+index 00000000..caa64eba
+--- /dev/null
++++ b/packages/core/src/camera-flight.ts
+@@ -0,0 +1,51 @@
++// A camera move worked out frame by frame (#personal): out, across and in along
++// van Wijk and Nuij's smooth path, turning the short way round. iOS drops the
++// map's own animated move between holes, but never a plain "be here".
++import type { GeoPoint } from './shot-dispersion-geo'
++
++export interface CameraSpot {
++  at: GeoPoint
++  zoom: number
++  heading: number
++}
++
++const RHO = 1.2
++const world = (p: GeoPoint): [number, number] => {
++  const s = Math.sin((p.lat * Math.PI) / 180)
++  return [(p.lng + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]
++}
++const unworld = ([x, y]: [number, number]): GeoPoint => ({ lng: x * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI })
++
++/** The camera at each `t` (0 to 1) of a flight. `points` is the map's longer side. */
++export function cameraFlight(from: CameraSpot, to: CameraSpot, points: number): (t: number) => CameraSpot {
++  const [x0, y0] = world(from.at)
++  const [x1, y1] = world(to.at)
++  // What the map shows, in world widths.
++  const w0 = points / (512 * 2 ** from.zoom)
++  const w1 = points / (512 * 2 ** to.zoom)
++  const [dx, dy] = [x1 - x0, y1 - y0]
++  const d = Math.hypot(dx, dy)
++  const turn = ((((to.heading - from.heading) % 360) + 540) % 360) - 180
++  const r2 = RHO * RHO
++  let along: (t: number) => { u: number; w: number }
++  if (d < w0 * 1e-4) {
++    along = (t) => ({ u: t, w: w0 * (w1 / w0) ** t })
++  } else {
++    const b0 = (w1 * w1 - w0 * w0 + r2 * r2 * d * d) / (2 * w0 * r2 * d)
++    const b1 = (w1 * w1 - w0 * w0 - r2 * r2 * d * d) / (2 * w1 * r2 * d)
++    const [r0, rEnd] = [-Math.asinh(b0), -Math.asinh(b1)]
++    along = (t) => {
++      const s = r0 + (rEnd - r0) * t
++      return { u: (w0 / (r2 * d)) * (Math.cosh(r0) * Math.tanh(s) - Math.sinh(r0)), w: (w0 * Math.cosh(r0)) / Math.cosh(s) }
++    }
++  }
++  return (t) => {
++    if (t <= 0) return from
++    if (t >= 1) return to
++    const { u, w } = along(t)
++    return { at: unworld([x0 + dx * u, y0 + dy * u]), zoom: Math.log2(points / (512 * w)), heading: (from.heading + turn * t + 360) % 360 }
++  }
++}
++
++/** Slow away, quick through the middle, slow in. */
++export const easeInOut = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 diff --git a/packages/core/src/club-guess.test.ts b/packages/core/src/club-guess.test.ts
 new file mode 100644
 index 00000000..f0ea2e2a
@@ -41505,10 +42038,10 @@ index 00000000..7ffc2caa
 +}
 diff --git a/packages/core/src/club-stats.test.ts b/packages/core/src/club-stats.test.ts
 new file mode 100644
-index 00000000..60c97549
+index 00000000..80e51dd6
 --- /dev/null
 +++ b/packages/core/src/club-stats.test.ts
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,78 @@
 +import { describe, expect, it } from 'vitest'
 +import { clubTable, costliestHole, courseHistories, rollingTrend } from './club-stats'
 +import { clubShotYards, type DetailedRound } from './stats'
@@ -41579,16 +42112,17 @@ index 00000000..60c97549
 +})
 +
 +describe('rollingTrend', () => {
-+  const p = (v: number | null, i: number) => ({ id: `${i}`, date: '2026-12-01', offTee: v, approach: null, aroundGreen: 1, putting: 0 })
++  const p = (v: number | null, i: number) => ({ id: `${i}`, date: '2026-12-01', total: v == null ? null : v * 2, offTee: v, approach: null, aroundGreen: 1, putting: 0 })
 +  it('averages each round with the ones before it, skipping gaps', () => {
 +    const t = rollingTrend([1, 2, null, 3, 6, 9].map(p), 3)
 +    expect(t.map((x) => x.offTee)).toEqual([null, null, null, 2, 11 / 3, 6])
++    expect(t.map((x) => x.total)).toEqual([null, null, null, 4, 22 / 3, 12])
 +    expect(t.every((x) => x.approach === null)).toBe(true)
 +  })
 +})
 diff --git a/packages/core/src/club-stats.ts b/packages/core/src/club-stats.ts
 new file mode 100644
-index 00000000..54dfaf70
+index 00000000..b9c4be38
 --- /dev/null
 +++ b/packages/core/src/club-stats.ts
 @@ -0,0 +1,231 @@
@@ -41797,7 +42331,7 @@ index 00000000..54dfaf70
 +  return { hole, part: worst && worst.sg < 0 ? worst.part : null }
 +}
 +
-+type TrendKey = 'offTee' | 'approach' | 'aroundGreen' | 'putting'
++type TrendKey = 'total' | 'offTee' | 'approach' | 'aroundGreen' | 'putting'
 +/** Fewer rounds than this make no average to draw. */
 +export const ROLLING_MIN = 3
 +
@@ -41805,8 +42339,8 @@ index 00000000..54dfaf70
 + *  round without the category is skipped, not counted as zero. Null until
 + *  there are ROLLING_MIN. */
 +export function rollingTrend(points: readonly SGTrendPoint[], window: number): SGTrendPoint[] {
-+  const keys: TrendKey[] = ['offTee', 'approach', 'aroundGreen', 'putting']
-+  const seen: Record<TrendKey, number[]> = { offTee: [], approach: [], aroundGreen: [], putting: [] }
++  const keys: TrendKey[] = ['total', 'offTee', 'approach', 'aroundGreen', 'putting']
++  const seen: Record<TrendKey, number[]> = { total: [], offTee: [], approach: [], aroundGreen: [], putting: [] }
 +  return points.map((p) => {
 +    const out = { ...p }
 +    for (const k of keys) {
@@ -42727,7 +43261,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..3e4e5668 100644
+index 14c9446e..604481d5 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -42738,7 +43272,7 @@ index 14c9446e..3e4e5668 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,15 @@ export * from './practice-plan'
+@@ -40,6 +41,16 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
@@ -42747,6 +43281,7 @@ index 14c9446e..3e4e5668 100644
 +export * from './shot-entry'
 +export * from './putt-entry'
 +export * from './club-guess'
++export * from './camera-flight'
 +export * from './club-stats'
 +export * from './google-tiles'
 +export * as courseCard from './course-card'
@@ -43849,7 +44384,7 @@ index 2c19be1b..4e93996c 100644
  
  /** A shot count as a list caption: '1 shot', '13 shots'. */
 diff --git a/packages/core/src/stats.ts b/packages/core/src/stats.ts
-index fabb4cd4..00144d2b 100644
+index fabb4cd4..70c36775 100644
 --- a/packages/core/src/stats.ts
 +++ b/packages/core/src/stats.ts
 @@ -1,5 +1,6 @@
@@ -43859,7 +44394,23 @@ index fabb4cd4..00144d2b 100644
  import { NEAR_GREEN_YARDS } from './constants'
  import type { LieSlopeForward, LieSlopeSide, LieType, ShotCategory, ShotResult } from './constants'
  import { isFinishedRound, isPuttShot } from './round'
-@@ -251,7 +252,7 @@ export function formatBandLabel(
+@@ -187,6 +188,7 @@ export interface SGTrendPoint {
+   /** The round, so a chart reading can open it. */
+   id: string
+   date: string
++  total: number | null
+   offTee: number | null
+   approach: number | null
+   aroundGreen: number | null
+@@ -202,6 +204,7 @@ export function sgTrend(rounds: DetailedRound[]): SGTrendPoint[] {
+     .map((r) => ({
+       id: r.id,
+       date: r.played_at,
++      total: roundSGPer18(r, r.sg_total),
+       offTee: roundSGPer18(r, r.sg_off_tee),
+       approach: roundSGPer18(r, r.sg_approach),
+       aroundGreen: roundSGPer18(r, r.sg_around_green),
+@@ -251,7 +254,7 @@ export function formatBandLabel(
  // Falls back to expected-strokes interpolation using the user's handicap.
  export function approachByDistance(
    rounds: DetailedRound[],
@@ -43868,7 +44419,7 @@ index fabb4cd4..00144d2b 100644
  ): ApproachBandStat[] {
    const buckets: Record<string, { sgSum: number; n: number }> = {}
    for (const band of APPROACH_BANDS) buckets[band.key] = { sgSum: 0, n: 0 }
-@@ -546,9 +547,10 @@ export interface ClubDistanceShot {
+@@ -546,9 +549,10 @@ export interface ClubDistanceShot {
  }
  
  /** One shot's start→finish yards under the Club distances rule (no putts or
@@ -43881,7 +44432,7 @@ index fabb4cd4..00144d2b 100644
    if (s.start_lat == null || s.start_lng == null || s.end_lat == null || s.end_lng == null) return null
    const d = haversineYards(s.start_lat, s.start_lng, s.end_lat, s.end_lng)
    return d < CLUB_DISTANCE_MIN_YARDS || d > CLUB_DISTANCE_MAX_YARDS ? null : d
-@@ -955,7 +957,7 @@ export interface DetailedStats {
+@@ -955,7 +959,7 @@ export interface DetailedStats {
  
  export function computeDetailedStats(
    rounds: DetailedRound[],
