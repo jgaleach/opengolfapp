@@ -22307,10 +22307,10 @@ index 00000000..ffb59c7d
 +}
 diff --git a/apps/mobile/lib/findCourse.ts b/apps/mobile/lib/findCourse.ts
 new file mode 100644
-index 00000000..d00e19c9
+index 00000000..1c7547b0
 --- /dev/null
 +++ b/apps/mobile/lib/findCourse.ts
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,323 @@
 +import { courseCard as cc, osmGreenMap } from '@oga/core'
 +import { centroid, fetchOverpass, matchHoles, parseElements } from '@oga/supabase'
 +
@@ -22364,7 +22364,7 @@ index 00000000..d00e19c9
 +  problem: string | null
 +}
 +
-+const RADIUS_M = 1600
++const RADIUS_M = 2500
 +const UA = 'oga-personal-import/1.0 (https://github.com/jgaleach/opengolfapp)'
 +const GCA = 'https://api.golfcourseapi.com/v1'
 +const OPEN = 'https://api.opengolfapi.org/v1'
@@ -22452,7 +22452,7 @@ index 00000000..d00e19c9
 +  // The two lists often hold the same course: keep the first.
 +  const places: Place[] = []
 +  for (const { p } of ranked) {
-+    const twin = places.some((o) => cc.km(o.at, p.at) < 1.5 && (cc.nameScore(o.name, p.name) >= 0.9 || cc.nameScore(p.name, o.name) >= 0.9))
++    const twin = places.some((o) => cc.km(o.at, p.at) < 1.5 && (cc.nameScore(o.name, p.name) >= 0.95 && cc.nameScore(p.name, o.name) >= 0.95))
 +    if (!twin) places.push(p)
 +  }
 +  return { asked, places: places.slice(0, 8), open, gca, problem }
@@ -22504,30 +22504,6 @@ index 00000000..d00e19c9
 +  })
 +  const parsed = parseElements(resp)
 +  const rings = parsed.holes.length > 0 ? await boundary(place.at, asked) : null
-+  if (rings) {
-+    const own = parsed.holes.filter((h) => inside({ lat: (h.teeFromHole.lat + h.pinFromHole.lat) / 2, lng: (h.teeFromHole.lon + h.pinFromHole.lon) / 2 }, rings))
-+    if (own.length >= 9) {
-+      const ends = (h: (typeof own)[number]) => ({ h, ref: h.ref, tee: { lat: h.teeFromHole.lat, lng: h.teeFromHole.lon }, pin: { lat: h.pinFromHole.lat, lng: h.pinFromHole.lon } })
-+      parsed.holes = cc.fillGaps(own.map(ends), parsed.holes.filter((h) => !own.includes(h)).map(ends)).map((x) => x.h)
-+    }
-+  }
-+  const { matched, dedupedRefs } = matchHoles(parsed, { lat: place.at.lat, lon: place.at.lng })
-+  if (dedupedRefs.length) notes.push(`More than one hole is numbered ${dedupedRefs.join(', ')} here, so the club may have two courses. Check the holes on the map before you play.`)
-+  if (matched.length) {
-+    const want = matched[matched.length - 1]!.ref > 9 ? 18 : 9
-+    const missing = Array.from({ length: want }, (_, i) => i + 1).filter((n) => !matched.some((m) => m.ref === n))
-+    if (missing.length) notes.push(`${missing.length === 1 ? 'Hole' : 'Holes'} ${missing.join(', ')} ${missing.length === 1 ? "isn't" : "aren't"} drawn on the map.`)
-+  }
-+
-+  // parseElements turns a missing par into 4, so read the par tags again.
-+  const parTag = new Map<number, number>()
-+  for (const e of resp.elements as Raw[]) {
-+    if (e.type !== 'way' || e.tags?.golf !== 'hole') continue
-+    const ref = parseInt(String(e.tags.ref ?? e.tags.name ?? '').replace(/\D/g, ''), 10)
-+    const p = parseInt(e.tags.par ?? '', 10)
-+    if (matched.some((m) => m.ref === ref && m.par === p) && p >= 3 && p <= 6) parTag.set(ref, p)
-+  }
-+  const map: cc.MapHole[] = matched.map((m) => ({ ref: m.ref, yards: m.yards, parTag: parTag.get(m.ref) ?? null }))
 +
 +  step('Looking for the scorecard…')
 +  const cards: cc.Card[] = []
@@ -22535,8 +22511,8 @@ index 00000000..d00e19c9
 +    const nearby = gca
 +      .map((c) => ({ c, p: gcaAt(c) }))
 +      .filter(({ c, p }) => (p ? cc.km(p, place.at) <= 4 : cc.nameScore(place.name, gcaName(c)) >= 0.9 && /scotland|kingdom|england|wales|ireland|gb|uk/i.test(c.location?.country ?? '')))
-+      // A club's other course is as near as this one: the best name goes first.
-+      .sort((a, b) => cc.nameScore(place.name, gcaName(b.c)) - cc.nameScore(place.name, gcaName(a.c)))
++      // A club's other course is as near as this one: the one chosen, then the best name, goes first.
++      .sort((a, b) => Number(`g${b.c.id}` === place.id) - Number(`g${a.c.id}` === place.id) || cc.nameScore(place.name, gcaName(b.c)) - cc.nameScore(place.name, gcaName(a.c)))
 +      .slice(0, 4)
 +    for (const { c } of nearby) {
 +      try {
@@ -22560,11 +22536,64 @@ index 00000000..d00e19c9
 +    if (card) cards.push(card)
 +  }
 +
-+  const pick = matched.length
-+    ? cc.pickCard(cards, map)
-+    : cards[0]
-+      ? { card: cards[0], fit: { conflicts: [] as number[], yardsOff: null } }
-+      : null
++  // Which of the holes drawn here are this course's: those inside its boundary
++  // when they're numbered once each, else those the card or the walk from green
++  // to tee picks out.
++  type Drawn = cc.DrawnHole & { h: (typeof parsed.holes)[number] }
++  const drawn: Drawn[] = parsed.holes.map((h) => ({
++    h,
++    ref: h.ref,
++    tee: { lat: h.teeFromHole.lat, lng: h.teeFromHole.lon },
++    pin: { lat: h.pinFromHole.lat, lng: h.pinFromHole.lon },
++    yards: h.yards ?? (Math.round(h.pathYards) || null),
++  }))
++  const mid = (d: Drawn): LatLng => ({ lat: (d.tee.lat + d.pin.lat) / 2, lng: (d.tee.lng + d.pin.lng) / 2 })
++  let own = rings ? drawn.filter((d) => inside(mid(d), rings)) : []
++  own = own.length >= 9 ? cc.fillGaps(own, drawn.filter((d) => !own.includes(d))) : []
++  const once = (ds: Drawn[]) => ds.length >= 9 && new Set(ds.map((d) => d.ref)).size === ds.length
++  const toMap = (ds: Drawn[]): cc.MapHole[] => ds.map((d) => ({ ref: d.ref, yards: d.yards, parTag: null }))
++  let mine: Drawn[] = []
++  let pick: { card: cc.Card; fit: cc.Fit } | null = null
++  for (const set of [own, drawn]) {
++    if (pick || !set.length) continue
++    const simple = once(set) ? cc.pickCard(cards, toMap(set)) : null
++    const routed = simple ? null : cc.matchCard(set, cards)
++    if (simple) {
++      pick = simple
++      mine = set
++    } else if (routed) {
++      pick = { card: routed.card, fit: routed.fit }
++      mine = routed.holes
++    }
++  }
++  if (!pick && drawn.length) {
++    if (once(own)) mine = own
++    else {
++      const away = (r: Drawn[]) => Math.min(...r.map((d) => cc.km(mid(d), place.at)))
++      const routes = cc.routesHere(own.length ? own : drawn).sort((a, b) => away(a) - away(b))
++      mine = routes[0] ?? []
++      if (routes.length > 1) notes.push('There is more than one course here, and no scorecard to tell them apart. Check the holes on the map before you play.')
++    }
++  }
++  if (!drawn.length || (!mine.length && cards[0])) pick = cards[0] ? { card: cards[0], fit: { conflicts: [], yardsOff: null } } : null
++  parsed.holes = mine.map((d) => d.h)
++  const { matched } = matchHoles(parsed, { lat: place.at.lat, lon: place.at.lng })
++  if (matched.length) {
++    const want = matched[matched.length - 1]!.ref > 9 ? 18 : 9
++    const missing = Array.from({ length: want }, (_, i) => i + 1).filter((n) => !matched.some((m) => m.ref === n))
++    if (missing.length) notes.push(`${missing.length === 1 ? 'Hole' : 'Holes'} ${missing.join(', ')} ${missing.length === 1 ? "isn't" : "aren't"} drawn on the map.`)
++  }
++
++  // parseElements turns a missing par into 4, so read the par tags again.
++  const parTag = new Map<number, number>()
++  for (const e of resp.elements as Raw[]) {
++    if (e.type !== 'way' || e.tags?.golf !== 'hole') continue
++    const ref = parseInt(String(e.tags.ref ?? e.tags.name ?? '').replace(/\D/g, ''), 10)
++    const p = parseInt(e.tags.par ?? '', 10)
++    if (matched.some((m) => m.ref === ref && m.par === p) && p >= 3 && p <= 6) parTag.set(ref, p)
++  }
++  const map: cc.MapHole[] = matched.map((m) => ({ ref: m.ref, yards: m.yards, parTag: parTag.get(m.ref) ?? null }))
++
 +  if (!matched.length && !pick) throw new Error(`${place.name} isn't drawn on the map yet, and I couldn't find its scorecard. You can type the course in by hand.`)
 +  if (!matched.length) notes.push("Its holes aren't drawn on the map yet, so there's no map for this course. The scorecard still works.")
 +  if (!pick && cards.length) notes.push("A scorecard was found, but it doesn't fit the holes on the map, so it isn't used.")
@@ -22593,10 +22622,10 @@ index 00000000..d00e19c9
 +      green: g ? { outline: g.outline, area: Math.round(g.areaM2 * 10) / 10, flagged: g.flagged, reason: g.flagReason } : null,
 +    }
 +  })
-+  const mid = matched.length ? centroid(matched.flatMap((h) => [h.tee, h.pin])) : null
++  const middle = matched.length ? centroid(matched.flatMap((h) => [h.tee, h.pin])) : null
 +  return {
 +    name: place.name,
-+    at: mid ? { lat: mid.lat, lng: mid.lon } : place.at,
++    at: middle ? { lat: middle.lat, lng: middle.lon } : place.at,
 +    openId: place.openId,
 +    holes,
 +    tees: pick?.card.tees ?? [],
@@ -23321,12 +23350,12 @@ index 8f5bef1d..aa83172e 100644
      c.loft != null &&
 diff --git a/packages/core/src/course-card.test.ts b/packages/core/src/course-card.test.ts
 new file mode 100644
-index 00000000..c39db194
+index 00000000..c00db15c
 --- /dev/null
 +++ b/packages/core/src/course-card.test.ts
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,118 @@
 +import { describe, expect, it } from 'vitest'
-+import { fillGaps, finalHoles, fitCard, golfCourseApiCard, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type MapHole } from './course-card'
++import { fillGaps, finalHoles, fitCard, matchCard, routesHere, golfCourseApiCard, nameScore, openGolfCard, pickCard, pickPlace, readPars, type Card, type MapHole } from './course-card'
 +const HOME = { lat: 55.907, lng: -3.2965 }
 +// Lengths OpenStreetMap gives for Baberton, holes 1-14 as imported; 15-18 from the yellow card.
 +const YARDS = [252, 491, 357, 292, 217, 350, 375, 163, 289, 330, 199, 455, 383, 108, 455, 415, 155, 375]
@@ -23406,12 +23435,49 @@ index 00000000..c39db194
 +    expect(got.some((x) => x.tag === 'theirs')).toBe(false)
 +  })
 +})
++
++describe('courses side by side', () => {
++  // Two courses woven together: B's holes run alongside A's, 250 m away.
++  const LEN_A = [390, 520, 160, 410, 350, 430, 180, 500, 370, 400, 330, 170, 540, 420, 360, 150, 440, 380]
++  const LEN_B = [310, 150, 480, 360, 420, 170, 390, 340, 510, 140, 400, 450, 320, 490, 180, 370, 300, 410]
++  const lay = (len: number[], lng0: number, id: string) => {
++    let lat = 56
++    return len.map((yards, i) => {
++      const d = (yards / 1.09361 / 111195) * (i < 9 ? 1 : -1)
++      const h = { ref: i + 1, yards, id, tee: { lat, lng: lng0 }, pin: { lat: lat + d, lng: lng0 } }
++      lat += d + (i < 9 ? 0.0004 : -0.0004)
++      return h
++    })
++  }
++  const A = lay(LEN_A, -2.8, 'a')
++  const B = lay(LEN_B, -2.796, 'b')
++  const mixed = [...A, ...B].sort((x, y) => x.ref - y.ref || x.yards - y.yards)
++  const par = (len: number[]) => len.map((y) => (y < 250 ? 3 : y > 470 ? 5 : 4))
++  it('keeps each course to its own holes', () => {
++    const got = routesHere(mixed)
++    expect(got.map((r) => [...new Set(r.map((h) => h.id))])).toHaveLength(2)
++    for (const r of got) expect(new Set(r.map((h) => h.id)).size).toBe(1)
++  })
++  it('gives each card its own course, whatever the tee', () => {
++    const a = card(par(LEN_A), 'A', LEN_A.map((y) => y + 14))
++    const b = card(par(LEN_B), 'B', LEN_B.map((y) => y - 12))
++    expect(matchCard(mixed, [b, a])?.holes.every((h) => h.id === 'b')).toBe(true)
++    expect(matchCard(mixed, [a, b])?.holes.every((h) => h.id === 'a')).toBe(true)
++  })
++  it('refuses a card from somewhere else', () => {
++    expect(matchCard(mixed, [card(PARS, 'x', YARDS)])).toBeNull()
++  })
++  it('copes with a hole that is not drawn', () => {
++    const r = matchCard(mixed.filter((h) => !(h.id === 'a' && h.ref === 7)), [card(par(LEN_A), 'A', LEN_A)])
++    expect(r?.holes.filter((h) => h.id === 'a').length).toBe(17)
++  })
++})
 diff --git a/packages/core/src/course-card.ts b/packages/core/src/course-card.ts
 new file mode 100644
-index 00000000..acd654a3
+index 00000000..399ddeda
 --- /dev/null
 +++ b/packages/core/src/course-card.ts
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,223 @@
 +// Adding a course: choosing the right place and the right scorecard. No network,
 +// no database. Kept the same as personal/courses/card.ts.
 +export interface LatLng { lat: number; lng: number }
@@ -23570,6 +23636,70 @@ index 00000000..acd654a3
 +    }
 +  }
 +  return out
++}
++
++/** A hole as drawn on the map, before it's known which course it belongs to. */
++export interface DrawnHole { ref: number; tee: LatLng; pin: LatLng; yards: number | null }
++
++/** How far a drawn length is from the card's, as a share, against whichever tee is closest. */
++function lengthOff(h: DrawnHole, card: Card): number | null {
++  const all = [card.holes, ...card.tees.map((t) => t.holes)].flatMap((hs) => hs.find((x) => x.number === h.ref)?.yards ?? [])
++  if (!h.yards || !all.length) return null
++  return Math.min(...all.map((y) => Math.abs(h.yards! - y) / y))
++}
++
++const SKIP = 0.7
++
++/** Where courses lie side by side, one round's holes: each tee near the green
++ *  before, and lengths like the card's when there is one. Null under 9 holes. */
++export function routeHoles<T extends DrawnHole>(all: T[], count: number, card: Card | null): { holes: T[]; off: number | null; cost: number } | null {
++  type Path = { cost: number; holes: T[] }
++  let ends: Path[] = [{ cost: 0, holes: [] }]
++  for (let n = 1; n <= count; n++) {
++    const next: Path[] = ends.map((p) => ({ cost: p.cost + SKIP, holes: p.holes }))
++    for (const h of all) {
++      if (h.ref !== n) continue
++      const off = card ? lengthOff(h, card) : null
++      const own = off == null ? 0 : Math.min(off, 0.6) * 2
++      let best: Path | null = null
++      for (const p of ends) {
++        const last = p.holes[p.holes.length - 1]
++        const cost = p.cost + own + (last ? Math.min(km(last.pin, h.tee) * (last.ref === n - 1 ? 1 : 0.5), 2) : 0)
++        if (!best || cost < best.cost) best = { cost, holes: [...p.holes, h] }
++      }
++      if (best) next.push(best)
++    }
++    ends = next
++  }
++  const best = ends.sort((a, b) => a.cost - b.cost)[0]!
++  if (best.holes.length < Math.min(9, count)) return null
++  const offs = card ? best.holes.flatMap((h) => lengthOff(h, card) ?? []) : []
++  return { holes: best.holes, off: offs.length >= best.holes.length / 2 ? offs.reduce((a, b) => a + b, 0) / offs.length : null, cost: best.cost }
++}
++
++/** Every course among the holes drawn here, the best-joined first. */
++export function routesHere<T extends DrawnHole>(all: T[]): T[][] {
++  const out: T[][] = []
++  let left = all
++  while (left.length >= 9) {
++    const r = routeHoles(left, left.some((h) => h.ref > 9) ? 18 : 9, null)
++    if (!r) break
++    out.push(r.holes)
++    left = left.filter((h) => !r.holes.includes(h))
++  }
++  return out
++}
++
++/** The card and the holes that go together. Cards are in order of preference;
++ *  the first that fits well wins, so a club's No. 1 isn't given No. 2's holes. */
++export function matchCard<T extends DrawnHole>(all: T[], cards: Card[]): { card: Card; holes: T[]; fit: Fit } | null {
++  for (const card of cards) {
++    const r = routeHoles(all, card.holes.length > 9 ? 18 : 9, card)
++    if (!r || r.off == null || r.off > 0.1 || r.holes.length < card.holes.length - 2) continue
++    const fit = fitCard(card, r.holes.map((h) => ({ ref: h.ref, yards: h.yards, parTag: null })))
++    if (fit && fit.conflicts.length <= 2) return { card, holes: r.holes, fit: { ...fit, yardsOff: r.off } }
++  }
++  return null
 +}
 diff --git a/packages/core/src/finish-round.ts b/packages/core/src/finish-round.ts
 index af69372b..5128d8be 100644
