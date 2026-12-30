@@ -1,0 +1,28 @@
+name: 8 - Refresh the course list
+
+# Fetches every UK and Ireland course from OpenStreetMap and saves the list here.
+on:
+  workflow_dispatch:
+  push:
+    paths: [personal/courses/uk-list.mjs, .github/workflows/personal-course-list.yml]
+
+permissions:
+  contents: write
+
+concurrency: course-list
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node personal/courses/uk-list.mjs
+      - run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add personal/courses/data
+          git diff --cached --quiet || { git commit -qm "Course list from OpenStreetMap" && git pull -q --rebase && git push -q; }
