@@ -33792,16 +33792,16 @@ index 00000000..cfbea7f7
 +  return { loading, byClub }
 +}
 diff --git a/apps/mobile/components/round/hole/useClubWheel.ts b/apps/mobile/components/round/hole/useClubWheel.ts
-index 1e545535..f5078fda 100644
+index 1e545535..0f1fa519 100644
 --- a/apps/mobile/components/round/hole/useClubWheel.ts
 +++ b/apps/mobile/components/round/hole/useClubWheel.ts
-@@ -1,50 +1,43 @@
+@@ -1,50 +1,46 @@
 -import { useEffect, useMemo, useState } from 'react'
 -import { DEFAULT_BAG, clubTypicalDistance, formatClubLabel, type Club } from '@oga/core'
 -import type { useClubDispersion } from './useClubDispersion'
 -import type { useUserBag } from '../../../hooks/useUserBag'
 +import { useMemo, useState } from 'react'
-+import { DEFAULT_BAG, clubTypicalDistance, guessRange, type GuessClub, formatClubLabel, bagShortName, type Club } from '@oga/core'
++import { DEFAULT_BAG, clubTypicalDistance, guessRange, chipClub, type GuessClub, formatClubLabel, bagShortName, type Club } from '@oga/core'
 +import type { useClubDistances } from './useClubDistances'
 +import type { useUserBag, UserClub } from '../../../hooks/useUserBag'
  
@@ -33842,7 +33842,10 @@ index 1e545535..f5078fda 100644
 +  const [openOn, setOpenOn] = useState<string | null>(null)
 +  const rows = useMemo<WheelRow[]>(() => {
      const seen = new Set<string>()
-     return (bag.length > 0 ? bag : DEFAULT_BAG)
+-    return (bag.length > 0 ? bag : DEFAULT_BAG)
++    const clubs: readonly (UserClub | (typeof DEFAULT_BAG)[number])[] = bag.length > 0 ? bag : DEFAULT_BAG
++    const chip = chipClub(clubs)?.club_type
++    return clubs
        .filter((c) => c.club_type !== 'putter' && !seen.has(c.club_type) && !!seen.add(c.club_type))
        .map((c) => {
          const d = byClub.get(c.club_type as Club)
@@ -33860,6 +33863,7 @@ index 1e545535..f5078fda 100644
 -          sparse: !d?.dispersion,
 +          label: bagShortName(c),
 +          typicalYards,
++          chip: c.club_type === chip,
 +          ...guessRange(c as Partial<UserClub>, typicalYards),
          }
        })
@@ -41348,12 +41352,12 @@ index d1ce03e1..d1c1bdba 100644
  
 diff --git a/packages/core/src/club-guess.test.ts b/packages/core/src/club-guess.test.ts
 new file mode 100644
-index 00000000..3e7326c3
+index 00000000..f0ea2e2a
 --- /dev/null
 +++ b/packages/core/src/club-guess.test.ts
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,76 @@
 +import { describe, expect, it } from 'vitest'
-+import { clubDistanceFields, guessClub, guessRange, type GuessClub } from './club-guess'
++import { chipClub, clubDistanceFields, guessClub, guessRange, type GuessClub } from './club-guess'
 +
 +const c = (club: string, low: number | null, high: number | null): GuessClub => ({ club, low, high })
 +const clubs = [c('driver', 240, 265), c('3w', 215, 235), c('5w', 195, 212), c('6i', 166, 178), c('7i', 150, 165), c('8i', 138, 150), c('pw', 112, 124), c('lw', 70, 88)]
@@ -41378,7 +41382,7 @@ index 00000000..3e7326c3
 +    expect(at(250)).toBe('3w')
 +    expect(at(330, 'rough', 5)).toBe('3w')
 +  })
-+  it('takes the shortest club for a part shot, and leaves chips and recoveries open', () => {
++  it('takes the shortest club for a part shot, and leaves recoveries open', () => {
 +    expect(at(60)).toBe('lw')
 +    expect(at(30)).toBeNull()
 +    expect(at(157, 'recovery')).toBeNull()
@@ -41389,6 +41393,27 @@ index 00000000..3e7326c3
 +    expect(guessClub({ clubs: few, toPinYards: 170, lie: 'fairway', par: 4 })).toBe('7i')
 +    expect(guessClub({ clubs: few, toPinYards: 220, lie: 'fairway', par: 4 })).toBeNull()
 +    expect(guessClub({ clubs: few, toPinYards: 400, lie: 'tee', par: 4 })).toBe('driver')
++  })
++})
++
++describe('chips', () => {
++  it('starts anything inside 50 yards on the chipping club, but not a recovery', () => {
++    const bag = clubs.map((k) => ({ ...k, chip: k.club === 'lw' }))
++    const g = (toPinYards: number, lie: 'rough' | 'sand' | 'recovery') => guessClub({ clubs: bag, toPinYards, lie, par: 4 })
++    expect(g(49, 'rough')).toBe('lw')
++    expect(g(12, 'sand')).toBe('lw')
++    expect(g(12, 'recovery')).toBeNull()
++    expect(g(50, 'rough')).toBe('lw')
++    expect(g(120, 'rough')).toBe('pw')
++  })
++  it('finds the 54 by name, short name or loft, else the sand wedge', () => {
++    const b = (club_type: string, name: string, loft: number | null = null, short_name: string | null = null) => ({ club_type, name, loft, short_name })
++    expect(chipClub([b('gw', '50'), b('sw', '54'), b('lw', '58')])?.name).toBe('54')
++    expect(chipClub([b('gw', 'Vokey 54°'), b('sw', '58')])?.club_type).toBe('gw')
++    expect(chipClub([b('sw', '56'), b('gw', 'Gap', 54)])?.name).toBe('Gap')
++    expect(chipClub([b('gw', 'Gap', null, '54°')])?.name).toBe('Gap')
++    expect(chipClub([b('pw', 'PW'), b('sw', 'Sand Wedge')])?.club_type).toBe('sw')
++    expect(chipClub([b('pw', 'PW')])).toBeNull()
 +  })
 +})
 +
@@ -41409,10 +41434,10 @@ index 00000000..3e7326c3
 +})
 diff --git a/packages/core/src/club-guess.ts b/packages/core/src/club-guess.ts
 new file mode 100644
-index 00000000..cbb3e90a
+index 00000000..7ffc2caa
 --- /dev/null
 +++ b/packages/core/src/club-guess.ts
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,65 @@
 +// The club a shot was most likely hit with (#personal), so entering a shot
 +// starts from a good guess: the driver off the tee on par 4s and 5s, else the
 +// club whose distance fits what's left to the pin. The player's own pick wins.
@@ -41423,12 +41448,21 @@ index 00000000..cbb3e90a
 +  /** The range set in the bag, or one number for both ends. Null = none known. */
 +  low: number | null
 +  high: number | null
++  /** The club for anything inside GUESS_FROM_YARDS. */
++  chip?: boolean
 +}
 +
-+/** Closer than this it's a chip, and any club could be the one. */
++/** Closer than this it's a chip or a pitch, whatever the distances say. */
 +export const GUESS_FROM_YARDS = 50
 +/** How far outside a club's range still counts while most of the bag has no distances. */
 +const NEAR_YARDS = 20
++
++/** The club chips are guessed on: the 54 (owner, 2026-12-30), by its loft or
++ *  either name, else the sand wedge. */
++export function chipClub<T extends { club_type: string; name?: string | null; short_name?: string | null; loft?: number | null }>(bag: readonly T[]): T | null {
++  const is54 = (c: T) => c.loft === 54 || [c.name, c.short_name].some((n) => /(^|\D)54(\D|$)/.test(n ?? ''))
++  return bag.find(is54) ?? bag.find((c) => c.club_type === 'sw') ?? null
++}
 +
 +/** What a club is guessed on: the range typed in the bag, else its typical distance. */
 +export function guessRange(bag: { distance_min_yards?: number | null; distance_max_yards?: number | null }, typicalYards: number | null): Pick<GuessClub, 'low' | 'high'> {
@@ -41442,7 +41476,8 @@ index 00000000..cbb3e90a
 +  if (lie === 'recovery' || lie === 'green') return null
 +  const driver = clubs.find((c) => c.club === 'driver')
 +  if (lie === 'tee' && par != null && par >= 4 && driver) return driver.club
-+  if (toPinYards == null || toPinYards < GUESS_FROM_YARDS) return null
++  if (toPinYards == null) return null
++  if (toPinYards < GUESS_FROM_YARDS) return clubs.find((c) => c.chip)?.club ?? null
 +  const others = clubs.filter((c) => c !== driver)
 +  let best: { club: string; out: number; off: number } | null = null
 +  let known = 0
