@@ -15,6 +15,7 @@ for (const name of (process.argv[2] ?? '').split(',').map((s) => s.trim()).filte
     const p = await readCourse(s, s.places[0], key, () => {})
     say(`**${p.name}**: ${p.holes.length} holes, par ${p.holes.reduce((n, h) => n + h.par, 0)}, ${p.holes.filter((h) => h.pin_lat != null).length} on the map, ${p.holes.filter((h) => h.green).length} greens. Pars from ${p.from}.\n`)
     say(`Par ${p.holes.map((h) => h.par).join(' ')}\n\nIndex ${p.holes.map((h) => h.si ?? '-').join(' ')}\n\nTees ${p.tees.map((t) => `${t.name} ${t.yards} ${t.rating}/${t.slope}`).join(', ') || 'none'}\n`)
+    say(`Yards ${p.holes.map((h) => h.yards ?? '-').join(' ')}\n`)
     for (const n of p.notes) say(`- ${n}`)
   } catch (e) { bad++; say(`❌ ${name}: ${(e as Error).message}\n`) }
 }
