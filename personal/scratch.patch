@@ -22307,10 +22307,10 @@ index 00000000..ffb59c7d
 +}
 diff --git a/apps/mobile/lib/findCourse.ts b/apps/mobile/lib/findCourse.ts
 new file mode 100644
-index 00000000..1c7547b0
+index 00000000..98c8d4e9
 --- /dev/null
 +++ b/apps/mobile/lib/findCourse.ts
-@@ -0,0 +1,323 @@
+@@ -0,0 +1,339 @@
 +import { courseCard as cc, osmGreenMap } from '@oga/core'
 +import { centroid, fetchOverpass, matchHoles, parseElements } from '@oga/supabase'
 +
@@ -22415,24 +22415,31 @@ index 00000000..1c7547b0
 +
 +/** Courses with this name, the best match first and the nearest among equals. */
 +export async function searchPlaces(asked: string, key: string | null, near: LatLng): Promise<Search> {
-+  const q = encodeURIComponent(asked.trim())
 +  let problem: string | null = null
 +  let reached = false
-+  const [open, gca] = await Promise.all([
-+    getJson(`${OPEN}/courses/search?q=${q}`).then((r) => {
++  const look = async (name: string): Promise<{ open: Raw[]; gca: Raw[] }> => {
++    const q = encodeURIComponent(name)
++    const got = (r: Raw | null) => {
 +      if (r) reached = true
 +      return (r?.courses ?? []) as Raw[]
-+    }, () => [] as Raw[]),
-+    key
-+      ? getJson(`${GCA}/search?search_query=${q}`, auth(key)).then((r) => {
-+          if (r) reached = true
-+          return (r?.courses ?? []) as Raw[]
-+        }, (e: Error) => {
-+          problem = e.message
-+          return [] as Raw[]
-+        })
-+      : Promise.resolve([] as Raw[]),
-+  ])
++    }
++    const [open, gca] = await Promise.all([
++      getJson(`${OPEN}/courses/search?q=${q}`).then(got, () => [] as Raw[]),
++      key
++        ? getJson(`${GCA}/search?search_query=${q}`, auth(key)).then(got, (e: Error) => {
++            problem = e.message
++            return [] as Raw[]
++          })
++        : Promise.resolve([] as Raw[]),
++    ])
++    return { open, gca }
++  }
++  let { open, gca } = await look(asked.trim())
++  if (!open.length && !gca.length) {
++    // The lists match text exactly: "Gullane No 2" misses "Gullane No.2".
++    const plain = cc.words(asked).filter((w) => w !== 'no' && !/^\d+$/.test(w)).join(' ')
++    if (plain && plain !== asked.trim().toLowerCase()) ({ open, gca } = await look(plain))
++  }
 +  if (!reached && !problem) throw new Error('No answer from the course lists. Check your signal and try again.')
 +  const text = (...xs: unknown[]) => [...new Set(xs.filter((x) => typeof x === 'string' && x.trim()))].join(', ')
 +  const all: Place[] = [
@@ -22516,7 +22523,8 @@ index 00000000..1c7547b0
 +      .slice(0, 4)
 +    for (const { c } of nearby) {
 +      try {
-+        const d = await getJson(`${GCA}/courses/${c.id}`, auth(key))
++        // The search often brings the whole card, which saves one of the day's lookups.
++        const d = cc.golfCourseApiCard(c) ? c : await getJson(`${GCA}/courses/${c.id}`, auth(key))
 +        const card = d && cc.golfCourseApiCard(d.course ?? d)
 +        if (card) cards.push(card)
 +      } catch (e) {
@@ -22572,7 +22580,11 @@ index 00000000..1c7547b0
 +      const away = (r: Drawn[]) => Math.min(...r.map((d) => cc.km(mid(d), place.at)))
 +      const routes = cc.routesHere(own.length ? own : drawn).sort((a, b) => away(a) - away(b))
 +      mine = routes[0] ?? []
-+      if (routes.length > 1) notes.push('There is more than one course here, and no scorecard to tell them apart. Check the holes on the map before you play.')
++      // A card with no lengths can't tell courses apart, but its pars must all be possible.
++      const noLengths = cards.filter((c) => c.holes.every((h) => h.yards == null))
++      const plain = mine.length ? cc.pickCard(noLengths, toMap(mine)) : null
++      if (plain && plain.fit.conflicts.length === 0) pick = plain
++      else if (routes.length > 1) notes.push('There is more than one course here, and no scorecard to tell them apart. Check the holes on the map before you play.')
 +    }
 +  }
 +  if (!drawn.length || (!mine.length && cards[0])) pick = cards[0] ? { card: cards[0], fit: { conflicts: [], yardsOff: null } } : null
@@ -22586,11 +22598,15 @@ index 00000000..1c7547b0
 +
 +  // parseElements turns a missing par into 4, so read the par tags again.
 +  const parTag = new Map<number, number>()
++  const nodes = new Map((resp.elements as Raw[]).filter((e) => e.type === 'node').map((e) => [e.id, e]))
 +  for (const e of resp.elements as Raw[]) {
 +    if (e.type !== 'way' || e.tags?.golf !== 'hole') continue
 +    const ref = parseInt(String(e.tags.ref ?? e.tags.name ?? '').replace(/\D/g, ''), 10)
 +    const p = parseInt(e.tags.par ?? '', 10)
-+    if (matched.some((m) => m.ref === ref && m.par === p) && p >= 3 && p <= 6) parTag.set(ref, p)
++    // The same number on the course next door is another hole: compare its start.
++    const start = nodes.get(e.nodes?.[0])
++    const same = parsed.holes.some((h) => h.ref === ref && start && h.teeFromHole.lat === start.lat && h.teeFromHole.lon === start.lon)
++    if (same && p >= 3 && p <= 6) parTag.set(ref, p)
 +  }
 +  const map: cc.MapHole[] = matched.map((m) => ({ ref: m.ref, yards: m.yards, parTag: parTag.get(m.ref) ?? null }))
 +
