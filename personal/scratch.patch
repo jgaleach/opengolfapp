@@ -2460,15 +2460,17 @@ index 3a2f78d6..8b85325d 100644
  
              {phase === 'confirm' ? (
 diff --git a/apps/mobile/app/(app)/round/[id]/index.tsx b/apps/mobile/app/(app)/round/[id]/index.tsx
-index 51fcdc4f..1f46e1e2 100644
+index 51fcdc4f..b983fdb0 100644
 --- a/apps/mobile/app/(app)/round/[id]/index.tsx
 +++ b/apps/mobile/app/(app)/round/[id]/index.tsx
-@@ -6,25 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
+@@ -6,25 +6,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
  import {
    formatToPar,
    stimpMeta,
 -  pickRoundFocus,
 +  roundSgByBenchmark,
++  roundShotValues,
++  type SgBenchmark,
    resolveCourseTee,
    resolveHole,
    scoredTotals,
@@ -2490,7 +2492,15 @@ index 51fcdc4f..1f46e1e2 100644
    getHoleTeesForCourse,
    getProfile,
    updateRound,
-@@ -66,7 +63,6 @@ type RoundRow = Database['public']['Tables']['rounds']['Row']
+@@ -45,6 +44,7 @@ import { RoundTeeSelector } from '../../../../components/round/RoundTeeSelector'
+ import { RoundCourseStimp } from '../../../../components/round/StimpField'
+ import { PastHoleShotsSheet } from '../../../../components/round/PastHoleShotsSheet'
+ import { CollapseLines } from '../../../../components/round/CollapseLines'
++import { ShotByShot } from '../../../../components/round/past/ShotByShot'
+ import { PastRoundMap } from '../../../../components/round/PastRoundMap'
+ import { RoundScorecardTab, RoundTitle, UpdateSGKey, type SGStale } from '../../../../components/round/past/RoundScorecardTab'
+ import { RoundLoadError } from '../../../../components/round/past/RoundLoadError'
+@@ -66,7 +66,6 @@ type RoundRow = Database['public']['Tables']['rounds']['Row']
  type HoleRow = Database['public']['Tables']['holes']['Row']
  type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
  type ShotRow = Database['public']['Tables']['shots']['Row']
@@ -2498,7 +2508,18 @@ index 51fcdc4f..1f46e1e2 100644
  type CourseTeeRow = Database['public']['Tables']['course_tees']['Row']
  type HoleTeeRow = Database['public']['Tables']['hole_tees']['Row']
  type CoursePlace = { city: string | null; state: string | null }
-@@ -193,10 +189,6 @@ function RoundScreen() {
+@@ -173,6 +172,10 @@ function RoundScreen() {
+   // The first body doesn't slide in; only a tab switch does (PST-20).
+   const [tabMoved, setTabMoved] = useState(false)
+   const [mapHole, setMapHole] = useState(1)
++  // The shot the Map tab opens on, from a shot tapped on the Scorecard tab.
++  const [mapShotId, setMapShotId] = useState<string | null>(null)
++  // Whose strokes gained shows, on both tabs.
++  const [who, setWho] = useState<SgBenchmark>('scratch')
+   const [loading, setLoading] = useState(true)
+   const [error, setError] = useState<string | null>(null)
+   const [redirectToLive, setRedirectToLive] = useState(false)
+@@ -193,10 +196,6 @@ function RoundScreen() {
    const [editShotId, setEditShotId] = useState<string | null>(null)
    const { unit } = useUnits()
    const { user, offline } = useAuth()
@@ -2509,7 +2530,7 @@ index 51fcdc4f..1f46e1e2 100644
    // Captions the SG total ("vs a 14 handicap") and the map hero's expected
    // strokes; read off the same profile fetch.
    const [handicap, setHandicap] = useState<number | null>(null)
-@@ -334,32 +326,13 @@ function RoundScreen() {
+@@ -334,32 +333,13 @@ function RoundScreen() {
      }
    }, [id, loadSeq])
  
@@ -2546,16 +2567,24 @@ index 51fcdc4f..1f46e1e2 100644
      return () => {
        active = false
      }
-@@ -688,7 +661,7 @@ function RoundScreen() {
+@@ -688,7 +668,15 @@ function RoundScreen() {
      if (prev.find((x) => x.id === hs.id)?.score !== hs.score) void writeRoundTotal(next)
    }
  
 -  const focus = pickRoundFocus(round)
++  function openOnMap(hole: number, shotId: string | null) {
++    haptic('toggleOn')
++    setMapHole(hole)
++    setMapShotId(shotId)
++    setTabMoved(true)
++    setView('map')
++  }
++
 +  const sgBy = round.sg_total == null ? null : roundSgByBenchmark({ holes, holeScores, shots })
    // null when no hole is scored: then there's nothing to share.
    const shareModel = shareCardModel({
      round,
-@@ -731,7 +704,7 @@ function RoundScreen() {
+@@ -731,7 +719,7 @@ function RoundScreen() {
          style={{
            paddingTop: insets.top,
            borderBottomWidth: view === 'scorecard' ? 1 : 0,
@@ -2564,16 +2593,63 @@ index 51fcdc4f..1f46e1e2 100644
          }}
        >
          <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingRight: 8 }}>
-@@ -817,8 +790,7 @@ function RoundScreen() {
+@@ -796,6 +784,7 @@ function RoundScreen() {
+               if (!v || v === view) return
+               haptic('toggleOn')
+               setTabMoved(true)
++              setMapShotId(null)
+               setView(v)
+             }}
+           />
+@@ -817,8 +806,29 @@ function RoundScreen() {
            totals={totals}
            handicap={handicap}
            bestOf={best?.id === round.id ? best.of : undefined}
 -          focus={focus}
 -          drills={focus && nudgeDrills ? selectNudgeDrills(nudgeDrills, nudgeFacilities) : null}
 +          sgBy={sgBy}
++          who={who}
++          onWho={setWho}
++          shotByShot={
++            sgBy && shotsReady ? (
++              <ShotByShot
++                holes={roundShotValues({ holes, holeScores, shots }, who)}
++                who={who}
++                unit={unit}
++                onOpenShot={(s) => {
++                  // Not on the map (no position saved): its details instead.
++                  if (s.row.start_lat != null && s.row.start_lng != null) return openOnMap(s.holeNumber, s.id)
++                  const hole = sortedHoles.find((h) => h.number === s.holeNumber)
++                  if (!hole) return
++                  setMapHole(hole.number)
++                  setEditShotId(s.id)
++                  setShotsForHole(hole)
++                }}
++                // From the first shot, to step through the hole.
++                onOpenHole={(h) => openOnMap(h.number, h.shots[0]?.id ?? null)}
++              />
++            ) : null
++          }
            onCommit={persistHoleScore}
            sgUpdatedAt={sgUpdatedAt}
            banner={user && <CoachTarget id="past.fix"><GreenFixCard userId={user.id} roundId={round.id} /></CoachTarget>}
+@@ -872,6 +882,8 @@ function RoundScreen() {
+           unit={unit}
+           courseCenter={courseCenter}
+           holeNumber={mapHole}
++          initialShotId={mapShotId}
++          who={who}
+           handicap={handicap}
+           onHoleChange={setMapHole}
+           onEditShot={(shotId) => {
+@@ -915,6 +927,7 @@ function RoundScreen() {
+         // onOpenShots already set mapHole to this hole (#1913).
+         onPlaceOnMap={() => {
+           setShotsForHole(null)
++          setMapShotId(null)
+           setTabMoved(true)
+           setView('map')
+         }}
 diff --git a/apps/mobile/app/(app)/round/new.tsx b/apps/mobile/app/(app)/round/new.tsx
 index a3e3fabe..0274afbe 100644
 --- a/apps/mobile/app/(app)/round/new.tsx
@@ -23553,7 +23629,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..fd116fc9 100644
+index 5f5b448c..4f68c116 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,6 +1,6 @@
@@ -23608,7 +23684,15 @@ index 5f5b448c..fd116fc9 100644
            // Off by default it's on — the scale bar reads like a stray
            // overlay on the satellite HUD and gets mistaken for the
            // dispersion arc. Attribution/logo stay (Mapbox ToS).
-@@ -825,16 +835,16 @@ export function HoleMap({
+@@ -635,6 +645,7 @@ export function HoleMap({
+               numbers={pastCrumbs.crumbs.map((c) => c.n)}
+               plates={pastCrumbs.crumbs.map((c) => c.plate)}
+               clubs={pastCrumbs.crumbs.map((c) => c.club)}
++              sgs={pastCrumbs.crumbs.map((c) => c.sg ?? null)}
+               segment={pastSegmentLine}
+               onSelect={pastCrumbs.onSelect}
+               belowLayerID={effectivePin ? BELOW : undefined}
+@@ -825,16 +836,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -23629,7 +23713,7 @@ index 5f5b448c..fd116fc9 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -846,6 +856,15 @@ export function HoleMap({
+@@ -846,6 +857,15 @@ export function HoleMap({
              <ObCallout at={lastShot} onPress={obCallout.onPress} busy={obCallout.busy} onWidth={setObPillWidth} />
            )}
          </Mapbox.MapView>
@@ -23645,7 +23729,7 @@ index 5f5b448c..fd116fc9 100644
          <WayfinderLayer
            feed={wayfinderFeed}
            mapViewRef={mapViewRef}
-@@ -862,6 +881,7 @@ export function HoleMap({
+@@ -862,6 +882,7 @@ export function HoleMap({
          />
          <Magnifier
            ref={loupe}
@@ -23653,7 +23737,7 @@ index 5f5b448c..fd116fc9 100644
            live={loupeLive}
            map={mapViewRef}
            heading={() => settledCamRef.current?.heading ?? 0}
-@@ -912,7 +932,7 @@ function PaperPuck() {
+@@ -912,7 +933,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -23662,6 +23746,19 @@ index 5f5b448c..fd116fc9 100644
        />
      </>
    )
+diff --git a/apps/mobile/components/round/HoleMap.types.ts b/apps/mobile/components/round/HoleMap.types.ts
+index e8f548ee..83ba2c91 100644
+--- a/apps/mobile/components/round/HoleMap.types.ts
++++ b/apps/mobile/components/round/HoleMap.types.ts
+@@ -191,7 +191,7 @@ export type { PlateSide }
+ 
+ export interface PastCrumbs {
+   /** Every placed shot start except the selected one (that's `ball`). */
+-  crumbs: { at: LatLng; n: number; ob: boolean; club: string | null; plate?: PlateSide }[]
++  crumbs: { at: LatLng; n: number; ob: boolean; club: string | null; /** Strokes gained, shown after the club. */ sg?: number | null; plate?: PlateSide }[]
+   /** All placed starts in shot order — the dotted path. */
+   path: LatLng[]
+   /** The selected shot's leg (start → next start, or the pin), drawn solid. */
 diff --git a/apps/mobile/components/round/HoleMapOverlays.tsx b/apps/mobile/components/round/HoleMapOverlays.tsx
 index 2e1076ba..12ef0761 100644
 --- a/apps/mobile/components/round/HoleMapOverlays.tsx
@@ -23871,20 +23968,89 @@ index 85731cd6..8312a40f 100644
          >
            <Key accessibilityLabel="Cancel" onPress={onClose} style={{ flex: 1 }} faceStyle={{ minHeight: 49 }}>
 diff --git a/apps/mobile/components/round/PastRoundMap.tsx b/apps/mobile/components/round/PastRoundMap.tsx
-index 430a027e..ed127cdd 100644
+index 430a027e..89acda5c 100644
 --- a/apps/mobile/components/round/PastRoundMap.tsx
 +++ b/apps/mobile/components/round/PastRoundMap.tsx
-@@ -1,7 +1,8 @@
+@@ -1,11 +1,16 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  import { Alert, BackHandler, View } from 'react-native'
  import {
 -  DEFAULT_HANDICAP,
 +  SG_BENCHMARK_HANDICAP,
++  SG_BENCHMARK_VS,
 +  type LieType,
++  type SgBenchmark,
    ballReadout,
    formatClubLabel,
    formatDistance,
-@@ -709,7 +710,8 @@ export function PastRoundMap({
+   formatPuttDistance,
++  formatSG,
++  holeShotValues,
+   isPuttShot,
+   isTeeLineShot,
+   obCount,
+@@ -29,6 +34,7 @@ import { distanceYards } from '../../lib/maps'
+ import { MARGIN, P } from '../paper/tokens'
+ import { ConfirmDialog } from '../ui/ConfirmDialog'
+ import { HoleMap, type LatLng } from './HoleMap'
++import { crumbLabel } from './markers/BreadcrumbLayers'
+ import type { HoleMapPhase, PastCrumbs, PlateSide } from './HoleMap.types'
+ import { MapCurtain, ModeRocker, PastControls, UndoSlip } from './past/PastFooter'
+ import { usePendingRemoval } from './past/usePendingRemoval'
+@@ -109,6 +115,10 @@ interface PastRoundMapProps {
+   unit: DistanceUnit
+   courseCenter: LatLng | null
+   holeNumber: number
++  /** The shot to open on, instead of the hole's last. */
++  initialShotId?: string | null
++  /** Whose strokes gained each shot shows. */
++  who: SgBenchmark
+   onHoleChange: (next: number) => void
+   onEditShot: (shotId: string) => void
+   onShotUpserted: (shot: ShotRow) => void
+@@ -135,6 +145,8 @@ export function PastRoundMap({
+   unit,
+   courseCenter,
+   holeNumber,
++  initialShotId,
++  who,
+   onHoleChange,
+   onEditShot,
+   onShotUpserted,
+@@ -280,6 +292,10 @@ export function PastRoundMap({
+             ob: s.ob === true,
+           }))
+       : []
++    const openAt = (list: PlacedShot[]) => {
++      const i = initialShotId ? list.findIndex((s) => s.id === initialShotId) : -1
++      return i >= 0 ? i : list.length - 1
++    }
+     if (seededForRef.current === key) {
+       // `shots` load AFTER `hole_scores` (parent's useFocusEffect), so the
+       // first seed for a hole can land before the real shots arrive → an
+@@ -289,7 +305,7 @@ export function PastRoundMap({
+       // Once adopted, `placed` has ids → this branch is a no-op (loop-safe).
+       if (existing.length > 0 && placed.every((s) => s.id == null)) {
+         setPlaced(existing)
+-        setActiveIdx(existing.length - 1)
++        setActiveIdx(openAt(existing))
+         setMode('PLACE_BALL')
+         setAdding(false)
+       }
+@@ -301,10 +317,10 @@ export function PastRoundMap({
+         ? existing
+         : [{ id: null, shotNumber: 1, start: null, aim: null }]
+     setPlaced(seeded)
+-    setActiveIdx(seeded.length - 1)
++    setActiveIdx(openAt(seeded))
+     setMode('PLACE_BALL')
+     setAdding(false)
+-  }, [currentHoleScore?.id, holeNumber, shots, placed])
++  }, [currentHoleScore?.id, holeNumber, shots, placed, initialShotId])
+ 
+   const active = placed[activeIdx] ?? null
+   const activeShotRow = useMemo(
+@@ -709,7 +725,8 @@ export function PastRoundMap({
      putt: isPuttShot(heroRow?.lie_type ?? null),
      savedPuttFt: heroRow ? savedPuttFt(heroRow) : null,
      teeShot: heroTee,
@@ -23894,7 +24060,58 @@ index 430a027e..ed127cdd 100644
    })
    // PST-09: the hero ticks from the old value to the new one (260 ms); a step
    // between feet and yards shows the new value at once (snapKey).
-@@ -875,7 +877,7 @@ export function PastRoundMap({
+@@ -747,6 +764,11 @@ export function PastRoundMap({
+   const nextStart = activePos >= 0 ? placedReal[activePos + 1]?.s.start ?? null : null
+   const prevStart = activePos > 0 ? placedReal[activePos - 1]?.s.start ?? null : null
+   const segEnd = active?.start ? nextStart ?? (active.aim ? null : effectivePin) : null
++  // Each shot's strokes gained, once the round is finished.
++  const sgOf = useMemo(() => {
++    const known = completed && currentHole && currentHoleScore ? holeShotValues(currentHole, currentHoleScore, shots, who).shots : []
++    return new Map(known.flatMap((s) => (s.sg == null ? [] : [[s.id, s.sg] as const])))
++  }, [completed, currentHole, currentHoleScore, shots, who])
+   const selectCrumbs = completed && !adding
+   // Plate sides from the callout's solve (#1208); it runs per camera frame, so keep the array while unchanged.
+   const [plateSides, setPlateSides] = useState<PlateSide[]>([])
+@@ -755,8 +777,10 @@ export function PastRoundMap({
+     const others = placedReal.filter((x) => x.i !== activeIdx)
+     // Each plate names its club (#737); a shot with none shows its number only.
+     const clubOf = (id: string | null) => {
+-      const c = id ? shots.find((r) => r.id === id)?.club : null
+-      return c ? shortClubLabel({ club_type: c }) : null
++      const row = id ? shots.find((r) => r.id === id) : null
++      // Beside its strokes gained a putt needs no name, and the plates near the hole stay short.
++      if (!row?.club || (sgOf.has(row.id) && isPuttShot(row.lie_type))) return null
++      return shortClubLabel({ club_type: row.club })
+     }
+     return {
+       crumbs: others.map(({ s }, ci) => ({
+@@ -764,6 +788,7 @@ export function PastRoundMap({
+         n: s.shotNumber,
+         ob: s.ob === true,
+         club: clubOf(s.id),
++        sg: s.id ? sgOf.get(s.id) ?? null : null,
+         plate: plateSides[ci],
+       })),
+       path: placedReal.map((x) => x.start),
+@@ -771,7 +796,7 @@ export function PastRoundMap({
+       selectedN: active?.start ? active.shotNumber : null,
+       onSelect: selectCrumbs ? (ci) => others[ci] && setActiveIdx(others[ci].i) : undefined,
+     }
+-  }, [placedReal, activeIdx, active?.start, active?.shotNumber, segEnd, selectCrumbs, plateSides, shots])
++  }, [placedReal, activeIdx, active?.start, active?.shotNumber, segEnd, selectCrumbs, plateSides, shots, sgOf])
+ 
+   // Flag callout (§19.9 C) on the selected start: the aim leg while logging
+   // an aimed shot, otherwise the leg to the next shot / the pin.
+@@ -804,7 +829,7 @@ export function PastRoundMap({
+       ),
+     [pastCrumbs.crumbs, effectivePin, active?.aim],
+   )
+-  const plateWidths = useMemo(() => pastCrumbs.crumbs.map((c) => plateWidth(c.n, c.club)), [pastCrumbs.crumbs])
++  const plateWidths = useMemo(() => pastCrumbs.crumbs.map((c) => plateWidth(c.n, crumbLabel(c))), [pastCrumbs.crumbs])
+   const projectRef = useRef<Projector['current']>(null)
+   const cameraListenerRef = useRef<(() => void) | null>(null)
+   const onCameraChanged = useCallback(() => cameraListenerRef.current?.(), [])
+@@ -875,7 +900,7 @@ export function PastRoundMap({
          distance={heroDistance}
          emptyLabel={effectivePin ? 'no shot\nplaced yet' : undefined}
          expected={expected}
@@ -23903,6 +24120,14 @@ index 430a027e..ed127cdd 100644
          onPrev={() => goToHole(holeNumber - 1)}
          onNext={() => goToHole(holeNumber + 1)}
        />
+@@ -935,6 +960,7 @@ export function PastRoundMap({
+             value={callout.value}
+             unit={callout.unit}
+             sub={callout.sub}
++            sg={active.id && sgOf.has(active.id) ? { value: sgOf.get(active.id)!, vs: SG_BENCHMARK_VS[who] } : null}
+           />
+         )}
+         {!completed && (
 diff --git a/apps/mobile/components/round/RoundTeeSelector.tsx b/apps/mobile/components/round/RoundTeeSelector.tsx
 index e5fbbe14..8fb4db80 100644
 --- a/apps/mobile/components/round/RoundTeeSelector.tsx
@@ -23983,7 +24208,7 @@ index c3af45dc..c2439a2a 100644
        </Text>
      </View>
 diff --git a/apps/mobile/components/round/coachSteps.ts b/apps/mobile/components/round/coachSteps.ts
-index 9c9e1a33..f188be4c 100644
+index 9c9e1a33..62786b82 100644
 --- a/apps/mobile/components/round/coachSteps.ts
 +++ b/apps/mobile/components/round/coachSteps.ts
 @@ -7,7 +7,7 @@ import type { CoachStep } from '../help/CoachMarks'
@@ -24000,7 +24225,7 @@ index 9c9e1a33..f188be4c 100644
      id: 'past.totals',
      title: 'Score and strokes gained',
 -    body: 'Your score against par, and strokes gained against golfers of your handicap — then where they came from: off the tee, approach, around the green, putting.',
-+    body: 'Your score against par, and strokes gained against a scratch golfer — then where they came from: off the tee, approach, around the green, putting.',
++    body: 'Your score against par, and strokes gained against a scratch golfer — then where they came from: off the tee, approach, around the green, putting. Every shot’s own figure is below.',
    },
    {
      id: 'past.fix',
@@ -24376,10 +24601,36 @@ index 5168c9f1..1539c9be 100644
                lineOpacity: 0.95,
                lineCap: 'round',
 diff --git a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
-index 8a6e50af..a02dd279 100644
+index 8a6e50af..ea824ff6 100644
 --- a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
 +++ b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
-@@ -205,7 +205,7 @@ export function BreadcrumbLayers({
+@@ -1,7 +1,7 @@
+ import { useMemo } from 'react'
+ import { Text, View } from 'react-native'
+ import Mapbox from '@rnmapbox/maps'
+-import { nearestCrumb, plateLayout, plateWidth } from '@oga/core'
++import { AVERAGE_SHOT_SG, formatSG, nearestCrumb, plateLayout, plateWidth } from '@oga/core'
+ import type { LatLng, PlateSide } from '../HoleMap.types'
+ import { TYPE } from '../../../lib/typography'
+ import { P } from '../../paper/tokens'
+@@ -37,6 +37,8 @@ interface BreadcrumbLayersProps {
+   plates?: (PlateSide | undefined)[]
+   /** The past round's short club label per entry (#737); unset = number only. */
+   clubs?: (string | null)[]
++  /** The past round's strokes gained per entry; unset = not shown. */
++  sgs?: (number | null)[]
+   /** The past round's selected leg, drawn solid. */
+   segment?: GeoJSON.Feature | null
+   onSelect?: (i: number) => void
+@@ -63,6 +65,7 @@ export function BreadcrumbLayers({
+   numbers,
+   plates,
+   clubs,
++  sgs,
+   segment,
+   onSelect,
+   belowLayerID,
+@@ -205,7 +208,7 @@ export function BreadcrumbLayers({
          >
            <View pointerEvents="none" style={{ paddingRight: 2, paddingBottom: 2 }}>
              <View style={{ position: 'absolute', left: 2, top: 2, right: 0, bottom: 0, backgroundColor: P.tagShadow, borderRadius: 2 }} />
@@ -24388,7 +24639,55 @@ index 8a6e50af..a02dd279 100644
                <Text allowFontScaling={false} style={[TYPE.serifUpright, { fontSize: 13, lineHeight: 16, color: P.ink }]}>
                  {String(f.properties?.label ?? '')}
                </Text>
-@@ -299,7 +299,7 @@ function PaperCrumb({
+@@ -221,6 +224,7 @@ export function BreadcrumbLayers({
+           n={numbers[i] ?? i + 1}
+           plate={plates?.[i]}
+           club={clubs?.[i] ?? null}
++          sg={sgs?.[i] ?? null}
+           ob={f.properties?.ob === true}
+           shifted={f.properties?.obShifted === true}
+         />
+@@ -229,6 +233,11 @@ export function BreadcrumbLayers({
+   )
+ }
+ 
++/** What a plate says after its number: "54° −0.55"; null = the number alone. */
++export function crumbLabel(c: { club: string | null; sg?: number | null }): string | null {
++  return [c.club, c.sg == null ? null : formatSG(c.sg)].filter(Boolean).join(' ') || null
++}
++
+ // Unselected paper crumb (§19.3): a 10 dp ink dot on the spot and the Fraunces-it
+ // number on a small plate out to one side on a flat leader (#1208): up and
+ // to the right unless ShotCallout fans it to another side clear of its
+@@ -247,16 +256,19 @@ function PaperCrumb({
+   shifted,
+   plate = 'ur',
+   club,
++  sg,
+ }: {
+   id: string
+   coordinate: [number, number]
+   n: number
+   club: string | null
++  sg: number | null
+   ob: boolean
+   shifted: boolean
+   plate?: PlateSide
+ }) {
+   const { left, plateTop, leader } = plateLayout(plate ?? 'ur')
++  const label = crumbLabel({ club, sg })
+   return (
+     <Mapbox.MarkerView
+       id={id}
+@@ -293,16 +305,16 @@ function PaperCrumb({
+               position: 'absolute',
+               ...(left ? { right: 42 } : { left: 42 }),
+               top: plateTop,
+-              width: plateWidth(n, club),
++              width: plateWidth(n, label),
+               height: 20,
+-              paddingHorizontal: club ? 6 : 5,
++              paddingHorizontal: label ? 6 : 5,
                borderRadius: 3,
                backgroundColor: ob ? P.neg : P.raised,
                borderWidth: 1,
@@ -24396,8 +24695,20 @@ index 8a6e50af..a02dd279 100644
 +              borderColor: P.line,
                flexDirection: 'row',
                alignItems: 'center',
-               justifyContent: club ? 'flex-start' : 'center',
-@@ -318,7 +318,7 @@ function PaperCrumb({
+-              justifyContent: club ? 'flex-start' : 'center',
++              justifyContent: label ? 'flex-start' : 'center',
+             }}
+           >
+             <Text
+@@ -311,14 +323,14 @@ function PaperCrumb({
+             >
+               {n}
+             </Text>
+-            {club && (
++            {label && (
+               <>
+                 <View
+                   style={{
                      width: 1,
                      height: 12,
                      marginHorizontal: 3,
@@ -24406,7 +24717,16 @@ index 8a6e50af..a02dd279 100644
                    }}
                  />
                  <Text
-@@ -346,9 +346,9 @@ export function SelectedCrumb({ n }: { n: number | null }) {
+@@ -327,6 +339,8 @@ function PaperCrumb({
+                   style={[TYPE.body, { fontSize: 12, lineHeight: 14, color: ob ? P.raised : P.ink }]}
+                 >
+                   {club}
++                  {club && sg != null ? ' ' : ''}
++                  {sg != null && <Text style={[TYPE.bodyBold, { color: ob ? P.raised : sg >= AVERAGE_SHOT_SG ? P.forest : sg <= -AVERAGE_SHOT_SG ? P.ink : P.inkDim }]}>{formatSG(sg)}</Text>}
+                 </Text>
+               </>
+             )}
+@@ -346,9 +360,9 @@ export function SelectedCrumb({ n }: { n: number | null }) {
          width: 44,
          height: 44,
          borderRadius: 22,
@@ -25042,7 +25362,7 @@ index fc3b1e05..a5b6c991 100644
          <NavButton label="Previous hole" onPress={p.onPrev} disabled={p.holeNumber <= 1}>
            <Icon.prev size={20} />
 diff --git a/apps/mobile/components/round/past/RoundScorecardTab.tsx b/apps/mobile/components/round/past/RoundScorecardTab.tsx
-index d30ebc2f..2be64c5d 100644
+index d30ebc2f..636af0cc 100644
 --- a/apps/mobile/components/round/past/RoundScorecardTab.tsx
 +++ b/apps/mobile/components/round/past/RoundScorecardTab.tsx
 @@ -1,18 +1,15 @@
@@ -25088,17 +25408,20 @@ index d30ebc2f..2be64c5d 100644
  
  // Past-round Scorecard tab (#611 §19.7), split out of the route screen to keep
  // it under the 1000-line limit: totals with a hero-size score, the SG rows,
-@@ -66,8 +65,7 @@ export function RoundScorecardTab({
+@@ -66,8 +65,10 @@ export function RoundScorecardTab({
    totals,
    handicap,
    bestOf,
 -  focus,
 -  drills,
 +  sgBy,
++  who,
++  onWho,
++  shotByShot,
    onCommit,
    onOpenShots,
    banner,
-@@ -92,9 +90,8 @@ export function RoundScorecardTab({
+@@ -92,9 +93,13 @@ export function RoundScorecardTab({
    handicap: number | null
    /** Set when this is the best whole round of the player's last `bestOf`. */
    bestOf?: number
@@ -25107,19 +25430,23 @@ index d30ebc2f..2be64c5d 100644
 -  drills: DrillRow[] | null
 +  /** Strokes gained against each benchmark; null with none worked out yet. */
 +  sgBy: Record<SgBenchmark, RoundSGPatch> | null
++  /** Whose figures show, shared with the Map tab. */
++  who: SgBenchmark
++  onWho: (who: SgBenchmark) => void
++  /** Strokes gained shot by shot, under the four categories. */
++  shotByShot?: ReactNode
    /** Resolves true once the hole score is saved. */
    onCommit: (holeId: string, patch: { score?: number; putts?: number | null }) => Promise<boolean>
    onOpenShots: (hole: HoleRow) => void
-@@ -123,7 +120,7 @@ export function RoundScorecardTab({
+@@ -123,7 +128,6 @@ export function RoundScorecardTab({
      scrolledFor.current = sgUpdatedAt
      scroll.current?.scrollTo({ y: 0, animated: !reduce })
    }, [sgUpdatedAt, reduce])
 -  const sgTotal = useCountUp(round.sg_total, { duration: 420, onceKey: `round-${round.id}-sg_total` })
-+  const [who, setWho] = useState<SgBenchmark>('scratch')
    // The end of a round, once (#1655, #1705): the card is signed for, and its
    // best fact goes under the hero.
    const beat = useFinishBeat(round.id, round.completed_at)
-@@ -164,10 +161,10 @@ export function RoundScorecardTab({
+@@ -164,10 +168,10 @@ export function RoundScorecardTab({
        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => seeCard(e.nativeEvent.contentOffset.y)}
        scrollEventThrottle={64}
        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: 40 + insets.bottom }}>
@@ -25132,7 +25459,7 @@ index d30ebc2f..2be64c5d 100644
            {totals.holesPlayed === 0 || shownScore == null ? '—' : Math.round(shownScore)}
          </Text>
          <View style={{ flex: 1, paddingLeft: 10, paddingBottom: 8 }}>
-@@ -179,23 +176,6 @@ export function RoundScorecardTab({
+@@ -179,23 +183,6 @@ export function RoundScorecardTab({
              </FadeInAt>
            )}
          </View>
@@ -25156,14 +25483,14 @@ index d30ebc2f..2be64c5d 100644
        </View>
  
        {beat && totals.holesPlayed > 0 && <SignOff text={roundSignOff(totals.score, courseName)} />}
-@@ -215,13 +195,18 @@ export function RoundScorecardTab({
+@@ -215,12 +202,19 @@ export function RoundScorecardTab({
          </Text>
        )}
  
 -      <SGBars round={round} updatedAt={sgUpdatedAt} />
 +      {sgBy ? (
 +        <>
-+          <BenchmarkTotals totals={{ five: sgBy.five.sg_total, scratch: sgBy.scratch.sg_total, tour: sgBy.tour.sg_total }} value={who} onChange={setWho} />
++          <BenchmarkTotals totals={{ five: sgBy.five.sg_total, scratch: sgBy.scratch.sg_total, tour: sgBy.tour.sg_total }} value={who} onChange={onWho} />
 +          <SGBars roundId={round.id} values={sgBy[who]} vs={SG_BENCHMARK_VS[who]} updatedAt={sgUpdatedAt} />
 +        </>
 +      ) : (
@@ -25171,14 +25498,15 @@ index d30ebc2f..2be64c5d 100644
 +      )}
        </CoachTarget>
  
-       {banner}
+-      {banner}
++      {shotByShot}
  
 -      {focus && <RoundNudge focus={focus} picks={drills} />}
--
++      {banner}
+ 
        <HoleTable
          roundId={round.id}
-         writeUpGo={cardSeen}
-@@ -245,7 +230,7 @@ export function RoundScorecardTab({
+@@ -245,7 +239,7 @@ export function RoundScorecardTab({
  const SG_ROWS = [
    { key: 'sg_off_tee', label: 'Off the tee' },
    { key: 'sg_approach', label: 'Approach' },
@@ -25187,7 +25515,7 @@ index d30ebc2f..2be64c5d 100644
    { key: 'sg_putting', label: 'Putting' },
  ] as const
  
-@@ -254,8 +239,8 @@ const SG_ROWS = [
+@@ -254,8 +248,8 @@ const SG_ROWS = [
  // value, the figure in Fraunces italic in the bar's colour. The first view of
  // the round this session grows each bar out of the tick as its figure counts
  // up from 0.00, 60 ms down the rows. Reduce Motion: all there, a 150 ms fade.
@@ -25198,7 +25526,7 @@ index d30ebc2f..2be64c5d 100644
    const max = Math.max(1, ...values.map((v) => Math.abs(v ?? 0)))
    const reduce = useReducedMotion()
    const fade = useSharedValue(reduce ? 0 : 1)
-@@ -267,14 +252,19 @@ function SGBars({ round, updatedAt }: { round: RoundRow; updatedAt: number }) {
+@@ -267,14 +261,19 @@ function SGBars({ round, updatedAt }: { round: RoundRow; updatedAt: number }) {
    }, [reduce, fade, updatedAt])
    const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }))
    return (
@@ -25220,7 +25548,7 @@ index d30ebc2f..2be64c5d 100644
  const TRACK = 130
  
  function SGBarRow({ label, value, max, delay, onceKey }: { label: string; value: number | null; max: number; delay: number; onceKey: string }) {
-@@ -283,12 +273,12 @@ function SGBarRow({ label, value, max, delay, onceKey }: { label: string; value:
+@@ -283,12 +282,12 @@ function SGBarRow({ label, value, max, delay, onceKey }: { label: string; value:
    const shown = useCountUp(value, { duration: 420, delay, onceKey })
    const v = shown ?? 0
    const w = (Math.min(Math.abs(v) / max, 1) * TRACK) / 2
@@ -25235,7 +25563,7 @@ index d30ebc2f..2be64c5d 100644
      >
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { flex: 1, fontSize: 15, color: P.ink }]}>{label}</Text>
        <View style={{ width: TRACK, height: 10 }}>
-@@ -358,7 +348,7 @@ export function UpdateSGKey({
+@@ -358,7 +357,7 @@ export function UpdateSGKey({
          disabled={busy}
          faceStyle={{ minHeight: 50, paddingHorizontal: 12, flexDirection: 'row', gap: 4 }}
        >
@@ -25244,7 +25572,7 @@ index d30ebc2f..2be64c5d 100644
          <KeyText tone="primary" bold size={16} disabled={busy}>
            {busy ? 'Updating…' : done ? 'Updated' : 'Update strokes gained'}
          </KeyText>
-@@ -367,76 +357,6 @@ export function UpdateSGKey({
+@@ -367,76 +366,6 @@ export function UpdateSGKey({
    )
  }
  
@@ -25321,7 +25649,7 @@ index d30ebc2f..2be64c5d 100644
  function HoleTable({
    roundId,
    writeUpGo,
-@@ -565,7 +485,7 @@ function HoleTable({
+@@ -565,7 +494,7 @@ function HoleTable({
            paddingTop: 8,
            paddingBottom: 6,
            borderBottomWidth: 1,
@@ -25330,7 +25658,7 @@ index d30ebc2f..2be64c5d 100644
          }}
        >
          {head('Hole', COL.hole, 'left')}
-@@ -636,7 +556,7 @@ function HoleTable({
+@@ -636,7 +565,7 @@ function HoleTable({
                    accessibilityLabel={i === 0 ? 'Fairway hit' : 'Green in regulation'}
                    style={{ width: i === 0 ? COL.fwy : COL.green, alignItems: 'center' }}
                  >
@@ -25339,7 +25667,7 @@ index d30ebc2f..2be64c5d 100644
                  </View>
                ) : v === false ? (
                  // Missed: a short pencil dash, fainter than a tick (#1707).
-@@ -646,7 +566,7 @@ function HoleTable({
+@@ -646,7 +575,7 @@ function HoleTable({
                    accessibilityLabel={i === 0 ? 'Fairway missed' : 'Green missed'}
                    style={{ width: i === 0 ? COL.fwy : COL.green, alignItems: 'center' }}
                  >
@@ -25348,7 +25676,7 @@ index d30ebc2f..2be64c5d 100644
                  </View>
                ) : (
                  // Not applicable or not recorded: left blank, as on a paper card.
-@@ -880,9 +800,9 @@ function ScoreCell({
+@@ -880,9 +809,9 @@ function ScoreCell({
        selectTextOnFocus
        accessibilityLabel={label}
        style={[
@@ -25361,7 +25689,7 @@ index d30ebc2f..2be64c5d 100644
        ]}
      />
    )
-@@ -899,13 +819,13 @@ function BestStamp({ of }: { of: number }) {
+@@ -899,13 +828,13 @@ function BestStamp({ of }: { of: number }) {
    }, [reduce, k])
    const style = useAnimatedStyle(() => ({
      opacity: Math.min(1, k.value * 2),
@@ -25378,11 +25706,235 @@ index d30ebc2f..2be64c5d 100644
              Best of your last {of}
            </Text>
          </View>
+diff --git a/apps/mobile/components/round/past/ShotByShot.tsx b/apps/mobile/components/round/past/ShotByShot.tsx
+new file mode 100644
+index 00000000..3d57479b
+--- /dev/null
++++ b/apps/mobile/components/round/past/ShotByShot.tsx
+@@ -0,0 +1,200 @@
++import { useMemo, useState } from 'react'
++import { Pressable, Text, View } from 'react-native'
++import {
++  AVERAGE_SHOT_SG,
++  LIE_TYPE_LABELS,
++  SG_BENCHMARK_VS,
++  clubNoun,
++  formatDistance,
++  formatPuttDistance,
++  formatSG,
++  isPuttShot,
++  savedPuttFt,
++  shotsMissingLine,
++  shotsThatMattered,
++  type DistanceUnit,
++  type HoleShotValues,
++  type LieType,
++  type SgBenchmark,
++  type ShotValue,
++} from '@oga/core'
++import { haptic } from '../../../lib/haptics'
++import { TYPE } from '../../../lib/typography'
++import { Key, KeyText } from '../../paper/Paper'
++import { Icon } from '../../paper/icons'
++import { FONT_CAP, P } from '../../paper/tokens'
++
++const CARD = { backgroundColor: P.raised, borderRadius: 20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8, marginTop: 14 } as const
++
++/** An average shot is drawn faint; a gain is green and a loss dark. */
++const faint = (sg: number) => Math.abs(sg) < AVERAGE_SHOT_SG
++const barColor = (sg: number) => (faint(sg) ? P.lineStrong : sg > 0 ? P.forest : P.bar)
++const textColor = (sg: number | null) => (sg == null || faint(sg) ? P.inkDim : sg > 0 ? P.forest : P.ink)
++
++/** "Putt from 17 ft", "54° wedge from 32 yd". */
++function shotTitle({ row }: ShotValue, unit: DistanceUnit): string {
++  if (isPuttShot(row.lie_type)) {
++    const ft = savedPuttFt(row)
++    return ft == null ? 'Putt' : `Putt from ${formatPuttDistance(ft, unit)}`
++  }
++  const club = row.club ? clubNoun(row.club) : 'shot'
++  const name = club.charAt(0).toUpperCase() + club.slice(1)
++  return row.distance_to_target == null ? name : `${name} from ${formatDistance(row.distance_to_target, unit)}`
++}
++
++function shotDetail({ row }: ShotValue): string {
++  const lie = isPuttShot(row.lie_type) ? null : row.lie_type ? LIE_TYPE_LABELS[row.lie_type as LieType] : null
++  return [lie, row.ob ? 'Out of bounds' : row.penalty ? 'Penalty' : null].filter(Boolean).join(' · ')
++}
++
++function ShotRowLine({ shot, detail, unit, max, onPress }: { shot: ShotValue; detail: string; unit: DistanceUnit; max: number; onPress: () => void }) {
++  const title = shotTitle(shot, unit)
++  const w = shot.sg == null ? 0 : Math.min(Math.abs(shot.sg) / max, 1) * 32
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={`${title}, ${detail}, ${shot.sg == null ? 'not counted' : `${formatSG(shot.sg)} strokes gained`}`}
++      accessibilityHint="Opens the shot"
++      onPress={() => {
++        haptic('tick')
++        onPress()
++      }}
++      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 8, borderTopWidth: 1, borderColor: P.line, opacity: pressed ? 0.6 : 1 })}
++    >
++      <View style={{ flex: 1, minWidth: 0 }}>
++        <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { fontSize: 15, color: P.ink }]}>{title}</Text>
++        {detail !== '' && <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { fontSize: 13, color: P.inkDim }]}>{detail}</Text>}
++      </View>
++      <View style={{ width: 64, height: 10 }}>
++        <View style={{ position: 'absolute', left: 31.5, top: -2, bottom: -2, width: 1, backgroundColor: P.lineStrong }} />
++        {w > 0 && <View style={{ position: 'absolute', top: 1, bottom: 1, left: shot.sg! > 0 ? 32 : 32 - w, width: w, borderRadius: 2, backgroundColor: barColor(shot.sg!) }} />}
++      </View>
++      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { minWidth: 50, textAlign: 'right', fontSize: 16, color: textColor(shot.sg), fontVariant: ['tabular-nums'] }]}>
++        {shot.sg == null ? '—' : formatSG(shot.sg)}
++      </Text>
++    </Pressable>
++  )
++}
++
++function Head({ title, right }: { title: string; right?: string }) {
++  return (
++    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, paddingBottom: 8 }}>
++      <Text maxFontSizeMultiplier={FONT_CAP} accessibilityRole="header" style={[TYPE.bodyBold, { fontSize: 17, color: P.ink }]}>{title}</Text>
++      {right && <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { flexShrink: 1, fontSize: 14, color: P.inkDim, textAlign: 'right' }]}>{right}</Text>}
++    </View>
++  )
++}
++
++const PX = 40 // a stroke's height in the chart, less when a shot is far off it
++const ROOM = 58 // the most either side of the line
++
++/** Nine holes: a column each, a bar for every shot, up for gained. */
++function Nine({ holes, up, down, px, value, onPick }: { holes: HoleShotValues[]; up: number; down: number; px: number; value: number; onPick: (n: number) => void }) {
++  return (
++    <View style={{ flexDirection: 'row' }}>
++      {holes.map((h) => {
++        const on = h.number === value
++        return (
++          <Pressable
++            key={h.number}
++            accessibilityRole="button"
++            accessibilityState={{ selected: on }}
++            accessibilityLabel={`Hole ${h.number}, ${h.sg == null ? 'not counted' : `${formatSG(h.sg)} strokes gained from ${h.shots.length} shots`}`}
++            onPress={() => {
++              haptic('tick')
++              onPick(h.number)
++            }}
++            style={{ flex: 1, maxWidth: 60, borderRadius: 8, backgroundColor: on ? P.well : 'transparent', paddingTop: 6, paddingBottom: 4 }}
++          >
++            <View style={{ height: up + down, flexDirection: 'row', justifyContent: 'center', gap: 1, paddingHorizontal: 2 }}>
++              {h.shots.map((s) => {
++                const len = s.sg == null ? 0 : Math.max(1.5, Math.abs(s.sg) * px)
++                return (
++                  <View key={s.id} style={{ flex: 1, maxWidth: 6 }}>
++                    {s.sg != null && <View style={{ position: 'absolute', left: 0, right: 0, top: s.sg > 0 ? up - len : up, height: len, borderRadius: 1.5, backgroundColor: barColor(s.sg) }} />}
++                  </View>
++                )
++              })}
++            </View>
++            <View style={{ position: 'absolute', left: 0, right: 0, top: 6 + up - 0.5, height: 1, backgroundColor: P.lineStrong }} />
++            <Text maxFontSizeMultiplier={FONT_CAP} style={[on ? TYPE.bodyBold : TYPE.body, { textAlign: 'center', fontSize: 12, marginTop: 4, color: on ? P.ink : P.inkDim }]}>{h.number}</Text>
++          </Pressable>
++        )
++      })}
++    </View>
++  )
++}
++
++/** A round's strokes gained shot by shot: the shots that mattered, every shot
++ *  by hole, and one hole opened up. */
++export function ShotByShot({
++  holes,
++  who,
++  unit,
++  onOpenShot,
++  onOpenHole,
++}: {
++  holes: HoleShotValues[]
++  who: SgBenchmark
++  unit: DistanceUnit
++  onOpenShot: (shot: ShotValue) => void
++  onOpenHole: (hole: HoleShotValues) => void
++}) {
++  const [picked, setPicked] = useState<number | null>(null)
++  const { lost, gained } = useMemo(() => shotsThatMattered(holes), [holes])
++  const valued = holes.flatMap((h) => h.shots).filter((s) => s.sg != null)
++  if (!valued.length) return null
++
++  const most = Math.max(0, ...valued.map((s) => s.sg!))
++  const least = Math.max(0, ...valued.map((s) => -s.sg!))
++  const max = Math.max(1, most, least)
++  const px = Math.min(PX, ROOM / Math.max(most, least, 0.01))
++  const up = Math.ceil(most * px) + 2
++  const down = Math.ceil(least * px) + 2
++  // Opens on the hole that cost most.
++  const counted = holes.filter((h) => h.sg != null)
++  const open = holes.find((h) => h.number === picked) ?? counted.reduce((a, h) => (h.sg! < a.sg! ? h : a))
++  const nines = [holes.filter((h) => h.number <= 9), holes.filter((h) => h.number > 9)].filter((n) => n.length > 0)
++  const missing = shotsMissingLine(holes)
++  const vs = `vs ${SG_BENCHMARK_VS[who]}`
++
++  return (
++    <View>
++      {[
++        { title: 'Shots that cost most', list: lost },
++        { title: 'Best shots', list: gained },
++      ].map(
++        ({ title, list }) =>
++          list.length > 0 && (
++            <View key={title} style={CARD}>
++              <Head title={title} right={vs} />
++              {list.map((s) => (
++                <ShotRowLine key={s.id} shot={s} detail={[`Hole ${s.holeNumber}`, shotDetail(s)].filter(Boolean).join(' · ')} unit={unit} max={max} onPress={() => onOpenShot(s)} />
++              ))}
++            </View>
++          ),
++      )}
++
++      <View style={CARD}>
++        <Head title="Every shot" right="up gained, down lost" />
++        <View style={{ gap: 10, marginHorizontal: -8 }}>
++          {nines.map((n) => (
++            <Nine key={n[0]!.number} holes={n} up={up} down={down} px={px} value={open.number} onPick={setPicked} />
++          ))}
++        </View>
++        {missing && <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 13, lineHeight: 18, color: P.inkDim, paddingTop: 8 }]}>{missing}</Text>}
++
++        <View style={{ paddingTop: 18 }}>
++          <Head title={`Hole ${open.number}`} right={`Par ${open.par}${open.sg == null ? '' : ` · ${formatSG(open.sg)}`}`} />
++          {open.shots.map((s) => (
++            <ShotRowLine key={s.id} shot={s} detail={[`Shot ${s.shotNumber}`, shotDetail(s)].filter(Boolean).join(' · ')} unit={unit} max={max} onPress={() => onOpenShot(s)} />
++          ))}
++          <Key accessibilityLabel={`See hole ${open.number} on the map`} onPress={() => onOpenHole(open)} style={{ marginVertical: 10 }} faceStyle={{ minHeight: 44, flexDirection: 'row', gap: 4 }}>
++            <KeyText>See hole {open.number} on the map</KeyText>
++            <Icon.next size={16} />
++          </Key>
++        </View>
++      </View>
++    </View>
++  )
++}
 diff --git a/apps/mobile/components/round/past/ShotCallout.tsx b/apps/mobile/components/round/past/ShotCallout.tsx
-index 8e1faf1f..6de6154d 100644
+index 8e1faf1f..a687990d 100644
 --- a/apps/mobile/components/round/past/ShotCallout.tsx
 +++ b/apps/mobile/components/round/past/ShotCallout.tsx
-@@ -160,7 +160,7 @@ export function ShotCallout(p: ShotCalloutProps) {
+@@ -4,7 +4,7 @@ import Svg, { Line } from 'react-native-svg'
+ import { FONT, TYPE } from '../../../lib/typography'
+ import { HardShadow } from '../../paper/Paper'
+ import { FONT_CAP, P, R } from '../../paper/tokens'
+-import { fanPlates, placeCallout, plateBox, type CalloutPlacement, type PlateSide } from '@oga/core'
++import { AVERAGE_SHOT_SG, fanPlates, formatSG, placeCallout, plateBox, type CalloutPlacement, type PlateSide } from '@oga/core'
+ import type { LatLng } from '../HoleMap.types'
+ 
+ type Pt = [number, number]
+@@ -33,6 +33,8 @@ export interface ShotCalloutProps {
+   value: string
+   unit: string
+   sub: string
++  /** The shot's strokes gained, on its own line. */
++  sg?: { value: number; vs: string } | null
+ }
+ 
+ // Flag-label callout on a staff from the selected shot's start marker (#611
+@@ -160,7 +162,7 @@ export function ShotCallout(p: ShotCalloutProps) {
              minWidth: 116,
              backgroundColor: P.raised,
              borderWidth: 1,
@@ -25391,6 +25943,18 @@ index 8e1faf1f..6de6154d 100644
              borderRadius: R,
              paddingTop: 3,
              paddingRight: 10,
+@@ -175,6 +177,11 @@ export function ShotCallout(p: ShotCalloutProps) {
+           <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { fontSize: 12, lineHeight: 15, color: P.ink }]}>
+             {p.sub}
+           </Text>
++          {p.sg && (
++            <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { fontSize: 12, lineHeight: 17, color: P.inkDim }]}>
++              <Text style={[TYPE.serif, { fontSize: 14, color: p.sg.value >= AVERAGE_SHOT_SG ? P.forest : P.ink }]}>{formatSG(p.sg.value)}</Text> vs {p.sg.vs}
++            </Text>
++          )}
+         </View>
+       </HardShadow>
+     </View>
 diff --git a/apps/mobile/components/round/share/ShareChooser.tsx b/apps/mobile/components/round/share/ShareChooser.tsx
 index d8f57245..ac143193 100644
 --- a/apps/mobile/components/round/share/ShareChooser.tsx
@@ -27140,6 +27704,65 @@ index 50dcd279..40537e08 100644
    })
  
    it('hcp-20 hole-out from 50 yd → +2.30 strokes gained', () => {
+diff --git a/packages/core/src/__tests__/shot-sg.test.ts b/packages/core/src/__tests__/shot-sg.test.ts
+new file mode 100644
+index 00000000..39c2f7ca
+--- /dev/null
++++ b/packages/core/src/__tests__/shot-sg.test.ts
+@@ -0,0 +1,53 @@
++import { describe, expect, it } from 'vitest'
++import { computeRoundSG, holeShotValues, roundShotValues, SG_BENCHMARKS, shotsMissingLine, shotsThatMattered } from '../index'
++
++const hole = (n: number, par: number) => ({ id: `h${n}`, number: n, par }) as never
++const score = (n: number, s: number) => ({ id: `s${n}`, hole_id: `h${n}`, score: s, par: null }) as never
++const shot = (n: number, i: number, lie: string, at: number | null, more = {}) =>
++  ({ id: `s${n}x${i}`, hole_score_id: `s${n}`, shot_number: i, lie_type: lie, distance_to_target: at, putt_distance_ft: lie === 'green' && at != null ? at * 3 : null, penalty: false, ob: false, putt_result: null, club: null, ...more }) as never
++
++const holes = [hole(1, 4), hole(2, 3), hole(3, 5)]
++const holeScores = [score(1, 4), score(2, 5), score(3, 6)]
++const shots = [
++  shot(1, 2, 'fairway', 140), shot(1, 1, 'tee', 380), shot(1, 3, 'green', 8), shot(1, 4, 'green', 1),
++  shot(2, 1, 'tee', 160, { penalty: true }), shot(2, 2, 'rough', 30), shot(2, 3, 'green', 4), shot(2, 4, 'green', 0.5),
++  shot(3, 1, 'tee', 500), shot(3, 2, 'fairway', 250), shot(3, 3, 'sand', 25), shot(3, 4, 'green', 5), shot(3, 5, 'green', 2), shot(3, 6, 'green', 0.4),
++]
++const sum = (hs: ReturnType<typeof roundShotValues>) => hs.reduce((a, h) => a + (h.sg ?? 0), 0)
++
++describe('strokes gained shot by shot', () => {
++  it('adds up to the round total, against each benchmark', () => {
++    for (const who of SG_BENCHMARKS) {
++      const total = computeRoundSG({ holes, holeScores, shots, handicap: who }).round.total
++      expect(sum(roundShotValues({ holes, holeScores, shots }, who))).toBeCloseTo(total, 8)
++    }
++  })
++  it('puts shots in order and holes by number', () => {
++    const out = roundShotValues({ holes: [...holes].reverse(), holeScores, shots }, 'scratch')
++    expect(out.map((h) => h.number)).toEqual([1, 2, 3])
++    expect(out[0]!.shots.map((s) => s.shotNumber)).toEqual([1, 2, 3, 4])
++  })
++  it('charges a penalty to the shot that took it', () => {
++    const [tee] = holeShotValues(holes[1]!, holeScores[1]!, shots, 'scratch').shots
++    expect(tee!.sg).toBeLessThan(-1)
++  })
++  it('leaves out a hole with shots missing, and says so', () => {
++    const out = roundShotValues({ holes, holeScores: [score(1, 6), holeScores[1]!, score(3, 6)], shots: shots.filter((s) => (s as { hole_score_id: string }).hole_score_id !== 's3') }, 'scratch')
++    expect(out[0]).toMatchObject({ complete: false, sg: null })
++    expect(out[0]!.shots.every((s) => s.sg == null)).toBe(true)
++    expect(shotsMissingLine(out)).toBe('Holes 1 and 3 aren’t counted: some of their shots are missing.')
++  })
++  it('says when a shot has no distance', () => {
++    const out = roundShotValues({ holes: [holes[0]!], holeScores: [holeScores[0]!], shots: [shot(1, 1, 'tee', 380), shot(1, 2, 'fairway', null), shot(1, 3, 'green', 8), shot(1, 4, 'green', 1)] }, 'scratch')
++    expect(out[0]!.shots.map((s) => s.sg == null)).toEqual([true, true, false, false])
++    expect(shotsMissingLine(out)).toBe('2 shots aren’t counted: no distance was saved.')
++    expect(shotsMissingLine(roundShotValues({ holes, holeScores, shots }, 'scratch'))).toBeNull()
++  })
++  it('picks the most costly and best, leaving out average shots', () => {
++    const v = (id: string, sg: number | null) => ({ id, sg, holeNumber: 1, shotNumber: 1, row: {} as never })
++    const h = { number: 1, par: 4, score: 4, sg: 0, complete: true, shots: [v('a', -0.5), v('b', 0.05), v('c', -1.2), v('d', 0.4), v('e', -0.09), v('f', null), v('g', -0.2), v('h', -0.3)] }
++    const { lost, gained } = shotsThatMattered([h])
++    expect(lost.map((s) => s.id)).toEqual(['c', 'a', 'h'])
++    expect(gained.map((s) => s.id)).toEqual(['d'])
++  })
++})
 diff --git a/packages/core/src/__tests__/stats-labels.test.ts b/packages/core/src/__tests__/stats-labels.test.ts
 index d1ce03e1..d1c1bdba 100644
 --- a/packages/core/src/__tests__/stats-labels.test.ts
@@ -28032,7 +28655,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..cd2dab69 100644
+index 14c9446e..333f669c 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -28043,11 +28666,12 @@ index 14c9446e..cd2dab69 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,10 @@ export * from './practice-plan'
+@@ -40,6 +41,11 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
 +export * from './sg-benchmark'
++export * from './shot-sg'
 +export * from './google-tiles'
 +export * as courseCard from './course-card'
 +export * from './course-search'
@@ -28650,6 +29274,94 @@ index 7a36b65b..cdfc01f7 100644
  }
  
  const START_PHRASE: Record<ShotStartLine, string> = { pull: 'from a pull', on_line: 'started on line', push: 'from a push' }
+diff --git a/packages/core/src/shot-sg.ts b/packages/core/src/shot-sg.ts
+new file mode 100644
+index 00000000..3dc24815
+--- /dev/null
++++ b/packages/core/src/shot-sg.ts
+@@ -0,0 +1,82 @@
++// Strokes gained shot by shot, for reviewing a round (#personal). The figures
++// are perShotSG's, the ones the round's totals add up, so the two always agree.
++import { formatHoleList } from './round'
++import { shotRowToShot, shotsCoverScore } from './sg'
++import { perShotSG } from './sg-calculator'
++import type { SgBaseline } from './sg-scratch'
++import type { Database } from '@oga/supabase'
++
++type HoleRow = Database['public']['Tables']['holes']['Row']
++type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
++type ShotRow = Database['public']['Tables']['shots']['Row']
++
++/** Within this of zero is an average shot: distances and lies are entered by
++ *  eye, so a smaller figure says little. */
++export const AVERAGE_SHOT_SG = 0.1
++
++export interface ShotValue {
++  id: string
++  holeNumber: number
++  shotNumber: number
++  /** Null where the shot has no distance to value it from. */
++  sg: number | null
++  row: ShotRow
++}
++
++export interface HoleShotValues {
++  number: number
++  par: number
++  score: number
++  /** The valued shots added up; null with none. */
++  sg: number | null
++  /** False where shots are missing, so none can be valued. */
++  complete: boolean
++  shots: ShotValue[]
++}
++
++/** One hole's shots in order, each with its strokes gained against `who`. */
++export function holeShotValues(
++  hole: Pick<HoleRow, 'number' | 'par'>,
++  hs: HoleScoreRow,
++  shots: readonly ShotRow[],
++  who: SgBaseline,
++): HoleShotValues {
++  const rows = shots.filter((s) => s.hole_score_id === hs.id).sort((a, b) => a.shot_number - b.shot_number)
++  const par = hs.par ?? hole.par
++  const complete = rows.length > 0 && shotsCoverScore(rows, hs.score)
++  const valued = complete ? perShotSG(rows.map((s, i) => ({ ...shotRowToShot(s), par, isLastShot: i === rows.length - 1 })), who) : []
++  const values = rows.map((row, i) => ({ id: row.id, holeNumber: hole.number, shotNumber: row.shot_number, sg: valued[i]?.sg ?? null, row }))
++  const known = values.filter((v) => v.sg != null)
++  return { number: hole.number, par, score: hs.score, sg: known.length ? known.reduce((a, v) => a + v.sg!, 0) : null, complete, shots: values }
++}
++
++/** Every hole played, by hole number: one with a score and no shots stays in, uncounted. */
++export function roundShotValues(args: { holes: readonly HoleRow[]; holeScores: readonly HoleScoreRow[]; shots: readonly ShotRow[] }, who: SgBaseline): HoleShotValues[] {
++  const byHole = new Map(args.holeScores.map((hs) => [hs.hole_id, hs]))
++  return args.holes
++    .flatMap((h) => {
++      const hs = byHole.get(h.id)
++      return hs ? [holeShotValues(h, hs, args.shots, who)] : []
++    })
++    .filter((h) => h.shots.length > 0 || h.score > 0)
++    .sort((a, b) => a.number - b.number)
++}
++
++/** The round's most costly and best shots, worst and best first. An average
++ *  shot is in neither, so a list can be short. */
++export function shotsThatMattered(holes: readonly HoleShotValues[], count = 3): { lost: ShotValue[]; gained: ShotValue[] } {
++  const all = holes.flatMap((h) => h.shots).filter((s) => s.sg != null)
++  const by = [...all].sort((a, b) => a.sg! - b.sg!)
++  return {
++    lost: by.filter((s) => s.sg! <= -AVERAGE_SHOT_SG).slice(0, count),
++    gained: by.filter((s) => s.sg! >= AVERAGE_SHOT_SG).reverse().slice(0, count),
++  }
++}
++
++/** The holes left out of the figures, in words; null when all are in. */
++export function shotsMissingLine(holes: readonly HoleShotValues[]): string | null {
++  const out = holes.filter((h) => !h.complete).map((h) => h.number)
++  if (out.length) return out.length === 1 ? `Hole ${out[0]} isn’t counted: some of its shots are missing.` : `Holes ${formatHoleList(out)} aren’t counted: some of their shots are missing.`
++  const blank = holes.flatMap((h) => h.shots).filter((s) => s.sg == null).length
++  return blank ? `${blank === 1 ? '1 shot isn’t' : `${blank} shots aren’t`} counted: no distance was saved.` : null
++}
 diff --git a/packages/core/src/stats.ts b/packages/core/src/stats.ts
 index fabb4cd4..2a09737e 100644
 --- a/packages/core/src/stats.ts
