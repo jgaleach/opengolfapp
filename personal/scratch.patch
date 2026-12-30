@@ -28470,7 +28470,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..91b51bf0 100644
+index 5f5b448c..53a2503b 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,64 +1,40 @@
@@ -28701,11 +28701,20 @@ index 5f5b448c..91b51bf0 100644
    const lastHeadingRef = useRef<number | null>(null)
    const feedHeading = (deg: number) => {
      const last = lastHeadingRef.current
-@@ -215,17 +129,12 @@ export function HoleMap({
+@@ -208,6 +122,7 @@ export function HoleMap({
+     lastHeadingRef.current = deg
+     onHeading?.(deg)
+   }
++  const touchedAt = useRef(0)
+   const cameraRef = useHoleCamera({
+     center,
+     ball,
+@@ -215,17 +130,13 @@ export function HoleMap({
      roundPin,
      phase,
      styleLoaded,
 +    holdCamera: closeUp != null,
++    framed: fitHole != null,
      gpsPosition,
      courseCenter,
 -    mapViewRef,
@@ -28717,11 +28726,11 @@ index 5f5b448c..91b51bf0 100644
    })
  
 -  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase, onRecenterBall })
-+  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
++  const recenterOnGps = useCameraMoves({ cameraRef, mapViewRef, touchedAt, styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,155 +161,12 @@ export function HoleMap({
+@@ -252,155 +163,12 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -28878,7 +28887,7 @@ index 5f5b448c..91b51bf0 100644
    // Breadcrumb line through every previous shot start, with a final
    // segment to the current ball so the most recent leg is visible too.
    // Filtered to require at least 2 points so the LineString geometry
-@@ -448,7 +214,7 @@ export function HoleMap({
+@@ -448,7 +216,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -28887,7 +28896,7 @@ index 5f5b448c..91b51bf0 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +227,7 @@ export function HoleMap({
+@@ -461,7 +229,7 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -28896,7 +28905,7 @@ index 5f5b448c..91b51bf0 100644
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,18 +286,15 @@ export function HoleMap({
+@@ -520,28 +288,25 @@ export function HoleMap({
        onPlacePin?.(c)
        return
      }
@@ -28917,8 +28926,10 @@ index 5f5b448c..91b51bf0 100644
  
    return (
      <GestureDetector gesture={mapGestures}>
-@@ -540,8 +303,7 @@ export function HoleMap({
+       <View
+         style={{ flex: 1, position: 'relative' }}
          onTouchStart={(e) => {
++          touchedAt.current = Date.now()
            // Over a GL marker the touch target is the MapView, which fills this view.
            lastTouchRef.current = [e.nativeEvent.locationX, e.nativeEvent.locationY]
 -          const warmAt = isAimPhase ? aim : ball ?? center
@@ -28927,7 +28938,7 @@ index 5f5b448c..91b51bf0 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,13 +312,13 @@ export function HoleMap({
+@@ -550,13 +315,13 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -28944,7 +28955,7 @@ index 5f5b448c..91b51bf0 100644
            onPress={handleTap}
            onDidFinishLoadingStyle={() => setStyleLoaded(true)}
            onDidFinishLoadingMap={onMapLoaded}
-@@ -566,33 +328,18 @@ export function HoleMap({
+@@ -566,33 +331,18 @@ export function HoleMap({
                settledCamRef.current = { lng, lat, heading: state.properties.heading }
                feedHeading(state.properties.heading)
              }
@@ -28981,7 +28992,7 @@ index 5f5b448c..91b51bf0 100644
                    onCameraChanged?.()
                  }
                : onHeading
-@@ -635,6 +382,7 @@ export function HoleMap({
+@@ -635,6 +385,7 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -28989,7 +29000,7 @@ index 5f5b448c..91b51bf0 100644
                segment={pastSegmentLine}
                onSelect={pastCrumbs.onSelect}
                belowLayerID={effectivePin ? BELOW : undefined}
-@@ -654,41 +402,22 @@ export function HoleMap({
+@@ -654,41 +405,22 @@ export function HoleMap({
              />
            )}
  
@@ -29045,7 +29056,7 @@ index 5f5b448c..91b51bf0 100644
            {/* Single flag at effectivePin (roundPin > pin). Strong tone
                when this round's pin is set, dim when only the stored
                hole pin is known. In PIN mode the annotation is draggable
-@@ -704,12 +433,12 @@ export function HoleMap({
+@@ -704,12 +436,12 @@ export function HoleMap({
                coordinate={toCoord(effectivePin)}
                ref={flagRef}
                anchor={FLAG_ANCHOR}
@@ -29060,7 +29071,7 @@ index 5f5b448c..91b51bf0 100644
                  const c = extractCoord(e)
                  if (c) onPlacePin?.(c)
                }}
-@@ -718,80 +447,7 @@ export function HoleMap({
+@@ -718,80 +450,7 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
            )}
  
@@ -29142,7 +29153,7 @@ index 5f5b448c..91b51bf0 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -825,16 +481,16 @@ export function HoleMap({
+@@ -825,16 +484,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -29163,7 +29174,7 @@ index 5f5b448c..91b51bf0 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,27 +498,34 @@ export function HoleMap({
+@@ -842,27 +501,34 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -29204,7 +29215,7 @@ index 5f5b448c..91b51bf0 100644
            map={mapViewRef}
            heading={() => settledCamRef.current?.heading ?? 0}
            size={mapSize}
-@@ -912,7 +575,7 @@ function PaperPuck() {
+@@ -912,7 +578,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -30604,10 +30615,10 @@ index 2db83900..654c3c79 100644
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..2f4dd5eb 100644
+index 38ea6a7f..006c4e61 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,313 @@
+@@ -1,411 +1,316 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -30889,7 +30900,10 @@ index 38ea6a7f..2f4dd5eb 100644
 -    storedPin: data.storedPin,
 -    roundPin: data.roundPin,
      tee: data.tee,
-     hasPriorShots: data.shotCount > 0,
+-    hasPriorShots: data.shotCount > 0,
++    // Shots still loading count too: a tee ball put down meanwhile stayed on as
++    // an extra shot when they arrived.
++    hasPriorShots: data.shotCount > 0 || data.shotsOutOfReach,
    })
 -
 -  // Played-hole mode (#1115): the stepper (pick, drag, Add, Delete) on any hole
@@ -31089,7 +31103,8 @@ index 38ea6a7f..2f4dd5eb 100644
 +  const unsaved: UnsavedShot | null = state.ball ? { at: state.ball, club: draft.club ?? null, lie } : null
 +  // A spot tapped on the green is the first putt, not a shot to the green.
 +  const onGreenSpot = !!saved && lie === 'green'
-+  const putting = !!spot && !!pin && (puttsOpen || onGreenSpot)
++  // Looking back at a hole already in shows all of it, not its green.
++  const putting = !editMode && !!spot && !!pin && (puttsOpen || onGreenSpot)
 +  const putts = usePutting({ pin, start: onGreenSpot ? saved!.start : null, from: onGreenSpot ? data.shots[data.shots.length - 2]?.start ?? null : spot })
 +
 +  const onCourse = onThisHole(state.gpsPosition, data.tee, pin)
@@ -31245,7 +31260,7 @@ index 38ea6a7f..2f4dd5eb 100644
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +315,8 @@ export default function LiveRoundSession({
+@@ -413,8 +318,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -31256,7 +31271,7 @@ index 38ea6a7f..2f4dd5eb 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +328,45 @@ export default function LiveRoundSession({
+@@ -426,131 +331,45 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -31416,7 +31431,7 @@ index 38ea6a7f..2f4dd5eb 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +383,195 @@ export default function LiveRoundSession({
+@@ -567,319 +386,195 @@ export default function LiveRoundSession({
      )
    }
  
@@ -31917,7 +31932,7 @@ index 38ea6a7f..2f4dd5eb 100644
        </View>
  
        <HoleModals
-@@ -915,7 +607,7 @@ export default function LiveRoundSession({
+@@ -915,7 +610,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -31926,7 +31941,7 @@ index 38ea6a7f..2f4dd5eb 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +621,6 @@ export default function LiveRoundSession({
+@@ -929,11 +624,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -31938,7 +31953,7 @@ index 38ea6a7f..2f4dd5eb 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +633,31 @@ export default function LiveRoundSession({
+@@ -946,24 +636,31 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -31975,7 +31990,7 @@ index 38ea6a7f..2f4dd5eb 100644
            onEndRound={() => {
              setMenuOpen(false)
              setActiveDialog('end')
-@@ -974,9 +668,7 @@ export default function LiveRoundSession({
+@@ -974,9 +671,7 @@ export default function LiveRoundSession({
            }}
          />
        )}
@@ -35165,19 +35180,24 @@ index 53e34f76..0779f92c 100644
      data.storedPin,
      data.resolvedHole?.par,
 diff --git a/apps/mobile/components/round/hooks/useCameraMoves.ts b/apps/mobile/components/round/hooks/useCameraMoves.ts
-index 81cd9d7a..f1f997d8 100644
+index 81cd9d7a..ea465353 100644
 --- a/apps/mobile/components/round/hooks/useCameraMoves.ts
 +++ b/apps/mobile/components/round/hooks/useCameraMoves.ts
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,7 @@
  import { useCallback, useEffect, type RefObject } from 'react'
  import Mapbox from '@rnmapbox/maps'
 -import { bearingDegrees } from '@oga/core'
-+import { bearingDegrees, zoomFor } from '@oga/core'
++import { holeFrame, zoomFor } from '@oga/core'
++import { distanceYards } from '../../../lib/maps'
  import { headingUpTheHole } from './useHoleCamera'
  import type { LatLng } from '../HoleMap.types'
  
-@@ -14,29 +14,31 @@ export function useCameraMoves({
+@@ -12,50 +13,80 @@ function toCoord(l: LatLng): [number, number] {
+ // hole (past round), snap to a shot (focusOn), and the recenter key's action.
+ export function useCameraMoves({
    cameraRef,
++  mapViewRef,
++  touchedAt,
    styleLoaded,
    fitHole,
 +  closeUp,
@@ -35190,6 +35210,9 @@ index 81cd9d7a..f1f997d8 100644
 -  onRecenterBall,
  }: {
    cameraRef: RefObject<Mapbox.Camera | null>
++  mapViewRef: RefObject<Mapbox.MapView | null>
++  /** When a finger was last on the map. */
++  touchedAt: RefObject<number>
    styleLoaded: boolean
    fitHole: [LatLng, LatLng] | null | undefined
 +  closeUp: { at: LatLng; yards: number; heading: number } | null | undefined
@@ -35201,45 +35224,75 @@ index 81cd9d7a..f1f997d8 100644
    isPlaceBallPhase: boolean
 -  onRecenterBall: ((loc: LatLng) => void) | undefined
  }): () => Promise<void> {
-   // Whole-hole framing for the past-round map (#611 §19.2: "fit tee→pin"):
-   // up the hole, both ends inside the map, once per hole. Runs after
-   // useHoleCamera's own first frame, so it's the one that sticks.
+-  // Whole-hole framing for the past-round map (#611 §19.2: "fit tee→pin"):
+-  // up the hole, both ends inside the map, once per hole. Runs after
+-  // useHoleCamera's own first frame, so it's the one that sticks.
++  // The whole hole, tee to flag, once per hole and again when the green's
++  // close-up ends. One move, worked out here: asking the map to fit two points
++  // while it was zoomed in on the last green left it there (owner, 2026-12-30).
    const fitKey = fitHole ? `${fitHole[0].lat},${fitHole[0].lng},${fitHole[1].lat},${fitHole[1].lng}` : null
++  const ready = mapSize != null
    useEffect(() => {
 -    if (!fitHole || !styleLoaded || !cameraRef.current) return
-+    if (!fitHole || closeUp || !styleLoaded || !cameraRef.current) return
-     const [a, b] = fitHole
-     try {
-       cameraRef.current.setCamera({
-@@ -55,7 +57,26 @@ export function useCameraMoves({
-     } catch {
-       // native camera released — the next hole change re-frames
-     }
--  }, [fitKey, styleLoaded])
-+  }, [fitKey, styleLoaded, !closeUp])
+-    const [a, b] = fitHole
++    if (!fitHole || closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
++    const f = holeFrame(fitHole[0], fitHole[1], mapSize, 48, 100)
++    const go = (how: { animationDuration: number; animationMode?: 'none' }) => {
++      try {
++        cameraRef.current?.setCamera({ centerCoordinate: toCoord(f.at), zoomLevel: f.zoom, heading: f.heading, pitch: 0, ...how })
++      } catch {
++        // native camera released — the next hole change re-frames
++      }
++    }
++    let live = true
++    const started = Date.now()
++    go({ animationDuration: 600 })
++    // iOS drops an animated move it is interrupted in. If the map never got
++    // there, and nobody has touched it since, put it there outright.
++    const t = setTimeout(async () => {
++      const at = await mapViewRef.current?.getCenter().catch(() => null)
++      if (!live || !at || touchedAt.current > started) return
++      if (distanceYards({ lat: at[1]!, lng: at[0]! }, f.at) > 25) go({ animationDuration: 0, animationMode: 'none' })
++    }, 1000)
++    return () => {
++      live = false
++      clearTimeout(t)
++    }
++  }, [fitKey, styleLoaded, !closeUp, ready])
 +
 +  // The green fills the map while its putts go in: near enough that a finger is
 +  // about a foot. Once each time it opens, so the player's own pinch stands.
 +  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
-+  const ready = mapSize != null
 +  useEffect(() => {
 +    if (!closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
-+    try {
-+      cameraRef.current.setCamera({
+     try {
+       cameraRef.current.setCamera({
+-        bounds: {
+-          ne: [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)],
+-          sw: [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)],
+-          paddingTop: 48,
+-          paddingBottom: 100,
+-          paddingLeft: 40,
+-          paddingRight: 40,
+-        },
+-        heading: bearingDegrees(a.lat, a.lng, b.lat, b.lng),
 +        centerCoordinate: toCoord(closeUp.at),
 +        zoomLevel: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat),
 +        heading: closeUp.heading,
-+        pitch: 0,
+         pitch: 0,
+-        animationDuration: 600,
 +        animationDuration: 700,
-+      })
-+    } catch {
+       })
+     } catch {
+-      // native camera released — the next hole change re-frames
 +      // native camera released
-+    }
+     }
+-  }, [fitKey, styleLoaded])
 +  }, [closeKey, styleLoaded, ready])
  
    // Explicit camera focus, independent of useHoleCamera's `center`/GPS/phase
    // machinery — those effects are tightly interlocked (auto-center-on-GPS
-@@ -116,9 +137,6 @@ export function useCameraMoves({
+@@ -116,9 +147,6 @@ export function useCameraMoves({
      } catch {
        // native camera released — the ball snap below still applies
      }
@@ -35353,7 +35406,7 @@ index 2cab72b9..00000000
 -  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap }
 -}
 diff --git a/apps/mobile/components/round/hooks/useHoleCamera.ts b/apps/mobile/components/round/hooks/useHoleCamera.ts
-index afc480e3..cbd83e06 100644
+index afc480e3..e75b3ddd 100644
 --- a/apps/mobile/components/round/hooks/useHoleCamera.ts
 +++ b/apps/mobile/components/round/hooks/useHoleCamera.ts
 @@ -1,8 +1,7 @@
@@ -35367,16 +35420,19 @@ index afc480e3..cbd83e06 100644
  import type { HoleMapPhase, LatLng } from '../HoleMap.types'
  
  function toCoord(l: LatLng): [number, number] {
-@@ -29,6 +28,8 @@ interface UseHoleCameraOpts {
+@@ -29,6 +28,11 @@ interface UseHoleCameraOpts {
    roundPin?: LatLng | null
    phase: HoleMapPhase
    styleLoaded: boolean
 +  /** The green is already in close-up: placing the pin leaves the camera be. */
 +  holdCamera?: boolean
++  /** The caller frames the whole hole itself (fitHole): no tee framing here,
++   *  since two moves in one tick cancel each other. */
++  framed?: boolean
    /**
     * Latest GPS position from useHoleState. When present AND
     * the player is within ~1000 m of the course centroid, the camera
-@@ -42,29 +43,11 @@ interface UseHoleCameraOpts {
+@@ -42,29 +46,11 @@ interface UseHoleCameraOpts {
     * proximity check; absent → auto-center is skipped.
     */
    courseCenter?: LatLng | null
@@ -35406,11 +35462,12 @@ index afc480e3..cbd83e06 100644
  // Owns every camera positioning side-effect for HoleMap. The hook
  // returns the camera ref so HoleMap can mount it on the Mapbox.Camera
  // instance; all flyTo / setCamera scheduling is internal.
-@@ -75,28 +58,20 @@ export function useHoleCamera({
+@@ -75,32 +61,29 @@ export function useHoleCamera({
    roundPin,
    phase,
    styleLoaded,
 +  holdCamera = false,
++  framed = false,
    gpsPosition,
    courseCenter,
 -  mapViewRef,
@@ -35437,7 +35494,35 @@ index afc480e3..cbd83e06 100644
    useEffect(() => {
      if (!styleLoaded) return
      if (cameraInitialized.current) return
-@@ -228,7 +203,7 @@ export function useHoleCamera({
+     if (!cameraRef.current) return
++    if (framed) {
++      cameraInitialized.current = true
++      return
++    }
+     // setCamera throws on Android when the native camera handle has
+     // been released (e.g. hole transition mid-animation); the JS ref
+     // can stay truthy through teardown in @rnmapbox/maps 10.1.x.
+@@ -139,6 +122,10 @@ export function useHoleCamera({
+     ) {
+       return
+     }
++    if (framed) {
++      lastHoleCenterRef.current = center
++      return
++    }
+     try {
+       cameraRef.current.setCamera({
+         centerCoordinate: toCoord(center),
+@@ -199,7 +186,7 @@ export function useHoleCamera({
+     // moved it (#1110), or the round's pin loaded after the hole's. Leave the
+     // camera alone: reframing at zoom 17 was a zoom-out right after placing
+     // the pin on the green (owner, 2026-11-28). Only a hole's first frame moves.
+-    if (headingAppliedPinRef.current) {
++    if (headingAppliedPinRef.current || framed) {
+       headingAppliedPinRef.current = key
+       return
+     }
+@@ -228,7 +215,7 @@ export function useHoleCamera({
    useEffect(() => {
      if (!styleLoaded) return
      if (!cameraInitialized.current) return
@@ -35446,7 +35531,7 @@ index afc480e3..cbd83e06 100644
      if (!gpsPosition || !courseCenter) return
      if (distanceYards(gpsPosition, courseCenter) > AUTO_CENTER_GATE_YARDS) return
      if (!cameraRef.current) return
-@@ -265,7 +240,7 @@ export function useHoleCamera({
+@@ -265,7 +252,7 @@ export function useHoleCamera({
        pinSnappedRef.current = false
        return
      }
@@ -35455,7 +35540,7 @@ index afc480e3..cbd83e06 100644
      if (!cameraRef.current) return
      // No stored pin (#959): leave the camera where it is. Zooming onto the
      // ball put the green off-screen, and with no pin the direction to the
-@@ -287,188 +262,5 @@ export function useHoleCamera({
+@@ -287,188 +274,5 @@ export function useHoleCamera({
      }
    }, [isPinMode, roundPin?.lat, roundPin?.lng, pin?.lat, pin?.lng])
  
@@ -42440,12 +42525,12 @@ index 7c5b66b6..c6b783d0 100644
  
 diff --git a/packages/core/src/putt-entry.test.ts b/packages/core/src/putt-entry.test.ts
 new file mode 100644
-index 00000000..2fa19354
+index 00000000..1c0ddff4
 --- /dev/null
 +++ b/packages/core/src/putt-entry.test.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,83 @@
 +import { describe, expect, it } from 'vitest'
-+import { aroundHole, fromAroundHole, greenCloseUp, missOf, missViewFt, missWords, puttEntries, puttLength, stepLength, withLength, zoomFor } from './putt-entry'
++import { aroundHole, fromAroundHole, greenCloseUp, holeFrame, missOf, missViewFt, missWords, puttEntries, puttLength, stepLength, withLength, zoomFor } from './putt-entry'
 +
 +const pin = { lat: 55.907, lng: -3.29 }
 +// Feet east and north of the pin.
@@ -42501,19 +42586,45 @@ index 00000000..2fa19354
 +    expect([missViewFt(10), missViewFt(40), missViewFt(10, 14)]).toEqual([6, 12, 17])
 +  })
 +})
++
++describe('holeFrame', () => {
++  const size = { w: 390, h: 650 }
++  // Where a point lands down the screen, for a hole running up it.
++  const down = (f: ReturnType<typeof holeFrame>, p: { lat: number; lng: number }) => {
++    const metres = (f.at.lat - p.lat) * 111195
++    return size.h / 2 + metres / ((78271.517 * Math.cos((55.905 * Math.PI) / 180)) / 2 ** f.zoom)
++  }
++  it('puts the flag near the top and the tee near the bottom', () => {
++    const tee = { lat: 55.903, lng: -3.29 }
++    const pin = { lat: 55.907, lng: -3.29 }
++    const f = holeFrame(tee, pin, size, 48, 100)
++    expect(down(f, pin)).toBeCloseTo(48, -1)
++    expect(down(f, tee)).toBeCloseTo(550, -1)
++    expect(f.heading).toBeCloseTo(0, 5)
++  })
++  it('turns so a hole going south still runs up the screen', () => {
++    expect(holeFrame({ lat: 55.907, lng: -3.29 }, { lat: 55.903, lng: -3.29 }, size, 48, 100).heading).toBeCloseTo(180, 5)
++  })
++  it('copes with a tee and flag in the same spot', () => {
++    const p = { lat: 55.9, lng: -3.29 }
++    const f = holeFrame(p, p, size, 48, 100)
++    expect(f.at).toEqual(p)
++    expect(f.zoom).toBe(20)
++  })
++})
 diff --git a/packages/core/src/putt-entry.ts b/packages/core/src/putt-entry.ts
 new file mode 100644
-index 00000000..d402f1ae
+index 00000000..f4a8dab2
 --- /dev/null
 +++ b/packages/core/src/putt-entry.ts
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,108 @@
 +// Putting from the map (#personal): where the ball lay on a close-up of the
 +// green gives a putt its length; where a miss stopped gives the next length and
 +// how it missed. A length the player set by hand always wins.
 +import { greenMiddle } from './green/frame'
 +import type { GeoPoint } from './shot-dispersion-geo'
 +import { puttFeet, puttSpot, stepPutt, type PuttEntry } from './shot-entry'
-+import { haversineYards } from './units'
++import { bearingDegrees, haversineYards } from './units'
 +
 +export interface PuttSpot {
 +  at: GeoPoint
@@ -42590,6 +42701,23 @@ index 00000000..d402f1ae
 +export function zoomFor(yards: number, points: number, lat: number): number {
 +  const metresPerPoint = (yards * 0.9144) / Math.max(1, points)
 +  return Math.min(20, Math.log2((78271.517 * Math.cos((lat * Math.PI) / 180)) / metresPerPoint))
++}
++
++/** The camera that shows a whole hole, tee at the bottom and flag at the top,
++ *  clear of `top` and `bottom` points of the map's edges. */
++export function holeFrame(tee: GeoPoint, pin: GeoPoint, size: { w: number; h: number }, top: number, bottom: number): { at: GeoPoint; zoom: number; heading: number } {
++  const yards = haversineYards(tee.lat, tee.lng, pin.lat, pin.lng)
++  const room = Math.max(1, size.h - top - bottom)
++  const zoom = zoomFor(Math.max(yards, 1), room, (tee.lat + pin.lat) / 2)
++  // More is kept clear below than above, so the middle of the map is a little nearer the tee.
++  const metresPerPoint = (78271.517 * Math.cos((((tee.lat + pin.lat) / 2) * Math.PI) / 180)) / 2 ** zoom
++  const shift = yards > 0 ? Math.min(0.5, ((bottom - top) / 2) * (metresPerPoint / 0.9144) / yards) : 0
++  const t = 0.5 - shift
++  return {
++    at: { lat: tee.lat + (pin.lat - tee.lat) * t, lng: tee.lng + (pin.lng - tee.lng) * t },
++    zoom,
++    heading: yards < 5 ? 0 : bearingDegrees(tee.lat, tee.lng, pin.lat, pin.lng),
++  }
 +}
 +
 +/** "short and right", "long", for the line under a miss. */
