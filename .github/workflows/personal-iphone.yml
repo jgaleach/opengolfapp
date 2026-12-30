@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   build:
-    # Two kinds of Mac, because GitHub sometimes has none of one kind free.
-    # Either result is the same app: use whichever finishes.
+    # GitHub's newer Macs (macos-26) are often all busy; the Intel ones are free.
     strategy:
       fail-fast: false
       matrix:
@@ -89,23 +88,25 @@ jobs:
         working-directory: apps/mobile/ios
         run: |
           set -o pipefail
-          xcodebuild -workspace OGAScratch.xcworkspace -scheme OGAScratch -configuration Release \
+          NAME="$(basename ./*.xcworkspace .xcworkspace)"
+          xcodebuild -workspace "$NAME.xcworkspace" -scheme "$NAME" -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: unre|BUILD|^\*\*" || { grep -nE "error:" "$RUNNER_TEMP/build.log" | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
 
       - name: Package
         run: |
-          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/OGAScratch.app"
+          APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -1)"
+          echo "Built $APP"
           [ -s "$APP/main.jsbundle" ] || { echo "::error::the app has no JavaScript bundle"; exit 1; }
           grep -aq 'ibasemaps-api.arcgis.com' "$APP/main.jsbundle" && grep -aqF -- "$EXPO_PUBLIC_ESRI_KEY" "$APP/main.jsbundle" || { echo "::error::the app is missing the Esri maps or their key"; exit 1; }
           mkdir -p "$RUNNER_TEMP/out/Payload"
           cp -R "$APP" "$RUNNER_TEMP/out/Payload/"
-          cd "$RUNNER_TEMP/out" && zip -qry OGAScratch-unsigned.ipa Payload && ls -lh OGAScratch-unsigned.ipa
+          cd "$RUNNER_TEMP/out" && zip -qry StrokesGained-unsigned.ipa Payload && ls -lh StrokesGained-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.mac == 'macos-26' && 'OGAScratch-unsigned' || 'OGAScratch-unsigned-intel' }}
-          path: ${{ runner.temp }}/out/OGAScratch-unsigned.ipa
+          name: StrokesGained-unsigned
+          path: ${{ runner.temp }}/out/StrokesGained-unsigned.ipa
           if-no-files-found: error
           retention-days: 90

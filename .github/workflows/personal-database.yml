@@ -38,5 +38,7 @@ jobs:
           else echo "already loaded"; fi
       - name: Approve courses
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/approve-courses.sql
+      - name: Let the app add courses
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/course-saver.sql
       - name: Check
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f personal/check-database.sql
