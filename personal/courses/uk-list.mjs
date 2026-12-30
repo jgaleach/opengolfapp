@@ -18,7 +18,7 @@ const R = Math.PI / 180
 const km = (a, b, c, d) => 12742 * Math.asin(Math.sqrt(Math.sin(((c - a) * R) / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin(((d - b) * R) / 2) ** 2))
 const f5 = (n) => Math.round(n * 1e5) / 1e5
 
-const areas = await ask('nwr["leisure"="golf_course"](area.uk);out tags center bb;')
+const areas = await ask('node["leisure"="golf_course"](area.uk);out;wr["leisure"="golf_course"](area.uk);out tags bb;')
 console.log('courses', areas.length)
 const lines = await ask('way["golf"="hole"](area.uk);out tags geom;')
 console.log('holes', lines.length)
@@ -32,7 +32,7 @@ const holes = lines.filter((w) => w.geometry?.length > 1).map((w) => {
   return { ref: w.tags.ref ?? '', name: w.tags.name ?? '', course: w.tags['course'] ?? w.tags['golf:course'] ?? w.tags['golf:course:name'] ?? '', par: w.tags.par ?? '', si: w.tags.handicap ?? '', y: Math.round(m * 1.09361), t: [f5(a.lat), f5(a.lon)], g: [f5(b.lat), f5(b.lon)] }
 })
 const courses = areas.flatMap((e) => {
-  const c = e.center ?? { lat: e.lat, lon: e.lon }, b = e.bounds
+  const b = e.bounds, c = b ? { lat: (b.minlat + b.maxlat) / 2, lon: (b.minlon + b.maxlon) / 2 } : { lat: e.lat, lon: e.lon }
   if (!c.lat) return []
   let town = '', best = 99
   for (const p of towns) { if (Math.abs(p.lat - c.lat) > 0.15) continue; const d = km(p.lat, p.lon, c.lat, c.lon) / (p.tags.place === 'city' ? 3 : p.tags.place === 'town' ? 2 : 1); if (d < best) { best = d; town = p.tags.name } }
@@ -44,4 +44,5 @@ writeFileSync('personal/courses/data/uk-raw.json', '[\n' + courses.map((c) => JS
 // Holes near Edinburgh, to test telling neighbouring courses apart.
 writeFileSync('personal/courses/data/lothian-holes.json', '[\n' + holes.filter((h) => km(55.95, -3.1, ...h.t) < 60).map((h) => JSON.stringify(h)).join(',\n') + '\n]\n')
 const named = courses.filter((c) => c.n)
+if (named.length < 1500) throw new Error(`only ${named.length} courses: something is wrong`)
 console.log(`named ${named.length}, with 9+ holes drawn ${named.filter((c) => c.drawn >= 9).length}, unnamed ${courses.length - named.length}`)
