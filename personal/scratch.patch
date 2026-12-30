@@ -2710,7 +2710,7 @@ index 51fcdc4f..45d8e467 100644
            setView('map')
          }}
 diff --git a/apps/mobile/app/(app)/round/new.tsx b/apps/mobile/app/(app)/round/new.tsx
-index a3e3fabe..0274afbe 100644
+index a3e3fabe..8fefdb79 100644
 --- a/apps/mobile/app/(app)/round/new.tsx
 +++ b/apps/mobile/app/(app)/round/new.tsx
 @@ -1,8 +1,8 @@
@@ -2994,7 +2994,21 @@ index a3e3fabe..0274afbe 100644
              setPendingCourse({ id: course.id, name: name.trim() })
              setBusy(false)
            } catch (err) {
-@@ -637,7 +570,7 @@ function NewRoundScreen() {
+@@ -623,7 +556,7 @@ function NewRoundScreen() {
+   return (
+     <PaperSurface style={{ flex: 1, paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 18 }}>
+       <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
+-        {mode === 'past' ? 'Log past round' : 'Start live round'}
++        {mode === 'past' ? 'Enter a round I’ve played' : 'Start a round'}
+       </Text>
+       <Text
+         maxFontSizeMultiplier={FONT_CAP}
+@@ -633,11 +566,11 @@ function NewRoundScreen() {
+           marginBottom: 14,
+         }]}
+       >
+-        {mode === 'past' ? 'Pick the course you played' : 'Pick a course to start'}
++        Pick a course
        </Text>
        <TextInput
          placeholder="Search courses…"
@@ -22280,7 +22294,7 @@ index 00000000..e582d732
 +  )
 +}
 diff --git a/apps/mobile/components/paper/Paper.tsx b/apps/mobile/components/paper/Paper.tsx
-index f12b20da..28555144 100644
+index f12b20da..1008d50b 100644
 --- a/apps/mobile/components/paper/Paper.tsx
 +++ b/apps/mobile/components/paper/Paper.tsx
 @@ -1,7 +1,6 @@
@@ -22412,25 +22426,28 @@ index f12b20da..28555144 100644
          },
          style,
        ]}
-@@ -322,7 +279,6 @@ export function Rocker<T extends string>({
+@@ -322,7 +279,7 @@ export function Rocker<T extends string>({
    height = 44,
    fontSize = 14,
    iconBeside = false,
 -  onDark = false,
++  glass = false,
    style,
  }: {
    options: RockerOption<T>[]
-@@ -333,9 +289,6 @@ export function Rocker<T extends string>({
+@@ -333,9 +290,8 @@ export function Rocker<T extends string>({
    fontSize?: number
    /** Glyph left of the label instead of above it. */
    iconBeside?: boolean
 -  /** On a near-black band the idle white halves outshine the pressed one
 -   *  (#1652): idle faces drop to chrome 88% with an ink-dim label. */
 -  onDark?: boolean
++  /** Over the map: the live round's see-through white keys. */
++  glass?: boolean
    style?: StyleProp<ViewStyle>
  }) {
    return (
-@@ -343,11 +296,10 @@ export function Rocker<T extends string>({
+@@ -343,11 +299,11 @@ export function Rocker<T extends string>({
        style={[
          {
            flexDirection: 'row',
@@ -22441,11 +22458,12 @@ index f12b20da..28555144 100644
 -          backgroundColor: onDark ? 'transparent' : P.raised,
 +          padding: 3,
 +          gap: 3,
-+          backgroundColor: '#E9E9ED',
++          backgroundColor: glass ? MAP_KEY.face : '#E9E9ED',
++          ...(glass && { borderWidth: 1, borderColor: MAP_KEY.edge }),
          },
          style,
        ]}
-@@ -374,34 +326,16 @@ export function Rocker<T extends string>({
+@@ -374,34 +330,16 @@ export function Rocker<T extends string>({
                alignItems: 'center',
                justifyContent: 'center',
                gap: iconBeside ? 5 : 1,
@@ -22453,7 +22471,7 @@ index f12b20da..28555144 100644
 -              borderLeftWidth: i === 0 ? 0 : 1,
 -              borderLeftColor: P.ink,
 +              borderRadius: R - 3,
-+              backgroundColor: on ? P.raised : 'transparent',
++              backgroundColor: on ? (glass ? '#D3E9DA' : P.raised) : 'transparent',
                opacity: o.disabled ? 0.45 : 1,
              }}
            >
@@ -25602,9 +25620,18 @@ index 00000000..e055aa0f
 +  )
 +}
 diff --git a/apps/mobile/components/round/new/RoundSetupStep.tsx b/apps/mobile/components/round/new/RoundSetupStep.tsx
-index f93be5b1..93e7304c 100644
+index f93be5b1..1172c6b6 100644
 --- a/apps/mobile/components/round/new/RoundSetupStep.tsx
 +++ b/apps/mobile/components/round/new/RoundSetupStep.tsx
+@@ -135,7 +135,7 @@ export function RoundSetupStep({
+       }}
+     >
+       <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
+-        {mode === 'past' ? 'Log past round' : 'Start live round'}
++        {mode === 'past' ? 'Enter a round I’ve played' : 'Start a round'}
+       </Text>
+       <Text
+         maxFontSizeMultiplier={FONT_CAP}
 @@ -297,7 +297,7 @@ export function RoundSetupStep({
            paddingVertical: 14,
            paddingBottom: insets.bottom + 14,
@@ -25614,8 +25641,25 @@ index f93be5b1..93e7304c 100644
            marginHorizontal: -18,
            paddingHorizontal: 18,
          }}
+@@ -307,14 +307,14 @@ export function RoundSetupStep({
+         </Key>
+         <Key
+           tone="primary"
+-          accessibilityLabel={busy ? 'Starting…' : mode === 'past' ? 'Log round →' : 'Start round →'}
++          accessibilityLabel={busy ? 'Starting…' : mode === 'past' ? 'Enter round →' : 'Start round →'}
+           onPress={() => onStart(teeId, teeColor, captureMode, holeCount, greenStimp, mode === 'past' ? playedAt : todayLocalDate())}
+           disabled={startDisabled}
+           style={{ flex: 2 }}
+           faceStyle={{ minHeight: 48 }}
+         >
+           <KeyText tone="primary" bold disabled={startDisabled}>
+-            {busy ? 'Starting…' : mode === 'past' ? 'Log round →' : 'Start round →'}
++            {busy ? 'Starting…' : mode === 'past' ? 'Enter round →' : 'Start round →'}
+           </KeyText>
+         </Key>
+       </View>
 diff --git a/apps/mobile/components/round/past/PastFooter.tsx b/apps/mobile/components/round/past/PastFooter.tsx
-index e4a5783e..8bd043fe 100644
+index e4a5783e..ad550a95 100644
 --- a/apps/mobile/components/round/past/PastFooter.tsx
 +++ b/apps/mobile/components/round/past/PastFooter.tsx
 @@ -19,7 +19,7 @@ export function PastFooter({ children }: { children: ReactNode }) {
@@ -25627,7 +25671,15 @@ index e4a5783e..8bd043fe 100644
          paddingHorizontal: MARGIN,
          paddingBottom: insets.bottom + 7,
        }}
-@@ -140,6 +140,8 @@ export function PastControls(p: {
+@@ -120,6 +120,7 @@ export function ModeRocker({
+       value={value}
+       onChange={(m) => m && onChange(m)}
+       iconBeside
++      glass
+       style={{ width: noPin ? 124 : 186 }}
+     />
+   )
+@@ -140,6 +141,8 @@ export function PastControls(p: {
    addingNumber: number
    count: number
    pos: number
@@ -25636,7 +25688,7 @@ index e4a5783e..8bd043fe 100644
    summary: string
    isLast: boolean
    canEdit: boolean
-@@ -151,7 +153,7 @@ export function PastControls(p: {
+@@ -151,7 +154,7 @@ export function PastControls(p: {
    onStep: (pos: number) => void
    onEdit: () => void
  }) {
@@ -25645,12 +25697,39 @@ index e4a5783e..8bd043fe 100644
    const { onMode, onRemove, onAdd, onStartAdd, onCancelAdd, onStep, onEdit } = p
    // Past the map cap (as the Dock drops Primary's sub line), the disabled Add
    // shot keeps the last shot's glyph + label and drops its caption: the
-@@ -189,14 +191,14 @@ export function PastControls(p: {
+@@ -163,7 +166,7 @@ export function PastControls(p: {
+     <PastFooter>
+       {mode === 'PIN' && completed ? (
+         <Voice trailing={<SmallKey label="Cancel" a11y="Cancel pin placement" onPress={() => onMode('PLACE_BALL')} />}>
+-          <Em>Where’s the flag?</Em> Tap it on the map.
++          Where’s the flag? Tap it on the map.
+         </Voice>
+       ) : !completed ? (
+         /* ───────── LOGGING (§19.4) ───────── */
+@@ -174,29 +177,29 @@ export function PastControls(p: {
+                 <SmallKey label="Cancel" a11y="Cancel pin placement" onPress={() => onMode('PLACE_BALL')} />
+               }
+             >
+-              <Em>Where’s the flag?</Em> Tap it on the map.
++              Where’s the flag? Tap it on the map.
+             </Voice>
+           ) : !hasPin ? (
+             <NoPinVoice onPress={() => onMode('PIN')} />
+           ) : mode === 'SET_AIM' ? (
+             <Voice>
+-              <Em>Tap where you aimed shot {n}.</Em>
++              Tap where you aimed shot {n}.
+             </Voice>
+           ) : !placedNow ? (
+             startedCount === 0 ? (
+               <Voice>
+-                <Em>Tap the map where you hit shot {n}.</Em>
++                Tap the map where you hit shot {n}.
                </Voice>
              ) : (
                <Voice>
 -                Shot {n - 1} is on the map. <Em>Tap where you hit shot {n}.</Em>
-+                <Em>Tap where you hit shot {n}.</Em>
++                Tap where you hit shot {n}.
                </Voice>
              )
            ) : (
@@ -25663,7 +25742,16 @@ index e4a5783e..8bd043fe 100644
              </Voice>
            )}
            <ButtonRow>
-@@ -306,7 +308,7 @@ export function UndoSlip({ label, bottom, onUndo }: { label: string | null; bott
+@@ -220,7 +223,7 @@ export function PastControls(p: {
+       ) : adding ? (
+         /* ───────── REVIEW: placing a newly added shot ───────── */
+         <Voice trailing={<SmallKey label="Cancel" a11y="Cancel adding shot" onPress={onCancelAdd} />}>
+-          <Em>Tap the map where you hit shot {addingNumber}.</Em>
++          Tap the map where you hit shot {addingNumber}.
+         </Voice>
+       ) : count === 0 ? (
+         /* ───────── REVIEW: finalized hole with no shots ───────── */
+@@ -306,7 +309,7 @@ export function UndoSlip({ label, bottom, onUndo }: { label: string | null; bott
              alignItems: 'center',
              gap: 10,
              borderWidth: 1,
