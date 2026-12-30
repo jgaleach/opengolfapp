@@ -365,19 +365,21 @@ index 84f4e801..c96bbd33 100644
            <MaterialCommunityIcons name={active ? 'play' : 'golf'} color={tone} size={ICON_SIZE} />
          </Animated.View>
 diff --git a/apps/mobile/app/(app)/bag.tsx b/apps/mobile/app/(app)/bag.tsx
-index 0cb687b8..1887f5f8 100644
+index 0cb687b8..da23c5aa 100644
 --- a/apps/mobile/app/(app)/bag.tsx
 +++ b/apps/mobile/app/(app)/bag.tsx
-@@ -20,7 +20,7 @@ import {
+@@ -20,7 +20,9 @@ import {
    clubTypicalDistance,
    distanceUnitAbbr,
    clubCardMeta,
 -  formatClubLabel,
 +  clubTypeLabel,
++  bagShortName,
++  shortClubName,
    MIN_SAMPLES_FOR_STATS,
    wholeDistance,
    type Club,
-@@ -41,7 +41,7 @@ import { Key, KeyText, PaperSurface } from '../../components/paper/Paper'
+@@ -41,7 +43,7 @@ import { Key, KeyText, PaperSurface } from '../../components/paper/Paper'
  import { FONT_CAP, P, R } from '../../components/paper/tokens'
  import { useAuth } from '../../hooks/useAuth'
  import { useUnits } from '../../hooks/useUnits'
@@ -386,7 +388,23 @@ index 0cb687b8..1887f5f8 100644
  import { GapChart, type ChartClub } from '../../components/bag/GapChart'
  import {
    deleteClub,
-@@ -89,7 +89,7 @@ export default function BagScreen() {
+@@ -56,6 +58,7 @@ const META: import('react-native').TextStyle = { ...TYPE.body, color: P.inkDim,
+ 
+ interface AddDraft {
+   name: string
++  shortName: string
+   category: ClubCategory
+   clubType: string
+   loft: string
+@@ -64,6 +67,7 @@ interface AddDraft {
+ 
+ const EMPTY_DRAFT: AddDraft = {
+   name: '',
++  shortName: '',
+   category: 'iron',
+   clubType: '7i',
+   loft: '',
+@@ -89,7 +93,7 @@ export default function BagScreen() {
    }, [bag])
    // Typical distance per row: measured from the player's shots once a club
    // has enough of them (the live wheel's rule), else the typed estimate (#1052).
@@ -395,7 +413,7 @@ index 0cb687b8..1887f5f8 100644
    const { unit } = useUnits()
    // Every in-bag club's typical distance and range, in the bag's own order;
    // core's bagGaps reads the holes, overlaps and the headline from them.
-@@ -97,8 +97,8 @@ export default function BagScreen() {
+@@ -97,8 +101,8 @@ export default function BagScreen() {
    const benched = bag.filter((c) => !c.in_bag)
    const readings: Reading[] = inBag.map((c) => {
      const d = byClub.get(c.club_type as Club)
@@ -406,7 +424,24 @@ index 0cb687b8..1887f5f8 100644
      return { id: c.id, clubType: c.club_type, loft: c.loft, typical, range: typical?.source === 'shots' ? (d?.range ?? null) : null, shots }
    })
    const readingOf = new Map(readings.map((r) => [r.id, r]))
-@@ -271,7 +271,7 @@ export default function BagScreen() {
+@@ -194,6 +198,7 @@ export default function BagScreen() {
+   function startEdit(c: UserClub) {
+     setDraft({
+       name: c.name,
++      shortName: c.short_name ?? '',
+       category: clubCategoryFor(c.club_type),
+       clubType: c.club_type,
+       loft: c.loft != null ? String(c.loft) : '',
+@@ -242,6 +247,8 @@ export default function BagScreen() {
+       await upsertClub(user.id, {
+         ...(editingId ? { id: editingId } : {}),
+         name: draft.name.trim(),
++        // Only said when there's one to keep or clear.
++        ...((draft.shortName.trim() || existing?.short_name) && { short_name: draft.shortName.trim() || null }),
+         club_type: existing
+           ? existing.club_type
+           : draft.clubType.trim().toLowerCase(),
+@@ -271,7 +278,7 @@ export default function BagScreen() {
    }
  
    return (
@@ -415,7 +450,7 @@ index 0cb687b8..1887f5f8 100644
        <PaperSurface style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
        <AppBar
          title="My bag"
-@@ -284,18 +284,18 @@ export default function BagScreen() {
+@@ -284,18 +291,18 @@ export default function BagScreen() {
              accessibilityLabel="Back to profile"
              hitSlop={10}
            >
@@ -437,7 +472,7 @@ index 0cb687b8..1887f5f8 100644
              Could not load bag: {userMessage(error)}
            </Text>
          </View>
-@@ -324,9 +324,9 @@ export default function BagScreen() {
+@@ -324,9 +331,9 @@ export default function BagScreen() {
                </Text>
                <GapChart gaps={gaps} unit={unit} ready={!shotsLoading || !user} />
                {/* Top of the yardage card: title, then the column heads on an ink rule. */}
@@ -449,7 +484,7 @@ index 0cb687b8..1887f5f8 100644
                    <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { flex: 1, paddingLeft: HANDLE }]}>Club</Text>
                    <Text
                      maxFontSizeMultiplier={FONT_CAP}
-@@ -355,7 +355,7 @@ export default function BagScreen() {
+@@ -355,7 +362,7 @@ export default function BagScreen() {
            )}
            ListFooterComponent={
              <View>
@@ -458,7 +493,7 @@ index 0cb687b8..1887f5f8 100644
                  {inBag.length === 0 ? (
                    <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.inkDim, fontSize: 16, marginBottom: 8 }]}>
                      Every club is on the bench. Put one back to start the card.
-@@ -363,7 +363,7 @@ export default function BagScreen() {
+@@ -363,7 +370,7 @@ export default function BagScreen() {
                  ) : null}
                  <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { lineHeight: 17 }]}>
                    Typical is the middle of your shots once a club has {MIN_SAMPLES_FOR_STATS}; before that, your own estimate in
@@ -467,7 +502,7 @@ index 0cb687b8..1887f5f8 100644
                    clubs. Hold ⠿ to set the order of the club wheel; tap a club to edit it.
                  </Text>
                </View>
-@@ -412,7 +412,7 @@ export default function BagScreen() {
+@@ -412,7 +419,7 @@ export default function BagScreen() {
            style={{
              flex: 1,
              justifyContent: 'flex-end',
@@ -476,7 +511,7 @@ index 0cb687b8..1887f5f8 100644
            }}
          >
            <ScrollView
-@@ -429,7 +429,7 @@ export default function BagScreen() {
+@@ -429,7 +436,7 @@ export default function BagScreen() {
                borderTopLeftRadius: R,
                borderTopRightRadius: R,
                borderTopWidth: 1,
@@ -485,7 +520,7 @@ index 0cb687b8..1887f5f8 100644
              }}
              contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 28 }}
            >
-@@ -499,7 +499,7 @@ export default function BagScreen() {
+@@ -499,7 +506,7 @@ export default function BagScreen() {
                              }))
                            }}
                          >
@@ -494,7 +529,7 @@ index 0cb687b8..1887f5f8 100644
                              ← Back to {CLUB_CATEGORY_LABELS[draft.category]} list
                            </Text>
                          </PressableTouch>
-@@ -512,7 +512,7 @@ export default function BagScreen() {
+@@ -512,7 +519,7 @@ export default function BagScreen() {
                        {CANONICAL_CLUBS_BY_CATEGORY[draft.category].map((c) => (
                          <Chip
                            key={c}
@@ -503,7 +538,34 @@ index 0cb687b8..1887f5f8 100644
                            active={draft.clubType === c}
                            onPress={() =>
                              setDraft((d) => ({ ...d, clubType: c }))
-@@ -570,7 +570,7 @@ export default function BagScreen() {
+@@ -533,7 +540,7 @@ export default function BagScreen() {
+               </>
+             )}
+ 
+-            <Field label="Display name">
++            <Field label="Name">
+               <TextInput
+                 value={draft.name}
+                 onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
+@@ -541,6 +548,17 @@ export default function BagScreen() {
+                 style={inputStyle}
+               />
+             </Field>
++            <Field label="Short name, shown while you enter shots">
++              <TextInput
++                value={draft.shortName}
++                onChangeText={(v) => setDraft((d) => ({ ...d, shortName: v }))}
++                // Left empty it follows the name.
++                placeholder={draft.name.trim() ? shortClubName(draft.name, draft.clubType) : 'e.g. 7i'}
++                maxLength={6}
++                autoCorrect={false}
++                style={inputStyle}
++              />
++            </Field>
+ 
+             <View style={{ flexDirection: 'row', gap: 12 }}>
+               <View style={{ flex: 1 }}>
+@@ -570,7 +588,7 @@ export default function BagScreen() {
              </View>
  
              {!editingId && (
@@ -512,7 +574,7 @@ index 0cb687b8..1887f5f8 100644
                  Category will default to{' '}
                  {CLUB_CATEGORY_LABELS[clubCategoryFor(draft.clubType)]} based on
                  the club_type you chose.
-@@ -641,10 +641,7 @@ const PLAYS = 68
+@@ -641,10 +659,7 @@ const PLAYS = 68
  const TYPICAL = 72
  const CARD_SIDES: import('react-native').ViewStyle = {
    backgroundColor: P.raised,
@@ -524,7 +586,7 @@ index 0cb687b8..1887f5f8 100644
  }
  
  // One club on the yardage card. The rule above it carries the gap to the club
-@@ -690,7 +687,7 @@ function ClubRow({
+@@ -690,7 +705,7 @@ function ClubRow({
    const liftStyle = useAnimatedStyle(() => ({ transform: [{ scale: lift.value }] }))
    return (
      <Animated.View style={[CARD_SIDES, { backgroundColor: isActive ? P.well : P.raised }, liftStyle]}>
@@ -533,7 +595,7 @@ index 0cb687b8..1887f5f8 100644
        {/* The rule, with the gap set on it (inside the row so a list cell can't clip it). */}
        {!first ? (
          <View style={{ height: 14, justifyContent: 'center' }}>
-@@ -720,7 +717,7 @@ function ClubRow({
+@@ -720,7 +735,7 @@ function ClubRow({
            hitSlop={8}
            style={{ width: HANDLE, minHeight: 44, justifyContent: 'center' }}
          >
@@ -542,7 +604,16 @@ index 0cb687b8..1887f5f8 100644
          </PressableTouch>
          <PressableTouch
            onPress={onEdit}
-@@ -836,7 +833,7 @@ function Field({
+@@ -731,6 +746,8 @@ function ClubRow({
+           <View style={{ flex: 1 }}>
+             <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 15 }]} numberOfLines={1}>
+               {club.name}
++              {/* What it's called while shots go in. */}
++              <Text style={{ color: P.inkDim }}>{`  ${bagShortName(club)}`}</Text>
+             </Text>
+             <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { marginTop: 1 }]} numberOfLines={1}>
+               {meta}
+@@ -836,7 +853,7 @@ function Field({
  const inputStyle: import('react-native').TextStyle = {
    ...TYPE.body,
    borderWidth: 1,
@@ -2375,7 +2446,7 @@ index 7bc6249e..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/profile.tsx b/apps/mobile/app/(app)/profile.tsx
-index 3a2f78d6..92eab321 100644
+index 3a2f78d6..1ca3783f 100644
 --- a/apps/mobile/app/(app)/profile.tsx
 +++ b/apps/mobile/app/(app)/profile.tsx
 @@ -3,7 +3,6 @@ import {
@@ -2622,7 +2693,7 @@ index 3a2f78d6..92eab321 100644
  
          <Group title="On this phone" note="These save straight away.">
 -          <Row label="Aim view" value={aimTilt === 60 ? 'Flyover' : 'Flat'} open={openRow === 'aim'} onToggle={() => toggleRow('aim')} first>
-+          <Row label="Show wind" value={wind ? 'On' : 'Off'} open={openRow === 'wind'} onToggle={() => toggleRow('wind')} first>
++          <Row label="Show weather" value={wind ? 'On' : 'Off'} open={openRow === 'wind'} onToggle={() => toggleRow('wind')} first>
              <Chips>
 -              <Chip label="Flat" active={aimTilt === 0} onPress={() => chooseAimTilt(0)} />
 -              <Chip label="Flyover" active={aimTilt === 60} onPress={() => chooseAimTilt(60)} />
@@ -13687,18 +13758,49 @@ index 8a33f549..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/bag/GapChart.tsx b/apps/mobile/components/bag/GapChart.tsx
-index e193b91f..2108ec4d 100644
+index e193b91f..918d9fbd 100644
 --- a/apps/mobile/components/bag/GapChart.tsx
 +++ b/apps/mobile/components/bag/GapChart.tsx
-@@ -28,7 +28,7 @@ import { FONT_CAP, P } from '../paper/tokens'
+@@ -9,7 +9,7 @@ import {
+   YARDS_TO_METERS,
+   clubNoun,
+   distanceUnitAbbr,
+-  shortClubLabel,
++  formatClubLabel,
+   wholeDistance,
+   type BagClub,
+   type BagGap,
+@@ -26,9 +26,10 @@ import { FONT_CAP, P } from '../paper/tokens'
+ // The gap maths is core's bagGaps; this only draws it.
+ 
  const ROW = 28
- const LABEL_W = 40
+-const LABEL_W = 40
++/** Room for the longest name in the bag, up to about "Pitching Wedge". */
++const labelWidth = (names: string[]) => Math.min(100, Math.max(40, 7 * Math.max(...names.map((n) => n.length)) + 6))
  const BAR = '#8FA493'
 -const MUTE = '#8A8B7E'
 +const MUTE = '#8E8E93'
  const HOLE_FILL = 'rgba(166,106,31,0.06)'
  const OVERLAP_FILL = 'rgba(163,58,42,0.25)'
  // Entrance (#1630): each club's bar slides in from the axis, 30 ms apart
+@@ -147,7 +148,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
+         accessible
+         accessibilityLabel={numbered.map((r) => `${clubNoun(r.clubType)} ${d(r.typical!.yards)} ${u}`).join(', ')}
+       >
+-        <View style={{ width: LABEL_W }}>
++        <View style={{ width: labelWidth(rungs.map((r) => formatClubLabel({ club_type: r.clubType }))) }}>
+           {rungs.map((r) => (
+             <View key={r.id} style={{ height: ROW, justifyContent: 'center' }}>
+               <Text
+@@ -155,7 +156,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
+                 numberOfLines={1}
+                 style={[TYPE.bodyBold, { color: r.typical ? P.ink : MUTE, fontSize: 12 }]}
+               >
+-                {shortClubLabel({ club_type: r.clubType, loft: r.loft })}
++                {formatClubLabel({ club_type: r.clubType })}
+               </Text>
+             </View>
+           ))}
 diff --git a/apps/mobile/components/help/CoachMarks.tsx b/apps/mobile/components/help/CoachMarks.tsx
 index e550db32..eb824629 100644
 --- a/apps/mobile/components/help/CoachMarks.tsx
@@ -24114,6 +24216,44 @@ index f12b20da..1008d50b 100644
                ]}
              >
                {o.label}
+diff --git a/apps/mobile/components/paper/Pickers.tsx b/apps/mobile/components/paper/Pickers.tsx
+index 6e146fa9..1db8984f 100644
+--- a/apps/mobile/components/paper/Pickers.tsx
++++ b/apps/mobile/components/paper/Pickers.tsx
+@@ -12,7 +12,6 @@ import {
+   SHOT_SHAPES,
+   SHOT_START_LINE_LABELS,
+   SHOT_START_LINES,
+-  shotPickerClubGroups,
+   splitBalancedRows,
+   type LieSlopeForward,
+   type LieSlopeSide,
+@@ -127,7 +126,7 @@ export function PuttMissRows({
+   )
+ }
+ 
+-// Club picker (§19.9), grouped by core shotPickerClubGroups.
++// Club picker (§19.9): the bag's clubs, by the bag's names, in the bag's order.
+ export function ClubPicker({
+   clubs,
+   value,
+@@ -138,15 +137,7 @@ export function ClubPicker({
+   value: string | null
+   onChange: (v: string | null) => void
+ }) {
+-  const stacked = useStackedLabels()
+-  const groups = shotPickerClubGroups(clubs)
+-  return (
+-    <>
+-      {groups.map((g) => (
+-        <RockerRows key={g.label} label={g.label} options={g.opts} value={value} onChange={onChange} stacked={stacked} />
+-      ))}
+-    </>
+-  )
++  return <RockerRows options={clubs} value={value} onChange={onChange} />
+ }
+ 
+ const FORWARD: { value: LieSlopeForward; label: string }[] = [
 diff --git a/apps/mobile/components/paper/Section.tsx b/apps/mobile/components/paper/Section.tsx
 index b72eedee..f48dc2fd 100644
 --- a/apps/mobile/components/paper/Section.tsx
@@ -27458,10 +27598,10 @@ index 030868e1..32ab0681 100644
              We're back. Still on Hole {holeNumber}?
 diff --git a/apps/mobile/components/round/ClubWheel.tsx b/apps/mobile/components/round/ClubWheel.tsx
 new file mode 100644
-index 00000000..173fb1d7
+index 00000000..ce692e47
 --- /dev/null
 +++ b/apps/mobile/components/round/ClubWheel.tsx
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,158 @@
 +import { useEffect, useRef } from 'react'
 +import { Text, View } from 'react-native'
 +import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -27477,6 +27617,11 @@ index 00000000..173fb1d7
 +const PITCH = 54
 +const VIEW_H = 158
 +const CENTRE_H = 60
++/** One size for every club on the wheel, set by the longest name. */
++const nameSize = (rows: WheelRow[]) => {
++  const longest = Math.max(...rows.map((r) => r.label.length))
++  return longest <= 4 ? 28 : 22
++}
 +const SPRING = { stiffness: 420, damping: 32, mass: 1 }
 +
 +/** The club for the shot being entered: a key that opens the wheel, closed
@@ -27505,13 +27650,13 @@ index 00000000..173fb1d7
 +      accessibilityLabel={row ? `Club, ${row.name}. Change it` : 'Pick a club'}
 +      onPress={() => onOpenChange(true)}
 +      glass
-+      faceStyle={{ minHeight: 52, minWidth: 124, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}
++      faceStyle={{ minHeight: 52, minWidth: 124, maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}
 +    >
 +      {row ? (
 +        <>
-+          <Text allowFontScaling={false} style={[TYPE.serif, { fontSize: 26, color: P.ink }]}>{row.label}</Text>
++          <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { flexShrink: 1, fontSize: nameSize(rows), color: P.ink }]}>{row.label}</Text>
 +          {row.typicalYards != null && (
-+            <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { fontSize: 13, color: P.inkDim }]}>{toDisplay(row.typicalYards)}</Text>
++            <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { flexShrink: 0, fontSize: 13, color: P.inkDim }]}>{toDisplay(row.typicalYards)}</Text>
 +          )}
 +        </>
 +      ) : (
@@ -27581,7 +27726,7 @@ index 00000000..173fb1d7
 +  const row = rows[sel]
 +  const ruleTop = (VIEW_H - CENTRE_H) / 2
 +  return (
-+    <View style={{ width: 134, backgroundColor: P.glass, borderWidth: 1, borderColor: P.line, borderRadius: R }}>
++    <View style={{ width: 150, backgroundColor: P.glass, borderWidth: 1, borderColor: P.line, borderRadius: R }}>
 +      <GestureDetector gesture={Gesture.Race(pan, tap)}>
 +        <View
 +          accessible
@@ -27593,7 +27738,7 @@ index 00000000..173fb1d7
 +          style={{ height: VIEW_H, overflow: 'hidden' }}
 +        >
 +          {rows.map((r, i) => (
-+            <WheelRowView key={r.club} label={r.label} index={i} pos={pos} distance={r.typicalYards != null ? toDisplay(r.typicalYards) : null} />
++            <WheelRowView key={r.club} label={r.label} size={nameSize(rows)} index={i} pos={pos} distance={r.typicalYards != null ? toDisplay(r.typicalYards) : null} />
 +          ))}
 +          <View pointerEvents="none" style={{ position: 'absolute', top: ruleTop, left: 8, right: 8, height: 1, backgroundColor: P.lineStrong }} />
 +          <View pointerEvents="none" style={{ position: 'absolute', top: ruleTop + CENTRE_H, left: 8, right: 8, height: 1, backgroundColor: P.lineStrong }} />
@@ -27603,15 +27748,15 @@ index 00000000..173fb1d7
 +  )
 +}
 +
-+function WheelRowView({ label, index, pos, distance }: { label: string; index: number; pos: SharedValue<number>; distance: string | null }) {
++function WheelRowView({ label, size, index, pos, distance }: { label: string; size: number; index: number; pos: SharedValue<number>; distance: string | null }) {
 +  const rowStyle = useAnimatedStyle(() => {
 +    const d = index - pos.value
 +    return { opacity: Math.abs(d) > 1.6 ? 0 : 1 - 0.45 * Math.min(1, Math.abs(d)), transform: [{ translateY: d * PITCH }, { scale: 1 - 0.2 * Math.min(1, Math.abs(d)) }] }
 +  })
 +  return (
-+    <Animated.View style={[{ position: 'absolute', top: (VIEW_H - CENTRE_H) / 2, left: 0, right: 0, height: CENTRE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }, rowStyle]}>
-+      <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { fontSize: label.length > 3 ? 24 : 30, color: P.ink }]}>{label}</Text>
-+      {distance != null && <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { fontSize: 14, color: P.inkDim }]}>{distance}</Text>}
++    <Animated.View style={[{ position: 'absolute', top: (VIEW_H - CENTRE_H) / 2, left: 0, right: 0, height: CENTRE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12 }, rowStyle]}>
++      <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { flexShrink: 1, fontSize: size, lineHeight: size + 4, color: P.ink }]}>{label}</Text>
++      {distance != null && <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { flexShrink: 0, fontSize: 14, color: P.inkDim }]}>{distance}</Text>}
 +    </Animated.View>
 +  )
 +}
@@ -27885,7 +28030,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..c5001b7e 100644
+index 5f5b448c..91b51bf0 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,64 +1,40 @@
@@ -27962,7 +28107,7 @@ index 5f5b448c..c5001b7e 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +48,47 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +48,50 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -28001,6 +28146,7 @@ index 5f5b448c..c5001b7e 100644
    ballDraggingRef,
 -  onRecenterBall,
    onPlacePin,
++  flagDrags = false,
    showLocationPuck,
    tapToPlaceBall = true,
 -  markStamp,
@@ -28016,6 +28162,8 @@ index 5f5b448c..c5001b7e 100644
 -  pattern,
 -  obCallout,
 -  onLastShotOffscreen,
++  closeUp,
++  puttLabel,
    pastCrumbs,
 -  tapToSetAim = false,
    onCameraChanged,
@@ -28031,7 +28179,7 @@ index 5f5b448c..c5001b7e 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,77 +97,21 @@ export function HoleMap({
+@@ -130,77 +100,21 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -28113,8 +28261,11 @@ index 5f5b448c..c5001b7e 100644
    const lastHeadingRef = useRef<number | null>(null)
    const feedHeading = (deg: number) => {
      const last = lastHeadingRef.current
-@@ -217,15 +128,9 @@ export function HoleMap({
+@@ -215,17 +129,12 @@ export function HoleMap({
+     roundPin,
+     phase,
      styleLoaded,
++    holdCamera: closeUp != null,
      gpsPosition,
      courseCenter,
 -    mapViewRef,
@@ -28126,11 +28277,11 @@ index 5f5b448c..c5001b7e 100644
    })
  
 -  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase, onRecenterBall })
-+  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
++  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,155 +157,12 @@ export function HoleMap({
+@@ -252,155 +161,12 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -28287,7 +28438,7 @@ index 5f5b448c..c5001b7e 100644
    // Breadcrumb line through every previous shot start, with a final
    // segment to the current ball so the most recent leg is visible too.
    // Filtered to require at least 2 points so the LineString geometry
-@@ -448,7 +210,7 @@ export function HoleMap({
+@@ -448,7 +214,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -28296,7 +28447,7 @@ index 5f5b448c..c5001b7e 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +223,7 @@ export function HoleMap({
+@@ -461,7 +227,7 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -28305,7 +28456,7 @@ index 5f5b448c..c5001b7e 100644
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,18 +282,15 @@ export function HoleMap({
+@@ -520,18 +286,15 @@ export function HoleMap({
        onPlacePin?.(c)
        return
      }
@@ -28326,7 +28477,7 @@ index 5f5b448c..c5001b7e 100644
  
    return (
      <GestureDetector gesture={mapGestures}>
-@@ -540,8 +299,7 @@ export function HoleMap({
+@@ -540,8 +303,7 @@ export function HoleMap({
          onTouchStart={(e) => {
            // Over a GL marker the touch target is the MapView, which fills this view.
            lastTouchRef.current = [e.nativeEvent.locationX, e.nativeEvent.locationY]
@@ -28336,7 +28487,7 @@ index 5f5b448c..c5001b7e 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,13 +308,13 @@ export function HoleMap({
+@@ -550,13 +312,13 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -28353,7 +28504,7 @@ index 5f5b448c..c5001b7e 100644
            onPress={handleTap}
            onDidFinishLoadingStyle={() => setStyleLoaded(true)}
            onDidFinishLoadingMap={onMapLoaded}
-@@ -566,33 +324,18 @@ export function HoleMap({
+@@ -566,33 +328,18 @@ export function HoleMap({
                settledCamRef.current = { lng, lat, heading: state.properties.heading }
                feedHeading(state.properties.heading)
              }
@@ -28390,7 +28541,7 @@ index 5f5b448c..c5001b7e 100644
                    onCameraChanged?.()
                  }
                : onHeading
-@@ -635,6 +378,7 @@ export function HoleMap({
+@@ -635,6 +382,7 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -28398,7 +28549,7 @@ index 5f5b448c..c5001b7e 100644
                segment={pastSegmentLine}
                onSelect={pastCrumbs.onSelect}
                belowLayerID={effectivePin ? BELOW : undefined}
-@@ -654,41 +398,6 @@ export function HoleMap({
+@@ -654,41 +402,22 @@ export function HoleMap({
              />
            )}
  
@@ -28433,14 +28584,43 @@ index 5f5b448c..c5001b7e 100644
 -
 -          {styleLoaded && !isPinMode && showAim && ball && aim && pattern && (
 -            <DispersionLayers ball={ball} aim={aim} pattern={pattern} />
--          )}
--
++          {/* The putt: ball to flag, with its length. */}
++          {closeUp && ball && effectivePin && styleLoaded && (
++            <>
++              <Mapbox.ShapeSource id="puttLine" shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [toCoord(ball), toCoord(effectivePin)] } }}>
++                <Mapbox.LineLayer id="puttLineLayer" style={{ lineColor: '#FFFFFF', lineWidth: 2.5, lineDasharray: [2, 1.6] }} />
++              </Mapbox.ShapeSource>
++              {puttLabel && (
++                <Mapbox.MarkerView id="puttLabel" coordinate={[(ball.lng + effectivePin.lng) / 2, (ball.lat + effectivePin.lat) / 2]} allowOverlap allowOverlapWithPuck pointerEvents="none">
++                  <View pointerEvents="none" style={{ backgroundColor: P.raised, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2 }}>
++                    <Text allowFontScaling={false} style={{ fontWeight: '600', fontSize: 14, color: P.ink }}>{puttLabel}</Text>
++                  </View>
++                </Mapbox.MarkerView>
++              )}
++            </>
+           )}
+ 
 -          {styleLoaded && showAim && ball && aim && <AimPath ball={ball} aim={aim} pin={effectivePin} />}
 -
            {/* Single flag at effectivePin (roundPin > pin). Strong tone
                when this round's pin is set, dim when only the stored
                hole pin is known. In PIN mode the annotation is draggable
-@@ -718,80 +427,7 @@ export function HoleMap({
+@@ -704,12 +433,12 @@ export function HoleMap({
+               coordinate={toCoord(effectivePin)}
+               ref={flagRef}
+               anchor={FLAG_ANCHOR}
+-              draggable={isPinMode}
++              draggable={isPinMode || flagDrags}
+               onSelected={tapThrough}
+               onDeselected={tapThrough}
+               onDragStart={() => haptic('grab')}
+               onDragEnd={(e: unknown) => {
+-                if (!isPinMode) return
++                if (!isPinMode && !flagDrags) return
+                 const c = extractCoord(e)
+                 if (c) onPlacePin?.(c)
+               }}
+@@ -718,80 +447,7 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
            )}
  
@@ -28522,7 +28702,7 @@ index 5f5b448c..c5001b7e 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -825,16 +461,16 @@ export function HoleMap({
+@@ -825,16 +481,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -28543,7 +28723,7 @@ index 5f5b448c..c5001b7e 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,10 +478,16 @@ export function HoleMap({
+@@ -842,27 +498,34 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -28563,7 +28743,10 @@ index 5f5b448c..c5001b7e 100644
          <WayfinderLayer
            feed={wayfinderFeed}
            mapViewRef={mapViewRef}
-@@ -855,14 +497,15 @@ export function HoleMap({
+           mapSize={mapSize}
+-          bottom={wayfinderBottom}
++          bottom={closeUp ? undefined : wayfinderBottom}
+           ball={ball}
            pin={roundPin ?? pin}
            hidden={isPinMode}
            avoid={wayfinderAvoid}
@@ -28581,7 +28764,7 @@ index 5f5b448c..c5001b7e 100644
            map={mapViewRef}
            heading={() => settledCamRef.current?.heading ?? 0}
            size={mapSize}
-@@ -912,7 +555,7 @@ function PaperPuck() {
+@@ -912,7 +575,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -28591,7 +28774,7 @@ index 5f5b448c..c5001b7e 100644
      </>
    )
 diff --git a/apps/mobile/components/round/HoleMap.types.ts b/apps/mobile/components/round/HoleMap.types.ts
-index e8f548ee..40842117 100644
+index e8f548ee..21a98907 100644
 --- a/apps/mobile/components/round/HoleMap.types.ts
 +++ b/apps/mobile/components/round/HoleMap.types.ts
 @@ -1,7 +1,6 @@
@@ -28645,7 +28828,7 @@ index e8f548ee..40842117 100644
    /**
     * Previously-logged shot start positions, in shot order. Rendered as
     * small amber waypoints with a line connecting consecutive points
-@@ -76,46 +54,18 @@ export interface HoleMapProps {
+@@ -76,47 +54,21 @@ export interface HoleMapProps {
     * The map itself stays mounted across the whole round — see #264.
     */
    holeNumber: number
@@ -28690,9 +28873,12 @@ index e8f548ee..40842117 100644
 -   */
 -  onRecenterBall?: (loc: LatLng) => void
    onPlacePin?: (loc: LatLng) => void
++  /** The flag drags at any time, not only while the pin is being placed. */
++  flagDrags?: boolean
    /**
     * Whether to mount the Mapbox LocationPuck. The puck owns its own
-@@ -134,9 +84,6 @@ export interface HoleMapProps {
+    * native GPS subscription that bypasses expo-location, and setting
+@@ -134,9 +86,6 @@ export interface HoleMapProps {
     * reposition, but stray taps while reviewing don't move it (#593).
     */
    tapToPlaceBall?: boolean
@@ -28702,8 +28888,14 @@ index e8f548ee..40842117 100644
    /**
     * When set, the camera flies here whenever the point changes — independent
     * of `center`/GPS/phase, so it can't be fought by the auto-center-on-GPS
-@@ -153,22 +100,10 @@ export interface HoleMapProps {
+@@ -151,24 +100,16 @@ export interface HoleMapProps {
+   /** Frame the whole hole, first point at the bottom (past round: tee →
+    *  pin). Re-frames when the points change (hole change). */
    fitHole?: [LatLng, LatLng] | null
++  /** Hold the green in close-up while its putts go in; the whole hole comes back after. */
++  closeUp?: { at: LatLng; yards: number; heading: number } | null
++  /** The putt's length, on a line from the ball to the flag. */
++  puttLabel?: string | null
    /** Left-hand layout (#611 §12): map tags sit left of the aim line. */
    lefty?: boolean
 -  /** Map-bottom → ball distance for the aim-view frame. Defaults to clearing
@@ -28725,7 +28917,7 @@ index e8f548ee..40842117 100644
    /** Fires on every camera frame (screen-space overlays re-project). */
    onCameraChanged?: () => void
    /** The map's first full load (style and visible tiles). */
-@@ -191,7 +126,7 @@ export type { PlateSide }
+@@ -191,7 +132,7 @@ export type { PlateSide }
  
  export interface PastCrumbs {
    /** Every placed shot start except the selected one (that's `ball`). */
@@ -28748,10 +28940,21 @@ index 2e1076ba..12ef0761 100644
          }}
        >
 diff --git a/apps/mobile/components/round/HoleReviewSheet.tsx b/apps/mobile/components/round/HoleReviewSheet.tsx
-index 6529bdcb..f314bed7 100644
+index 6529bdcb..a31d09e0 100644
 --- a/apps/mobile/components/round/HoleReviewSheet.tsx
 +++ b/apps/mobile/components/round/HoleReviewSheet.tsx
-@@ -310,7 +310,7 @@ export function HoleReviewSheet({
+@@ -27,8 +27,9 @@ import {
+   LIE_TYPE_LABELS,
+   legacyShotResult,
+   combinedBreakDirection,
+-  clubChipLabel,
+   formatClubLabel,
++  shortClubLabel,
++  bagShortName,
+   horizontalBreakFromAim,
+   isPuttEntry,
+   lieSlopeLabel,
+@@ -310,7 +311,7 @@ export function HoleReviewSheet({
          style={{
            flex: 1,
            borderTopWidth: 1,
@@ -28760,7 +28963,7 @@ index 6529bdcb..f314bed7 100644
            borderTopLeftRadius: R,
            borderTopRightRadius: R,
            paddingBottom: insets.bottom,
-@@ -415,7 +415,7 @@ export function HoleReviewSheet({
+@@ -415,7 +416,7 @@ export function HoleReviewSheet({
            )}
          </ScrollView>
  
@@ -28769,7 +28972,7 @@ index 6529bdcb..f314bed7 100644
            {/* The server refuses a score below the hole's shot rows (0065), and
                the queued save would drop it unseen (#1894): say so here. */}
            {(belowShots || unchecked) && (
-@@ -547,7 +547,7 @@ function Ticker({
+@@ -547,7 +548,7 @@ function Ticker({
    return (
      <PaperSurface
        fill={P.raised}
@@ -28778,27 +28981,32 @@ index 6529bdcb..f314bed7 100644
      >
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 12, textAlign: 'center', paddingHorizontal: 8 }]}>{label}</Text>
        {stacked ? (
-@@ -661,7 +661,7 @@ function ShotRow({
-       label: formatClubLabel(c, { hasDuplicateType: (typeCounts.get(c.club_type) ?? 0) > 1 }),
+@@ -658,10 +659,11 @@ function ShotRow({
+     for (const c of source) typeCounts.set(c.club_type, (typeCounts.get(c.club_type) ?? 0) + 1)
+     const base = source.map((c) => ({
+       value: c.club_type,
+-      label: formatClubLabel(c, { hasDuplicateType: (typeCounts.get(c.club_type) ?? 0) > 1 }),
++      label: bagShortName(c),
++      accessibilityLabel: formatClubLabel(c),
      }))
      if (row.club && !base.some((o) => o.value === row.club)) {
 -      return [{ value: row.club, label: String(row.club) }, ...base]
-+      return [{ value: row.club, label: formatClubLabel({ club_type: row.club }) }, ...base]
++      return [{ value: row.club, label: shortClubLabel({ club_type: row.club }) }, ...base]
      }
      return base
    }, [bag, row.club])
-@@ -669,8 +669,8 @@ function ShotRow({
+@@ -669,8 +671,8 @@ function ShotRow({
    const [open, setOpen] = useState<'club' | 'lie' | 'slope' | 'result' | 'break' | 'length' | null>(null)
    const lengthFt = reviewedPuttLengthFt(row)
    const toggle = (f: NonNullable<typeof open>) => setOpen((o) => (o === f ? null : f))
 -  const rawClubLabel = clubOptions.find((c) => c.value === row.club)?.label ?? String(row.club)
 -  const clubLabel = clubChipLabel(rawClubLabel)
 +  // Never guessed: a shot with no club asks for one.
-+  const clubLabel = row.club ? clubChipLabel(clubOptions.find((c) => c.value === row.club)?.label ?? String(row.club)) : '+ club'
++  const clubLabel = row.club ? (clubOptions.find((c) => c.value === row.club)?.label ?? String(row.club)) : '+ club'
    const slopeSet = row.lieSlopeForward != null || row.lieSlopeSide != null
    const result: ResultValue = {
      contact: row.contact ?? null,
-@@ -729,7 +729,7 @@ function ShotRow({
+@@ -729,7 +731,7 @@ function ShotRow({
        {isPutt ? (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -28807,7 +29015,7 @@ index 6529bdcb..f314bed7 100644
              <Chip
                label={row.puttLengthFt != null ? `Length ${toDisplayFt(row.puttLengthFt)}` : '+ length'}
                state={row.puttLengthFt != null ? 'set' : 'empty'}
-@@ -757,7 +757,7 @@ function ShotRow({
+@@ -757,7 +759,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -28816,7 +29024,7 @@ index 6529bdcb..f314bed7 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -816,7 +816,7 @@ function ShotRow({
+@@ -816,7 +818,7 @@ function ShotRow({
        ) : (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -28825,7 +29033,7 @@ index 6529bdcb..f314bed7 100644
              <Chip label={LIE_TYPE_LABELS[row.lieType]} state="set" onPress={() => toggle('lie')} />
              <Chip label={slopeSet ? slopeText : '+ slope'} state={slopeSet ? 'set' : 'empty'} onPress={() => toggle('slope')} />
              <Chip
-@@ -829,7 +829,7 @@ function ShotRow({
+@@ -829,7 +831,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -28834,7 +29042,7 @@ index 6529bdcb..f314bed7 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -906,7 +906,7 @@ function AimerOverlay({
+@@ -906,7 +908,7 @@ function AimerOverlay({
        accessibilityViewIsModal
        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, paddingTop: insets.top }}
      >
@@ -28843,7 +29051,7 @@ index 6529bdcb..f314bed7 100644
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 26, lineHeight: 30 }]}>Aim & break</Text>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 13, marginTop: 2 }]}>Shot {stroke} · read the green</Text>
        </View>
-@@ -937,7 +937,7 @@ function AimerOverlay({
+@@ -937,7 +939,7 @@ function AimerOverlay({
            }
          />
        </ScrollView>
@@ -29785,7 +29993,7 @@ index 83a60e7f..00000000
 -  return useAnimatedStyle(() => ({ opacity: fade.value }))
 -}
 diff --git a/apps/mobile/components/round/LiveRoundHeader.tsx b/apps/mobile/components/round/LiveRoundHeader.tsx
-index 2db83900..37f5d3d0 100644
+index 2db83900..654c3c79 100644
 --- a/apps/mobile/components/round/LiveRoundHeader.tsx
 +++ b/apps/mobile/components/round/LiveRoundHeader.tsx
 @@ -1,128 +1,10 @@
@@ -29799,7 +30007,7 @@ index 2db83900..37f5d3d0 100644
 -import { RollSwap } from '../paper/RollSwap'
 -import { Icon } from '../paper/icons'
 -import { FONT_CAP, MAP_FONT_CAP, P, R } from '../paper/tokens'
-+import { HardShadow } from '../paper/Paper'
++import { HardShadow, Rocker } from '../paper/Paper'
 +import { FONT_CAP, P, R } from '../paper/tokens'
  import { PressableTouch } from '../ui/PressableTouch'
 -import { CoachTarget } from '../help/CoachMarks'
@@ -29920,20 +30128,46 @@ index 2db83900..37f5d3d0 100644
  
  export function NavButton({
    label,
-@@ -171,7 +53,7 @@ export function RoundOptionsMenu({
+@@ -156,7 +38,12 @@ export function RoundOptionsMenu({
+   onClose,
+   onEndRound,
+   onDeleteRound,
++  weather,
++  onWeather,
+ }: {
++  weather: boolean
++  /** Null for a round played another day: only today's forecast is known. */
++  onWeather: ((on: boolean) => void) | null
+   onClose: () => void
+   onEndRound: () => void
+   onDeleteRound: () => void
+@@ -171,7 +58,20 @@ export function RoundOptionsMenu({
          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}
        />
        <HardShadow dx={3} dy={3} style={{ position: 'absolute', top: insets.top + 52, right: 12, width: 228, zIndex: 21 }}>
 -        <View style={{ backgroundColor: P.raised, borderWidth: 1, borderColor: P.ink, borderRadius: R, paddingVertical: 4 }}>
 +        <View style={{ backgroundColor: P.raised, borderWidth: 1, borderColor: P.line, borderRadius: R, paddingVertical: 4 }}>
++          <View style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: P.line }}>
++            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 15, color: P.ink }]}>Weather</Text>
++            {onWeather ? (
++              <Rocker
++                options={[{ value: 'on', label: 'On', accessibilityLabel: 'Weather on' }, { value: 'off', label: 'Off', accessibilityLabel: 'Weather off' }]}
++                value={weather ? 'on' : 'off'}
++                onChange={(v) => v && onWeather(v === 'on')}
++                height={38}
++              />
++            ) : (
++              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 13, color: P.inkDim }]}>Only for a round played today.</Text>
++            )}
++          </View>
            <MenuRow label="End round early" onPress={onEndRound} divider />
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..50c8822d 100644
+index 38ea6a7f..2f4dd5eb 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,286 @@
+@@ -1,411 +1,313 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -29951,16 +30185,21 @@ index 38ea6a7f..50c8822d 100644
    insertedShotStart,
 -  isTeeLineShot,
 +  likelyLie,
++  todayLocalDate,
    liveStrokeNumber,
++  ON_GREEN_YARDS,
 +  onThisHole,
    playedHoleShotIndex,
 -  playedHoleStroke,
 -  standsAtLastStart,
 -  tapToMarkNearPin,
 -  type CaptureMode,
-+  puttFeet,
++  bearingDegrees,
++  greenCloseUp,
++  missOf,
++  missWords,
++  pointInRing,
 +  type LieType,
-+  type PuttEntry,
    type ScreenBox,
 -  FEET_PER_YARD,
  } from '@oga/core'
@@ -29970,7 +30209,7 @@ index 38ea6a7f..50c8822d 100644
 +import { distanceYards } from '../../lib/maps'
 +import { playCup } from '../../lib/sounds'
  import { syncPendingShots } from '../../lib/sync'
-+import { getShowWind } from '../../lib/showWind'
++import { getShowWind, setShowWind as saveShowWind } from '../../lib/showWind'
  import { useAuth } from '../../hooks/useAuth'
 -import { useClubDispersion } from './hole/useClubDispersion'
 -import { useClubWheel } from './hole/useClubWheel'
@@ -29982,7 +30221,7 @@ index 38ea6a7f..50c8822d 100644
 -import { getLeftHand } from '../../lib/leftHand'
 +import { NoPinVoice, SmallKey, Voice } from '../paper/Dock'
 +import { Icon } from '../paper/icons'
-+import { Key, PaperSurface } from '../paper/Paper'
++import { Key, KeyText, PaperSurface } from '../paper/Paper'
 +import { GAP, MARGIN, P } from '../paper/tokens'
 +import { ConfirmDialog } from '../ui/ConfirmDialog'
 +import { BackOnlineTag, useBackOnlineTag } from './BackOnline'
@@ -29998,6 +30237,7 @@ index 38ea6a7f..50c8822d 100644
 -import { useHeroReadout } from './hooks/useHeroReadout'
  import { useHoleState } from './hole/useHoleState'
 -import { useShotActions } from './hole/useShotActions'
++import { usePutting } from './hole/usePutting'
 +import { useShotActions, type UnsavedShot } from './hole/useShotActions'
  import { useSummaryRows } from './hole/useSummaryRows'
 -import { useGreenView } from './green/GreenView'
@@ -30025,6 +30265,7 @@ index 38ea6a7f..50c8822d 100644
 -import { P } from '../paper/tokens'
 +import { RoundOptionsMenu } from './LiveRoundHeader'
 +import { PastHoleBlock } from './past/PastHoleBlock'
++import { PuttMissView } from './PuttMissView'
 +import { PuttsPanel, ShotPanel } from './ShotEntry'
 +import { ShotStepper } from './ShotStepper'
 +import { WindKey } from './WindKey'
@@ -30078,7 +30319,8 @@ index 38ea6a7f..50c8822d 100644
    const router = useRouter()
 +  const insets = useSafeAreaInsets()
    const { user, offline: authOffline } = useAuth()
-   const { unit, toDisplay } = useUnits()
+-  const { unit, toDisplay } = useUnits()
++  const { unit, toDisplay, toDisplayFt } = useUnits()
  
    const [holeNumber, setHoleNumber] = useState(initialHoleNumber)
 -
@@ -30147,7 +30389,7 @@ index 38ea6a7f..50c8822d 100644
 -  // mis-fired. A plain absolute popover (not a Modal) so it never collides
 -  // with the confirm dialogs it opens (#293 one-modal-per-presenter).
 -  const [menuOpen, setMenuOpen] = useState(false)
- 
+-
 -  // Per-hole reset. useHoleState resets its own state (the ball,
 -  // last-saved-shot id) keyed on currentHoleId — we don't
 -  // duplicate that here. This effect covers the component-owned UI
@@ -30158,7 +30400,7 @@ index 38ea6a7f..50c8822d 100644
 -    // Confirm dialogs (delete / leave / end / exit) are session-scoped and
 -    // stay open across hole navigation.
 -  }, [holeNumber])
--
+ 
 -  // External URL change → internal state. The scorecard hole-jump
 -  // calls router.replace which updates the ?hole= search param;
 -  // RoundIndex re-renders and passes a new initialHoleNumber. Without
@@ -30373,6 +30615,10 @@ index 38ea6a7f..50c8822d 100644
 -    if (holePar == null) return
 -    setOverlayMode(teeShot ? 'tee' : 'appr')
 -  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
++    putts.reset()
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [holeNumber])
++  useEffect(() => {
 +    setPinPlacementOpen(false)
 +    setEditHole(null)
 +  }, [holeNumber])
@@ -30404,6 +30650,7 @@ index 38ea6a7f..50c8822d 100644
 +  // A spot tapped on the green is the first putt, not a shot to the green.
 +  const onGreenSpot = !!saved && lie === 'green'
 +  const putting = !!spot && !!pin && (puttsOpen || onGreenSpot)
++  const putts = usePutting({ pin, start: onGreenSpot ? saved!.start : null, from: onGreenSpot ? data.shots[data.shots.length - 2]?.start ?? null : spot })
 +
 +  const onCourse = onThisHole(state.gpsPosition, data.tee, pin)
 +  // Walking the hole, the distance is the player's; at home it is the shot's.
@@ -30438,8 +30685,19 @@ index 38ea6a7f..50c8822d 100644
 +      state.dispatchBall({ type: 'placed', at, by })
 +      return true
 +    }
++    if (putting) {
++      haptic('tick')
++      putts.place(at)
++      return true
++    }
 +    if (by === 'drag') return moveSpot(at)
-+    if (putting) return true
++    // On the green: the close-up opens with the ball there, to be put right.
++    if (isGreen(at)) {
++      haptic('confirm')
++      putts.place(at)
++      setPuttsOpen(true)
++      return true
++    }
 +    await finishAt(at, 'tap')
 +    return true
 +  }
@@ -30454,6 +30712,8 @@ index 38ea6a7f..50c8822d 100644
 +      else Alert.alert('You’re still at that shot', 'Walk to your ball first, or tap the map where it finished.')
 +      return
 +    }
++    // A fix is 10 ft out or more: near enough to open the green, never to measure a putt.
++    if (isGreen(here)) return setPuttsOpen(true)
 +    void finishAt(here, 'gps')
 +  }
 +  const undo = () => {
@@ -30469,10 +30729,11 @@ index 38ea6a7f..50c8822d 100644
 +      setDraft({})
 +    } else void actions.markLastShotOb()
 +  }
-+  const putts = async (list: PuttEntry[]) => {
++  const holePutts = async () => {
 +    void playCup()
-+    // The tapped spot is the first putt only when it was tapped on the green.
-+    await actions.savePutts(list, onGreenSpot ? saved!.id : null, unsaved)
++    // A spot saved as on the green is the first putt.
++    await actions.savePutts(putts.entries(), onGreenSpot ? saved!.id : null, unsaved)
++    putts.reset()
 +    setPuttsOpen(false)
 +    setDraft({})
 +  }
@@ -30536,14 +30797,15 @@ index 38ea6a7f..50c8822d 100644
 -  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
 +  const [mapHeading, setMapHeading] = useState(0)
 +  const [windBox, setWindBox] = useState<ScreenBox | null>(null)
-+  // Only on the course: today's wind says nothing about a round typed in later.
-+  const wind = useWind(user?.id, showWind && onCourse ? roundId : undefined, data.tee ?? data.courseCenter ?? null)
++  // The forecast is for now, so it says nothing about a round from another day.
++  const playedToday = data.round?.played_at?.slice(0, 10) === todayLocalDate()
++  const wind = useWind(user?.id, showWind && playedToday ? roundId : undefined, data.tee ?? data.courseCenter ?? null)
  
 -  // The green view (#1381): the mini green key, the view, and its map layers.
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +288,8 @@ export default function LiveRoundSession({
+@@ -413,8 +315,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -30554,7 +30816,7 @@ index 38ea6a7f..50c8822d 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +301,32 @@ export default function LiveRoundSession({
+@@ -426,131 +328,45 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -30584,6 +30846,19 @@ index 38ea6a7f..50c8822d 100644
 -    return () => clearTimeout(t)
 -  }, [aimHintShown, setAimHintVisible])
 -
++  // The green's outline when the course has one, else close to the pin.
++  const isGreen = (at: LatLng) => (green.ring ? pointInRing(at, green.ring) : !!pin && distanceYards(at, pin) <= ON_GREEN_YARDS)
++  const closeUp = useMemo(() => {
++    if (!putting || !pin) return null
++    const c = greenCloseUp(green.ring, data.storedPin ?? pin)
++    const a = holeTee ?? spot
++    return { ...c, heading: a ? bearingDegrees(a.lat, a.lng, c.at.lat, c.at.lng) : 0 }
++    // Framed as it opens: moving the pin or the ball leaves the view alone.
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [putting, green.ring, holeNumber])
++  const puttLabel = putts.ft != null ? toDisplayFt(putts.ft) : null
++  const lastMiss = putts.last && putts.current && pin ? missWords(missOf(putts.last.at, putts.current.at, pin)) : null
++
 +  const reviewOpen = state.roundState === 'SUMMARY'
 +  const covered = reviewOpen || menuOpen
    const idle = useIdleBlackout({
@@ -30701,7 +30976,7 @@ index 38ea6a7f..50c8822d 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +343,174 @@ export default function LiveRoundSession({
+@@ -567,319 +383,195 @@ export default function LiveRoundSession({
      )
    }
  
@@ -30929,8 +31204,11 @@ index 38ea6a7f..50c8822d 100644
 +                fitHole={holeTee && data.storedPin ? [holeTee, data.storedPin] : null}
 +                pin={data.storedPin}
 +                roundPin={data.roundPin}
-+                ball={editMode ? activeShot?.start ?? null : spot}
-+                previousShots={editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : beforeSpot}
++                ball={editMode ? activeShot?.start ?? null : putting ? putts.current?.at ?? null : spot}
++                closeUp={closeUp}
++                // Under 15 ft it would sit on the ball or the flag; the length is below the map anyway.
++                puttLabel={putts.ft != null && putts.ft >= 15 ? puttLabel : null}
++                previousShots={editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting ? [] : beforeSpot}
 +                previousShotObs={editMode ? actions.shotObs.slice(0, activeShotIdx ?? undefined) : actions.shotObs.slice(0, beforeSpot.length)}
 +                gpsPosition={onCourse ? state.gpsPosition : null}
 +                courseCenter={data.courseCenter}
@@ -30944,15 +31222,16 @@ index 38ea6a7f..50c8822d 100644
 +                wayfinderBottom={{ clear: KEYS_BOTTOM + 60 }}
 +                onSetBall={onMapSpot}
 +                ballDraggingRef={state.ballDraggingRef}
++                flagDrags={!putting || !putts.last}
 +                onPlacePin={(c) => {
 +                  haptic('confirm')
 +                  return actions.persistRoundPin(c)
 +                }}
 +                greenLayers={green.mapLayers}
-+                chrome={wind && windBox ? [windBox] : undefined}
++                chrome={wind && showWind && windBox ? [windBox] : undefined}
 +                onHeading={setMapHeading}
 +              />
-+              {wind && (
++              {wind && showWind && !(putting && putts.last) && (
 +                <Animated.View
 +                  pointerEvents="none"
 +                  style={[{ position: 'absolute', top: 12, right: 10 }, keysFade]}
@@ -30970,14 +31249,30 @@ index 38ea6a7f..50c8822d 100644
 +                  <WindKey wind={wind} heading={mapHeading} unit={unit} />
 +                </Animated.View>
 +              )}
-+              {!editMode && (
++              {putting && putts.last && pin && !pinPlacementOpen && (
++                <PuttMissView from={putts.last} spot={putts.current} pin={pin} label={puttLabel} onPlace={putts.place} />
++              )}
++              {!reviewOpen && !(putting && putts.last) && (
 +                <Animated.View
 +                  pointerEvents="box-none"
 +                  style={[{ position: 'absolute', left: MARGIN, right: MARGIN, bottom: KEYS_BOTTOM, flexDirection: lefty ? 'row-reverse' : 'row', alignItems: 'flex-end', justifyContent: 'space-between' }, keysFade]}
 +                >
 +                  <View pointerEvents="box-none" style={{ gap: GAP, alignItems: lefty ? 'flex-end' : 'flex-start' }}>
-+                    {green.key}
-+                    {spot && !putting && (
++                    {putting ? (
++                      <Key
++                        accessibilityLabel={pinPlacementOpen ? 'Cancel pin placement' : 'Move the pin'}
++                        onPress={() => setPinPlacementOpen((o) => !o)}
++                        latched={pinPlacementOpen}
++                        glass
++                        faceStyle={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}
++                      >
++                        <Icon.pin size={20} />
++                        <KeyText size={14} bold>Move pin</KeyText>
++                      </Key>
++                    ) : (
++                      green.key
++                    )}
++                    {spot && !putting && !editMode && (
 +                      <ClubWheel
 +                        rows={wheel.rows}
 +                        selected={club}
@@ -31030,14 +31325,15 @@ index 38ea6a7f..50c8822d 100644
 +                <Voice>Tap the map where you teed off.</Voice>
 +              ) : putting ? (
 +                <PuttsPanel
-+                  key={saved?.id ?? 'unsaved'}
-+                  startFt={onGreenSpot ? saved!.captured.putt_distance_ft ?? puttFeet(saved!.start, pin) : null}
++                  putting={putts}
 +                  saving={actions.saving}
++                  miss={lastMiss}
 +                  onBack={() => {
++                    putts.reset()
 +                    setPuttsOpen(false)
 +                    if (onGreenSpot) pick({ lie: 'rough' })
                    }}
-+                  onDone={putts}
++                  onDone={() => void holePutts()}
                  />
 -              </CoachTarget>
 -            ) : null
@@ -31181,7 +31477,7 @@ index 38ea6a7f..50c8822d 100644
        </View>
  
        <HoleModals
-@@ -915,7 +546,7 @@ export default function LiveRoundSession({
+@@ -915,7 +607,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -31190,7 +31486,7 @@ index 38ea6a7f..50c8822d 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +560,6 @@ export default function LiveRoundSession({
+@@ -929,11 +621,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -31202,7 +31498,7 @@ index 38ea6a7f..50c8822d 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,21 +572,23 @@ export default function LiveRoundSession({
+@@ -946,24 +633,31 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -31231,7 +31527,15 @@ index 38ea6a7f..50c8822d 100644
        {menuOpen && (
          <RoundOptionsMenu
            onClose={() => setMenuOpen(false)}
-@@ -974,9 +602,7 @@ export default function LiveRoundSession({
++          weather={showWind}
++          onWeather={playedToday ? (on) => {
++            setShowWind(on)
++            void saveShowWind(on)
++          } : null}
+           onEndRound={() => {
+             setMenuOpen(false)
+             setActiveDialog('end')
+@@ -974,9 +668,7 @@ export default function LiveRoundSession({
            }}
          />
        )}
@@ -31809,6 +32113,94 @@ index 430a027e..3a645469 100644
      </View>
    )
  }
+diff --git a/apps/mobile/components/round/PuttMissView.tsx b/apps/mobile/components/round/PuttMissView.tsx
+new file mode 100644
+index 00000000..055df859
+--- /dev/null
++++ b/apps/mobile/components/round/PuttMissView.tsx
+@@ -0,0 +1,82 @@
++import { useEffect, useState } from 'react'
++import { View, type GestureResponderEvent } from 'react-native'
++import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
++import { aroundHole, fromAroundHole, missViewFt, puttLength, ringStepFt, type GeoPoint, type PuttSpot } from '@oga/core'
++import { haptic } from '../../lib/haptics'
++import { TYPE } from '../../lib/typography'
++import { SmallKey } from '../paper/Dock'
++import { P } from '../paper/tokens'
++
++const GRASS = '#8FB573'
++const INK = '#173404'
++
++/** Where a missed putt stopped: the ground round the hole, drawn plain (the
++ *  satellite is a blur this close) and seen from behind the putt. A tap or a
++ *  drag places the ball. */
++export function PuttMissView({ from, spot, pin, label, onPlace }: { from: PuttSpot; spot: PuttSpot | null; pin: GeoPoint; label: string | null; onPlace: (at: GeoPoint) => void }) {
++  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
++  const [wider, setWider] = useState(1)
++  const [held, setHeld] = useState<GeoPoint | null>(null)
++  useEffect(() => setWider(1), [from])
++  const reach = missViewFt(puttLength(from, pin) * wider, spot && !held ? puttLength(spot, pin) : 0)
++  const cx = (size?.w ?? 0) / 2
++  const cy = (size?.h ?? 0) / 2
++  const k = size ? (Math.min(size.w, size.h) / 2 - 22) / reach : 1
++  const toFeet = (e: GestureResponderEvent) =>
++    fromAroundHole({ right: (e.nativeEvent.locationX - cx) / k, past: (cy - e.nativeEvent.locationY) / k }, from.at, pin)
++  const shown = held ?? spot?.at ?? null
++  const o = shown ? aroundHole(shown, from.at, pin) : null
++  const ball = o ? { x: cx + o.right * k, y: cy - o.past * k } : null
++  const step = ringStepFt(reach)
++  const rings = Array.from({ length: Math.floor(reach / step) }, (_, i) => (i + 1) * step)
++  const words = { fontFamily: TYPE.body.fontFamily, fontSize: 13, fill: INK }
++  return (
++    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: GRASS }} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
++      {size && (
++        <Svg width={size.w} height={size.h} style={{ position: 'absolute' }}>
++          {rings.map((r) => (
++            <G key={r}>
++              <Circle cx={cx} cy={cy} r={r * k} fill="none" stroke="#FFFFFF" strokeOpacity={0.6} />
++              <SvgText x={cx + r * k * 0.707 + 4} y={cy + r * k * 0.707 + 11} {...words} fontSize={12}>{`${r} ft`}</SvgText>
++            </G>
++          ))}
++          <SvgText x={cx} y={20} textAnchor="middle" {...words}>long</SvgText>
++          <SvgText x={cx} y={size.h - 10} textAnchor="middle" {...words}>short</SvgText>
++          <SvgText x={8} y={cy - 6} {...words}>left</SvgText>
++          <SvgText x={size.w - 8} y={cy - 6} textAnchor="end" {...words}>right</SvgText>
++          {ball && <Line x1={ball.x} y1={ball.y} x2={cx} y2={cy} stroke="#FFFFFF" strokeWidth={2} strokeDasharray="5,4" />}
++          <Circle cx={cx} cy={cy} r={Math.max(4, 0.177 * k)} fill={INK} />
++          <Line x1={cx} y1={cy} x2={cx} y2={cy - 40} stroke="#FFFFFF" strokeWidth={2} />
++          <Path d={`M${cx} ${cy - 40}h22v13h-22z`} fill="#C62D22" />
++          {ball && <Circle cx={ball.x} cy={ball.y} r={9} fill="#1E7B3C" stroke="#FFFFFF" strokeWidth={2.5} />}
++          {ball && label && !held && (
++            <G>
++              <Rect x={ball.x - 26} y={ball.y + 15} width={52} height={24} rx={4} fill={P.raised} />
++              <SvgText x={ball.x} y={ball.y + 32} textAnchor="middle" fontFamily={TYPE.bodyBold.fontFamily} fontSize={14} fill={P.ink}>{label}</SvgText>
++            </G>
++          )}
++        </Svg>
++      )}
++      {/* The touches, on a sheet with nothing in it: a child's own coordinates would throw the spot off. */}
++      <View
++        accessibilityLabel="Where the putt stopped. Tap to place the ball, or use the length keys."
++        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
++        onStartShouldSetResponder={() => true}
++        onMoveShouldSetResponder={() => true}
++        onResponderGrant={(e) => {
++          haptic('tick')
++          setHeld(toFeet(e))
++        }}
++        onResponderMove={(e) => setHeld(toFeet(e))}
++        onResponderRelease={(e) => {
++          onPlace(toFeet(e))
++          setHeld(null)
++        }}
++        onResponderTerminate={() => setHeld(null)}
++      />
++      <View style={{ position: 'absolute', right: 12, bottom: 12 }}>
++        <SmallKey label="Wider" a11y="Show more ground round the hole" onPress={() => setWider((w) => (w >= 8 ? 1 : w * 2))} />
++      </View>
++    </View>
++  )
++}
 diff --git a/apps/mobile/components/round/RoundTeeSelector.tsx b/apps/mobile/components/round/RoundTeeSelector.tsx
 index e5fbbe14..8fb4db80 100644
 --- a/apps/mobile/components/round/RoundTeeSelector.tsx
@@ -31864,13 +32256,13 @@ index b41bd943..da4b4cce 100644
              </Text>
 diff --git a/apps/mobile/components/round/ShotEntry.tsx b/apps/mobile/components/round/ShotEntry.tsx
 new file mode 100644
-index 00000000..a25cee3b
+index 00000000..fd1b0085
 --- /dev/null
 +++ b/apps/mobile/components/round/ShotEntry.tsx
-@@ -0,0 +1,162 @@
-+import { useState } from 'react'
-+import { ScrollView, Text, View } from 'react-native'
-+import { PUTT_PICKS_FT, stepPutt, type LieType, type PuttEntry } from '@oga/core'
+@@ -0,0 +1,149 @@
++import { Alert, Pressable, Text, View } from 'react-native'
++import type { LieType } from '@oga/core'
++import type { Putting } from './hole/usePutting'
 +import { useUnits } from '../../hooks/useUnits'
 +import { haptic } from '../../lib/haptics'
 +import { TYPE } from '../../lib/typography'
@@ -31890,7 +32282,7 @@ index 00000000..a25cee3b
 +  return (
 +    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10, paddingLeft: 4 }}>
 +      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-+        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 18, color: P.ink }]}>{title}</Text>
++        <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.serif, { flexShrink: 0, fontSize: 18, color: P.ink }]}>{title}</Text>
 +        {right && <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { flexShrink: 1, fontSize: 15, color: P.ink, fontVariant: ['tabular-nums'] }]}>{right}</Text>}
 +      </View>
 +      {action}
@@ -31956,76 +32348,63 @@ index 00000000..a25cee3b
 +
 +const ORDINAL = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth']
 +
-+/** The putts, by length: no tapping tiny spots. A miss can say how it missed,
-+ *  for the missed putts chart. */
-+export function PuttsPanel({ startFt, saving, onBack, onDone }: { startFt: number | null; saving: boolean; onBack: () => void; onDone: (putts: PuttEntry[]) => void }) {
++/** The putt being entered: its length, read off the green or set here. */
++export function PuttsPanel({ putting: p, saving, miss, onBack, onDone }: { putting: Putting; saving: boolean; miss: string | null; onBack: () => void; onDone: () => void }) {
 +  const { toDisplayFt } = useUnits()
-+  const [missed, setMissed] = useState<PuttEntry[]>([])
-+  const [ft, setFt] = useState<number | null>(startFt)
-+  const n = missed.length
-+  const lastMiss = missed[n - 1]
-+  const setMiss = (patch: Partial<PuttEntry>) => setMissed((m) => m.map((p, i) => (i === m.length - 1 ? { ...p, ...patch } : p)))
-+  const title = `${ORDINAL[n] ?? `${n + 1}th`} putt`
++  const n = p.missed.length
++  const ready = !saving && p.ft != null
++  const typeLength = () =>
++    Alert.prompt(
++      'How long was the putt?',
++      'In feet',
++      (text) => {
++        const ft = Number(text.replace(',', '.'))
++        if (Number.isFinite(ft) && ft > 0) p.setLength(ft)
++      },
++      'plain-text',
++      p.ft != null ? String(p.ft) : '',
++      'number-pad',
++    )
 +  return (
 +    <View style={{ gap: 8 }}>
 +      <Head
-+        title={title}
-+        action={
-+          <SmallKey
-+            label={n > 0 ? 'Undo' : 'Back'}
-+            a11y={n > 0 ? 'Back to the putt before' : 'Not on the green'}
-+            disabled={saving}
-+            onPress={() => {
-+              if (!lastMiss) return onBack()
-+              setFt(lastMiss.ft)
-+              setMissed((m) => m.slice(0, -1))
-+            }}
-+          />
-+        }
++        title={`${ORDINAL[n] ?? `${n + 1}th`} putt`}
++        right={miss ? `Missed ${miss}` : null}
++        action={<SmallKey label={n > 0 ? 'Undo' : 'Back'} a11y={n > 0 ? 'Back to the putt before' : 'Not on the green'} disabled={saving} onPress={() => p.undo() || onBack()} />}
 +      />
-+      {lastMiss && (
-+        <View style={{ gap: 6, paddingBottom: 2 }}>
-+          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, color: P.inkDim, paddingHorizontal: 4 }]}>
-+            {`${ORDINAL[n - 1] ?? 'Last'} putt, ${toDisplayFt(lastMiss.ft)}, missed`}
-+          </Text>
-+          <View style={{ flexDirection: 'row', gap: GAP }}>
-+            <Rocker options={[{ value: 'short', label: 'Short' }, { value: 'long', label: 'Long' }]} value={lastMiss.distance ?? null} onChange={(v) => setMiss({ distance: v })} clearable height={38} fontSize={13.5} style={{ flex: 1 }} />
-+            <Rocker options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }]} value={lastMiss.direction ?? null} onChange={(v) => setMiss({ direction: v })} clearable height={38} fontSize={13.5} style={{ flex: 1 }} />
-+          </View>
-+        </View>
-+      )}
 +      <View style={{ flexDirection: 'row', alignItems: 'center', gap: GAP }}>
-+        <Key accessibilityLabel="One foot shorter" onPress={() => setFt((f) => stepPutt(f, -1))} faceStyle={{ width: 48, height: 44 }}><KeyText size={20}>−</KeyText></Key>
-+        <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { flex: 1, textAlign: 'center', fontSize: 26, color: ft == null ? P.ink35 : P.ink, fontVariant: ['tabular-nums'] }]}>
-+          {ft == null ? 'How long?' : toDisplayFt(ft)}
-+        </Text>
-+        <Key accessibilityLabel="One foot longer" onPress={() => setFt((f) => stepPutt(f, 1))} faceStyle={{ width: 48, height: 44 }}><KeyText size={20}>+</KeyText></Key>
++        <Key accessibilityLabel="One foot shorter" disabled={p.ft == null} onPress={() => p.step(-1)} faceStyle={{ width: 52, height: 48 }}><KeyText size={20} disabled={p.ft == null}>−</KeyText></Key>
++        <Pressable accessibilityRole="button" accessibilityLabel={p.ft == null ? 'Type the length' : `${p.ft} feet. Type another length`} onPress={typeLength} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
++          {p.ft == null ? (
++            <>
++              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { textAlign: 'center', fontSize: 15, color: P.ink }]}>{n > 0 ? 'Tap where it stopped' : 'Tap where your ball was'}</Text>
++              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { textAlign: 'center', fontSize: 13, color: P.forest }]}>or type the length</Text>
++            </>
++          ) : (
++            <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { textAlign: 'center', fontSize: 28, color: P.ink, fontVariant: ['tabular-nums'] }]}>{toDisplayFt(p.ft)}</Text>
++          )}
++        </Pressable>
++        <Key accessibilityLabel="One foot longer" onPress={() => p.step(1)} faceStyle={{ width: 52, height: 48 }}><KeyText size={20}>+</KeyText></Key>
 +      </View>
-+      <ScrollView key={n} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ marginHorizontal: -4 }}>
-+        {PUTT_PICKS_FT.map((p) => (
-+          <Key key={p} accessibilityLabel={`${p} feet`} latched={ft === p} onPress={() => setFt(p)} faceStyle={{ minWidth: 46, minHeight: 42, paddingHorizontal: 8 }}>
-+            <KeyText size={15} bold={ft === p}>{String(p)}</KeyText>
-+          </Key>
-+        ))}
-+      </ScrollView>
 +      <View style={{ flexDirection: 'row', gap: GAP, alignItems: 'stretch' }}>
-+        <Secondary
-+          label="Missed"
-+          disabled={saving || ft == null}
-+          onPress={() => {
-+            setMissed((m) => [...m, { ft: ft!, made: false }])
-+            setFt(null)
-+          }}
-+        />
-+        <Primary
-+          label={saving ? 'Saving…' : 'Holed'}
-+          disabled={saving || ft == null}
++        {/* Two halves: a miss is as likely as a holed putt. */}
++        <Key accessibilityLabel="Missed" disabled={!ready} style={{ flex: 1 }} faceStyle={{ minHeight: 52 }} onPress={p.miss}>
++          <KeyText size={16} bold disabled={!ready}>Missed</KeyText>
++        </Key>
++        <Key
++          accessibilityLabel="Holed"
++          tone={ready ? 'primary' : undefined}
++          disabled={!ready}
 +          pressHaptic={false}
++          style={{ flex: 1 }}
++          faceStyle={{ minHeight: 52 }}
 +          onPress={() => {
 +            haptic('success')
-+            onDone([...missed, { ft: ft!, made: true }])
++            onDone()
 +          }}
-+        />
++        >
++          <KeyText tone={ready ? 'primary' : undefined} size={16} bold disabled={!ready}>{saving ? 'Saving…' : 'Holed'}</KeyText>
++        </Key>
 +      </View>
 +    </View>
 +  )
@@ -32044,10 +32423,42 @@ index f6be6a2e..ca9b5731 100644
        <SavedStimp
          accessibilityLabel={COURSE_STIMP_LABEL}
 diff --git a/apps/mobile/components/round/WindKey.tsx b/apps/mobile/components/round/WindKey.tsx
-index c3af45dc..c2439a2a 100644
+index c3af45dc..26e54ae6 100644
 --- a/apps/mobile/components/round/WindKey.tsx
 +++ b/apps/mobile/components/round/WindKey.tsx
-@@ -65,7 +65,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
+@@ -5,7 +5,7 @@
+ // ("plays like" is not ours to say). Open-Meteo's terms ask for its credit.
+ import { Text, View } from 'react-native'
+ import { MaterialCommunityIcons } from '@expo/vector-icons'
+-import { windArrowDeg, windGustText, windSpeedText, type DistanceUnit, type WindHour } from '@oga/core'
++import { weatherText, windArrowDeg, windGustText, windSpeedText, type DistanceUnit, type WindHour } from '@oga/core'
+ import { TYPE } from '../../lib/typography'
+ import { MAP_FONT_CAP, MAP_KEY, P, R } from '../paper/tokens'
+ 
+@@ -16,12 +16,13 @@ const BOX = RING + CHIP // room for the N to ride the rim inside the glass
+ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: number; unit: DistanceUnit }) {
+   const speed = windSpeedText(wind.speedKmh, unit)
+   const gust = windGustText(wind, unit)
++  const sky = weatherText(wind)
+   const north = (-heading * Math.PI) / 180
+   return (
+     <View
+       pointerEvents="none"
+       accessible
+-      accessibilityLabel={`Wind ${speed}${gust ? `, gusts ${gust}` : ''}. Weather data by Open-Meteo.com`}
++      accessibilityLabel={`Wind ${speed}${gust ? `, gusts ${gust}` : ''}${sky ? `. ${sky}` : ''}. Weather data by Open-Meteo.com`}
+       style={{ alignItems: 'flex-end' }}
+     >
+       <View
+@@ -40,6 +41,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
+         <View>
+           <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.bodyBold, { fontSize: 12, color: P.ink }]}>{speed}</Text>
+           {gust && <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.body, { fontSize: 10, color: P.inkDim }]}>gusts {gust.split(' ')[0]}</Text>}
++          {sky && <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} style={[TYPE.body, { fontSize: 11, color: P.ink }]}>{sky}</Text>}
+         </View>
+         <View style={{ width: BOX, height: BOX, alignItems: 'center', justifyContent: 'center' }}>
+           <View style={{ width: RING, height: RING, borderRadius: RING / 2, borderWidth: 0.75, borderColor: P.inkDim, alignItems: 'center', justifyContent: 'center' }}>
+@@ -65,7 +67,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
          </View>
        </View>
        {/* Open-Meteo's wording, folded to the chip's width */}
@@ -32326,7 +32737,7 @@ index 144fbf57..ccd45c12 100644
              {items.length} green{items.length > 1 ? 's' : ''} to fix
            </Text>
 diff --git a/apps/mobile/components/round/green/GreenView.tsx b/apps/mobile/components/round/green/GreenView.tsx
-index 86644845..db2a437b 100644
+index 86644845..b09305f8 100644
 --- a/apps/mobile/components/round/green/GreenView.tsx
 +++ b/apps/mobile/components/round/green/GreenView.tsx
 @@ -1,5 +1,5 @@
@@ -32346,7 +32757,61 @@ index 86644845..db2a437b 100644
    endPictures,
    firstPictures,
    switchPictures,
-@@ -508,7 +505,7 @@ function GreenDetail(p: {
+@@ -101,6 +98,8 @@ export function useGreenView(i: GreenViewInput): {
+   close: () => void
+   /** The course has green maps (a past round's rocker drops its Pin then). */
+   hasGreens: boolean
++  /** This hole's green outline; null when the course has none. */
++  ring: GeoPoint[] | null
+ } {
+   const { loaded, greens, saveMine } = useGreenMaps(i.courseId, i.holes, i.holeNumber, i.userId, i.offline)
+   const greenId = i.hole ? i.hole.loop_of ?? i.hole.id : null
+@@ -278,7 +277,7 @@ export function useGreenView(i: GreenViewInput): {
+       </>
+     ) : null
+ 
+-  return { key, view: shown, mapLayers, open, close, hasGreens: greens.size > 0 }
++  return { key, view: shown, mapLayers, open, close, hasGreens: greens.size > 0, ring: green?.ring ?? null }
+ }
+ 
+ // ---------- the key ----------
+@@ -315,7 +314,7 @@ function GreenKey({
+     return (
+       <View ref={ref} collapsable={false}>
+         <Key
+-          accessibilityLabel={pinPlacementOpen ? 'Cancel pin placement' : 'Pin: open the green'}
++          accessibilityLabel={pinPlacementOpen ? 'Cancel pin placement' : 'Move the pin'}
+           onPress={() => {
+             haptic(pinPlacementOpen ? 'toggleOff' : 'toggleOn')
+             if (pinPlacementOpen) onCancelPinPlacement()
+@@ -329,7 +328,7 @@ function GreenKey({
+         >
+           <Icon.pin size={20} />
+           <KeyText size={11} bold={pinPlacementOpen}>
+-            Pin
++            {pin ? 'Move pin' : 'Set pin'}
+           </KeyText>
+         </Key>
+       </View>
+@@ -345,7 +344,7 @@ function GreenKey({
+       ref={ref}
+       collapsable={false}
+       accessibilityRole="button"
+-      accessibilityLabel={sheet ? `Green: ${Math.round(sheet.onPaces)} paces on, ${Math.round(sheet.sidePaces)} from the ${sheet.side}. Open the green` : 'Green: set pin. Open the green'}
++      accessibilityLabel={sheet ? `Green: ${Math.round(sheet.onPaces)} paces on, ${Math.round(sheet.sidePaces)} from the ${sheet.side}. Move the pin` : 'Set the pin on the green'}
+       onPress={() => {
+         haptic('press')
+         openFromHere()
+@@ -388,7 +387,7 @@ function GreenKey({
+           {/* The trailing space keeps Android from clipping the italic's last figure. */}
+           {sheet ? `${Math.round(sheet.onPaces)} on · ${Math.round(sheet.sidePaces)} ${sheet.side === 'left' ? 'L' : 'R'} ` : 'Set pin '}
+         </Text>
+-        <KeyText size={11} fit>Green</KeyText>
++        <KeyText size={11} bold fit>Move pin</KeyText>
+       </View>
+     </Pressable>
+   )
+@@ -508,7 +507,7 @@ function GreenDetail(p: {
          <>
            <Animated.View style={[{ position: 'absolute', left: panel.x, top: panel.y, width: panel.w, height: panel.h }, panelStyle]}>
              <View style={{ position: 'absolute', left: 3, top: 3, right: -3, bottom: -3, backgroundColor: P.ink, borderRadius: 3 }} />
@@ -32355,7 +32820,7 @@ index 86644845..db2a437b 100644
            </Animated.View>
            {noOutline || !p.green || !p.frame ? (
              <NoOutline panel={panel} style={controlsStyle} loading={!p.loaded} onClose={p.onClose} onStartPinPlacement={p.onStartPinPlacement} />
-@@ -733,11 +730,6 @@ function Detail(
+@@ -733,11 +732,6 @@ function Detail(
          <>
            <Text style={[TYPE.body, { fontSize: 15, color: P.ink, marginTop: 8 }]}>{noMapHead}</Text>
            <Small style={{ marginTop: 3, fontSize: 13 }}>{noMapLine}</Small>
@@ -32367,7 +32832,7 @@ index 86644845..db2a437b 100644
            {/* Our check hid the heat map: the fix is one button here (#1504). */}
            {green.lidar === 'none' && green.gridNote && !green.mine && (
              <View style={{ flexDirection: 'row', marginTop: 10 }}>
-@@ -924,7 +916,7 @@ function Check({ label, on, onChange }: { label: string; on: boolean; onChange:
+@@ -924,7 +918,7 @@ function Check({ label, on, onChange }: { label: string; on: boolean; onChange:
        }}
        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30 }}
      >
@@ -32376,7 +32841,7 @@ index 86644845..db2a437b 100644
          {on && (
            <Svg width={14} height={14}>
              <Polyline points="2,7 6,11 12,3" fill="none" stroke={P.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-@@ -943,16 +935,16 @@ function PictureKey({ mode, reliefCm, unit }: { mode: GreenMode; reliefCm: numbe
+@@ -943,16 +937,16 @@ function PictureKey({ mode, reliefCm, unit }: { mode: GreenMode; reliefCm: numbe
    if (mode === 'slope') {
      return (
        <View
@@ -32753,31 +33218,24 @@ index 00000000..bf24ffc3
 +  return { loading, byClub }
 +}
 diff --git a/apps/mobile/components/round/hole/useClubWheel.ts b/apps/mobile/components/round/hole/useClubWheel.ts
-index 1e545535..7bf237e5 100644
+index 1e545535..1ee1334b 100644
 --- a/apps/mobile/components/round/hole/useClubWheel.ts
 +++ b/apps/mobile/components/round/hole/useClubWheel.ts
-@@ -1,50 +1,47 @@
+@@ -1,50 +1,40 @@
 -import { useEffect, useMemo, useState } from 'react'
 -import { DEFAULT_BAG, clubTypicalDistance, formatClubLabel, type Club } from '@oga/core'
 -import type { useClubDispersion } from './useClubDispersion'
 +import { useMemo, useState } from 'react'
-+import { DEFAULT_BAG, clubTypeLabel, clubTypicalDistance, formatClubLabel, type Club } from '@oga/core'
++import { DEFAULT_BAG, clubTypicalDistance, formatClubLabel, bagShortName, type Club } from '@oga/core'
 +import type { useClubDistances } from './useClubDistances'
  import type { useUserBag } from '../../../hooks/useUserBag'
  
 -type Dispersion = ReturnType<typeof useClubDispersion>
-+// The wheel is 124 wide: "driver" at 32 sp pushed the distance off the card,
-+// and so would a long name.
-+function wheelLabel(c: { club_type: string; name?: string | null; loft?: number | null }): string {
-+  const label = formatClubLabel(c)
-+  return label.length <= 4 ? label : c.club_type === 'driver' ? 'Dr' : label.length <= 6 ? label : clubTypeLabel(c.club_type)
-+}
-+
 +export interface WheelRow {
 +  club: Club
-+  /** On the wheel ("Dr", "6i", "54°"). */
++  /** On the wheel: "Dr", "7i", "50°". */
 +  label: string
-+  /** Spoken ("driver"). */
++  /** As typed in the bag, for screen readers. */
 +  name: string
 +  /** From the player's own shots once there are enough, else My bag's figure. */
 +  typicalYards: number | null
@@ -32823,7 +33281,7 @@ index 1e545535..7bf237e5 100644
 -          typicalYards: clubTypicalDistance(d?.medianDistanceYards, d?.points.length ?? 0, typed)?.yards ?? null,
 -          shots: d?.points.length ?? 0,
 -          sparse: !d?.dispersion,
-+          label: wheelLabel(c),
++          label: bagShortName(c),
 +          typicalYards: clubTypicalDistance(d?.medianYards, d?.shots ?? 0, typed)?.yards ?? null,
          }
        })
@@ -33319,6 +33777,53 @@ index 6e98c33a..f9f6cbf3 100644
 -  }, [on, allowed, dispatchBall])
 +  return { ball, dispatchBall, roundState, setRoundState, gpsPosition, gpsFixAtRef, ballDraggingRef, lastSavedShotLocalIdRef }
  }
+diff --git a/apps/mobile/components/round/hole/usePutting.ts b/apps/mobile/components/round/hole/usePutting.ts
+new file mode 100644
+index 00000000..29f23a03
+--- /dev/null
++++ b/apps/mobile/components/round/hole/usePutting.ts
+@@ -0,0 +1,41 @@
++import { useState } from 'react'
++import { puttEntries, puttLength, stepLength, withLength, type GeoPoint, type PuttEntry, type PuttSpot } from '@oga/core'
++
++/** The putts of the hole being entered, before they're saved: each a spot on
++ *  the green, or a length set by hand. `start` is a spot already tapped. */
++export function usePutting({ pin, start, from }: { pin: GeoPoint | null; start: GeoPoint | null; from: GeoPoint | null }) {
++  const [missed, setMissed] = useState<PuttSpot[]>([])
++  // undefined = nothing said yet, so a spot already tapped on the green stands.
++  const [picked, setPicked] = useState<PuttSpot | undefined>(undefined)
++  const current: PuttSpot | null = picked ?? (missed.length === 0 && start ? { at: start } : null)
++  const last = missed[missed.length - 1] ?? null
++  const reset = () => {
++    setMissed([])
++    setPicked(undefined)
++  }
++  return {
++    missed,
++    current,
++    last,
++    ft: current && pin ? puttLength(current, pin) : null,
++    /** A tap or a drag: the length is measured again. */
++    place: (at: GeoPoint) => setPicked({ at }),
++    step: (by: 1 | -1) => pin && setPicked(stepLength(current, pin, last?.at ?? from, by)),
++    setLength: (ft: number) => pin && setPicked(withLength(current, pin, last?.at ?? from, ft)),
++    miss: () => {
++      if (!current) return
++      setMissed((m) => [...m, current])
++      setPicked(undefined)
++    },
++    /** Back to the putt before; false when there is none. */
++    undo: () => {
++      if (!last) return false
++      setMissed((m) => m.slice(0, -1))
++      setPicked(last)
++      return true
++    },
++    entries: (): (PuttEntry & { at: GeoPoint })[] => (current && pin ? puttEntries([...missed, current], pin) : []),
++    reset,
++  }
++}
++export type Putting = ReturnType<typeof usePutting>
 diff --git a/apps/mobile/components/round/hole/useRoundEnd.ts b/apps/mobile/components/round/hole/useRoundEnd.ts
 index 40367b17..dbe87204 100644
 --- a/apps/mobile/components/round/hole/useRoundEnd.ts
@@ -33341,10 +33846,10 @@ index 40367b17..dbe87204 100644
        logDiag('end_round_failed', { msg: err })
        Alert.alert('End round failed', userMessage(err))
 diff --git a/apps/mobile/components/round/hole/useShotActions.ts b/apps/mobile/components/round/hole/useShotActions.ts
-index c5d887a4..584e10d1 100644
+index c5d887a4..9e0d9078 100644
 --- a/apps/mobile/components/round/hole/useShotActions.ts
 +++ b/apps/mobile/components/round/hole/useShotActions.ts
-@@ -3,18 +3,12 @@ import { Alert } from 'react-native'
+@@ -3,18 +3,11 @@ import { Alert } from 'react-native'
  import { uuid } from 'expo-modules-core'
  import type { User } from '@supabase/supabase-js'
  import {
@@ -33361,13 +33866,12 @@ index c5d887a4..584e10d1 100644
 -  stepsSayStill,
 -  type CaptureMode,
 +  likelyLie,
-+  puttSpot,
 +  type LieType,
 +  type PuttEntry,
    type StartSource,
    type ReviewedRowWithId,
  } from '@oga/core'
-@@ -33,7 +27,7 @@ import {
+@@ -33,7 +26,7 @@ import {
  import { syncPendingShots } from '../../../lib/sync'
  import { distanceYards } from '../../../lib/maps'
  import type { LatLng } from '../HoleMap'
@@ -33376,7 +33880,7 @@ index c5d887a4..584e10d1 100644
  import type { UseHoleDataResult } from './useHoleData'
  import type { UseHoleStateResult } from './useHoleState'
  import { writeHoleSummary } from './saveHoleSummary'
-@@ -44,10 +38,6 @@ interface UseShotActionsInput {
+@@ -44,10 +37,6 @@ interface UseShotActionsInput {
    id: string | undefined
    user: User | null
    holeNumber: number
@@ -33387,7 +33891,7 @@ index c5d887a4..584e10d1 100644
    data: UseHoleDataResult
    state: UseHoleStateResult
    // Component-level UI state setters.
-@@ -74,25 +64,31 @@ interface UseShotActionsInput {
+@@ -74,25 +63,31 @@ interface UseShotActionsInput {
    onRoundCompleted: () => void
  }
  
@@ -33428,16 +33932,19 @@ index c5d887a4..584e10d1 100644
 +  saveUnsavedOb: (current: UnsavedShot) => Promise<void>
 +  /** The hole's putts, in order, the last one holed; then the hole check opens.
 +   *  `firstIsCurrent` is the saved shot the first putt was entered on (a tap on the green). */
-+  savePutts: (putts: readonly PuttEntry[], firstIsCurrent: string | null, current: UnsavedShot | null) => Promise<void>
++  savePutts: (putts: readonly PlacedPutt[], firstIsCurrent: string | null, current: UnsavedShot | null) => Promise<void>
 +  /** Straight to the hole check: holed from off the green, or picked up. */
 +  finishFrom: (current: UnsavedShot | null) => Promise<void>
    navigateHole: (delta: number) => void
    finishHole: () => void
    continueToHole: (n: number) => void
-@@ -112,12 +108,16 @@ export interface UseShotActionsResult extends UseShotEditsResult, UseRoundEndRes
+@@ -112,12 +107,19 @@ export interface UseShotActionsResult extends UseShotEditsResult, UseRoundEndRes
    unholeLastPutt: (shotId: string) => Promise<boolean>
  }
  
++/** A putt with where on the green it was played from. */
++export type PlacedPutt = PuttEntry & { at: LatLng }
++
 +/** The shot being entered before it has a row: its start and what's picked for it. */
 +export interface UnsavedShot extends ShotDetail {
 +  at: LatLng
@@ -33452,7 +33959,7 @@ index c5d887a4..584e10d1 100644
      data,
      state,
      setPinPlacementOpen,
-@@ -126,10 +126,8 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -126,10 +128,8 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      onAdvanceHole,
      onRoundCompleted,
    } = input
@@ -33464,7 +33971,7 @@ index c5d887a4..584e10d1 100644
    // Ref-based in-flight gate. The `saving` state setter is async, so
    // a fast double-tap on the Save button can fire `persistShot` twice
    // before React commits the next render — both calls see `saving`
-@@ -139,9 +137,6 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -139,9 +139,6 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    // saved this visit (lastSavedShotLocalIdRef ends it), or one already ended
    // from the stored shots. Stops a re-Mark from moving that end again.
    const resumeEndSpentRef = useRef<string | null>(null)
@@ -33474,7 +33981,7 @@ index c5d887a4..584e10d1 100644
    const edits = useShotEdits({ user, data, dispatchBall: state.dispatchBall })
    const { shotObs } = edits
    const roundEnd = useRoundEnd({ user, round: data.round, setActiveDialog, onRoundCompleted })
-@@ -182,212 +177,195 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -182,212 +179,195 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    // Guards a double-fire of the end-of-hole save the same way persistShot
    // guards its own — the `saving` state setter commits a tick late.
    const saveSummaryInFlightRef = useRef(false)
@@ -33494,6 +34001,15 @@ index c5d887a4..584e10d1 100644
 -    setAppendEngaged,
 -  } = state
 +  const { dispatchBall, setRoundState, lastSavedShotLocalIdRef } = state
++
++  interface Row {
++    at: LatLng
++    source: StartSource | null
++    club: string | null
++    lie: LieType | null
++    ob?: boolean
++    putt?: PuttEntry
++  }
  
 -  function buildPayload(
 -    meta: ShotLoggerValue | null,
@@ -33510,15 +34026,6 @@ index c5d887a4..584e10d1 100644
 -    // auto-spawn); skip-aim forces drop; anything else falls back to the
 -    // touched flag. `false ?? x === false`, so an explicit false wins.
 -    const persistAim = opts?.forceAim ?? aimTouched
-+  interface Row {
-+    at: LatLng
-+    source: StartSource | null
-+    club: string | null
-+    lie: LieType | null
-+    ob?: boolean
-+    putt?: PuttEntry
-+  }
-+
 +  function payloadFor(row: Row, number: number): (ShotPayload & { id: string }) | null {
 +    if (!user || !currentHoleScore) return null
 +    if (!Number.isFinite(row.at.lat) || !Number.isFinite(row.at.lng)) return null
@@ -33755,10 +34262,10 @@ index c5d887a4..584e10d1 100644
 +
 +  async function finishAt(at: LatLng, source: StartSource, current: UnsavedShot | null): Promise<boolean> {
 +    // Saved on its likeliest lie, which the player changes with a tap. A spot on
-+    // the green is left open: the putts say what it was.
++    // the green never comes here: it opens the putts.
 +    const pin = roundPin ?? storedPin
 +    const lie = likelyLie(false, pin ? distanceYards(at, pin) : null)
-+    const next: Row = { at, source, club: null, lie: lie === 'green' ? null : lie }
++    const next: Row = { at, source, club: null, lie: lie === 'green' ? 'rough' : lie }
 +    return saveRows(current ? [unsavedRow(current), next] : [next])
 +  }
 +
@@ -33805,17 +34312,17 @@ index c5d887a4..584e10d1 100644
 +    }
 +  }
 +
-+  async function savePutts(putts: readonly PuttEntry[], firstIsCurrent: string | null, current: UnsavedShot | null) {
++  async function savePutts(putts: readonly PlacedPutt[], firstIsCurrent: string | null, current: UnsavedShot | null) {
 +    const pin = roundPin ?? storedPin
 +    if (!pin || putts.length === 0) return
-+    // Where the hole was played from: only the putts' lengths are known, so they
-+    // are drawn on that line.
-+    const played = firstIsCurrent ? shots.slice(0, -1) : shots
-+    const from = current?.at ?? played[played.length - 1]?.start ?? null
-+    const rows = putts.map((putt): Row => ({ at: puttSpot(pin, from, putt.ft), source: null, club: 'putter', lie: 'green', putt }))
++    const rows = putts.map((putt): Row => ({ at: putt.at, source: null, club: 'putter', lie: 'green', putt }))
 +    if (firstIsCurrent) {
 +      // The shot tapped on the green becomes the first putt.
-+      const ok = await patchShot(firstIsCurrent, { club: 'putter', lie_type: 'green', distance_to_target: null, ...puttFields(putts[0]) })
++      const { at } = putts[0]!
++      const before = shots[shots.length - 2]
++      const ok =
++        (await patchShot(firstIsCurrent, { start_lat: at.lat, start_lng: at.lng, club: 'putter', lie_type: 'green', distance_to_target: null, ...puttFields(putts[0]) })) &&
++        (!before || (await patchShot(before.id, { end_lat: at.lat, end_lng: at.lng })))
 +      if (!ok) return
 +      setDetails((d) => ({ ...d, [firstIsCurrent]: { club: 'putter', lie: 'green' } }))
 +      rows.shift()
@@ -33844,7 +34351,20 @@ index c5d887a4..584e10d1 100644
    }
  
    async function persistRoundPin(loc: LatLng) {
-@@ -470,212 +448,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -403,6 +383,12 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+     setPinPlacementOpen(false)
+     await enqueueHoleScorePatch(currentHoleScore, { pin_lat: loc.lat, pin_lng: loc.lng })
+     syncPendingShots().catch(() => undefined)
++    // Shots already in keep their distance to the pin: measured again to the
++    // new one, since strokes gained reads it. A putt's length is what was typed.
++    for (const s of shots) {
++      if (s.captured.lie_type === 'green') continue
++      if (!(await patchShot(s.id, { distance_to_target: Math.round(distanceYards(s.start, loc)) }))) break
++    }
+   }
+ 
+   async function clearRoundPin() {
+@@ -470,212 +456,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      }
    }
  
@@ -34065,7 +34585,7 @@ index c5d887a4..584e10d1 100644
    }
  
    function navigateHole(delta: number) {
-@@ -745,19 +547,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -745,19 +555,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      onAdvanceHole(n, true)
    }
  
@@ -34086,7 +34606,7 @@ index c5d887a4..584e10d1 100644
    }
  
    // Review sheet: the last putt's "Made it" switched off = the hole isn't done
-@@ -810,33 +602,18 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -810,33 +610,18 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      }
    }
  
@@ -34202,10 +34722,25 @@ index 53e34f76..0779f92c 100644
      data.storedPin,
      data.resolvedHole?.par,
 diff --git a/apps/mobile/components/round/hooks/useCameraMoves.ts b/apps/mobile/components/round/hooks/useCameraMoves.ts
-index 81cd9d7a..a819a8f9 100644
+index 81cd9d7a..f1f997d8 100644
 --- a/apps/mobile/components/round/hooks/useCameraMoves.ts
 +++ b/apps/mobile/components/round/hooks/useCameraMoves.ts
-@@ -19,7 +19,6 @@ export function useCameraMoves({
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, type RefObject } from 'react'
+ import Mapbox from '@rnmapbox/maps'
+-import { bearingDegrees } from '@oga/core'
++import { bearingDegrees, zoomFor } from '@oga/core'
+ import { headingUpTheHole } from './useHoleCamera'
+ import type { LatLng } from '../HoleMap.types'
+ 
+@@ -14,29 +14,31 @@ export function useCameraMoves({
+   cameraRef,
+   styleLoaded,
+   fitHole,
++  closeUp,
++  mapSize,
+   focusOn,
+   gpsPosition,
    roundPin,
    pin,
    isPlaceBallPhase,
@@ -34213,7 +34748,11 @@ index 81cd9d7a..a819a8f9 100644
  }: {
    cameraRef: RefObject<Mapbox.Camera | null>
    styleLoaded: boolean
-@@ -29,7 +28,6 @@ export function useCameraMoves({
+   fitHole: [LatLng, LatLng] | null | undefined
++  closeUp: { at: LatLng; yards: number; heading: number } | null | undefined
++  mapSize: { w: number; h: number } | null
+   focusOn: LatLng | null | undefined
+   gpsPosition: LatLng | null | undefined
    roundPin: LatLng | null | undefined
    pin: LatLng | null | undefined
    isPlaceBallPhase: boolean
@@ -34221,7 +34760,43 @@ index 81cd9d7a..a819a8f9 100644
  }): () => Promise<void> {
    // Whole-hole framing for the past-round map (#611 §19.2: "fit tee→pin"):
    // up the hole, both ends inside the map, once per hole. Runs after
-@@ -116,9 +114,6 @@ export function useCameraMoves({
+   // useHoleCamera's own first frame, so it's the one that sticks.
+   const fitKey = fitHole ? `${fitHole[0].lat},${fitHole[0].lng},${fitHole[1].lat},${fitHole[1].lng}` : null
+   useEffect(() => {
+-    if (!fitHole || !styleLoaded || !cameraRef.current) return
++    if (!fitHole || closeUp || !styleLoaded || !cameraRef.current) return
+     const [a, b] = fitHole
+     try {
+       cameraRef.current.setCamera({
+@@ -55,7 +57,26 @@ export function useCameraMoves({
+     } catch {
+       // native camera released — the next hole change re-frames
+     }
+-  }, [fitKey, styleLoaded])
++  }, [fitKey, styleLoaded, !closeUp])
++
++  // The green fills the map while its putts go in: near enough that a finger is
++  // about a foot. Once each time it opens, so the player's own pinch stands.
++  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
++  const ready = mapSize != null
++  useEffect(() => {
++    if (!closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
++    try {
++      cameraRef.current.setCamera({
++        centerCoordinate: toCoord(closeUp.at),
++        zoomLevel: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat),
++        heading: closeUp.heading,
++        pitch: 0,
++        animationDuration: 700,
++      })
++    } catch {
++      // native camera released
++    }
++  }, [closeKey, styleLoaded, ready])
+ 
+   // Explicit camera focus, independent of useHoleCamera's `center`/GPS/phase
+   // machinery — those effects are tightly interlocked (auto-center-on-GPS
+@@ -116,9 +137,6 @@ export function useCameraMoves({
      } catch {
        // native camera released — the ball snap below still applies
      }
@@ -34335,7 +34910,7 @@ index 2cab72b9..00000000
 -  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap }
 -}
 diff --git a/apps/mobile/components/round/hooks/useHoleCamera.ts b/apps/mobile/components/round/hooks/useHoleCamera.ts
-index afc480e3..733190b5 100644
+index afc480e3..cbd83e06 100644
 --- a/apps/mobile/components/round/hooks/useHoleCamera.ts
 +++ b/apps/mobile/components/round/hooks/useHoleCamera.ts
 @@ -1,8 +1,7 @@
@@ -34349,7 +34924,16 @@ index afc480e3..733190b5 100644
  import type { HoleMapPhase, LatLng } from '../HoleMap.types'
  
  function toCoord(l: LatLng): [number, number] {
-@@ -42,29 +41,11 @@ interface UseHoleCameraOpts {
+@@ -29,6 +28,8 @@ interface UseHoleCameraOpts {
+   roundPin?: LatLng | null
+   phase: HoleMapPhase
+   styleLoaded: boolean
++  /** The green is already in close-up: placing the pin leaves the camera be. */
++  holdCamera?: boolean
+   /**
+    * Latest GPS position from useHoleState. When present AND
+    * the player is within ~1000 m of the course centroid, the camera
+@@ -42,29 +43,11 @@ interface UseHoleCameraOpts {
     * proximity check; absent → auto-center is skipped.
     */
    courseCenter?: LatLng | null
@@ -34379,8 +34963,11 @@ index afc480e3..733190b5 100644
  // Owns every camera positioning side-effect for HoleMap. The hook
  // returns the camera ref so HoleMap can mount it on the Mapbox.Camera
  // instance; all flyTo / setCamera scheduling is internal.
-@@ -77,26 +58,17 @@ export function useHoleCamera({
+@@ -75,28 +58,20 @@ export function useHoleCamera({
+   roundPin,
+   phase,
    styleLoaded,
++  holdCamera = false,
    gpsPosition,
    courseCenter,
 -  mapViewRef,
@@ -34407,7 +34994,25 @@ index afc480e3..733190b5 100644
    useEffect(() => {
      if (!styleLoaded) return
      if (cameraInitialized.current) return
-@@ -287,188 +259,5 @@ export function useHoleCamera({
+@@ -228,7 +203,7 @@ export function useHoleCamera({
+   useEffect(() => {
+     if (!styleLoaded) return
+     if (!cameraInitialized.current) return
+-    if (autoCenteredRef.current) return
++    if (autoCenteredRef.current || holdCamera) return
+     if (!gpsPosition || !courseCenter) return
+     if (distanceYards(gpsPosition, courseCenter) > AUTO_CENTER_GATE_YARDS) return
+     if (!cameraRef.current) return
+@@ -265,7 +240,7 @@ export function useHoleCamera({
+       pinSnappedRef.current = false
+       return
+     }
+-    if (pinSnappedRef.current) return
++    if (pinSnappedRef.current || holdCamera) return
+     if (!cameraRef.current) return
+     // No stored pin (#959): leave the camera where it is. Zooming onto the
+     // ball put the green off-screen, and with no pin the direction to the
+@@ -287,188 +262,5 @@ export function useHoleCamera({
      }
    }, [isPinMode, roundPin?.lat, roundPin?.lng, pin?.lat, pin?.lng])
  
@@ -39479,13 +40084,13 @@ index 00000000..12254d5c
 +}
 diff --git a/apps/mobile/lib/showWind.ts b/apps/mobile/lib/showWind.ts
 new file mode 100644
-index 00000000..5a498b84
+index 00000000..5bf14358
 --- /dev/null
 +++ b/apps/mobile/lib/showWind.ts
 @@ -0,0 +1,21 @@
 +import AsyncStorage from '@react-native-async-storage/async-storage'
 +
-+// "Show wind" on the map while out on the course: a device setting, off until
++// "Weather" on the hole map, on the day of the round: a device setting, off until
 +// it's turned on.
 +const KEY = 'oga.show-wind-v1'
 +
@@ -39938,7 +40543,7 @@ index 50dcd279..40537e08 100644
    it('hcp-20 hole-out from 50 yd → +2.30 strokes gained', () => {
 diff --git a/packages/core/src/__tests__/shot-entry.test.ts b/packages/core/src/__tests__/shot-entry.test.ts
 new file mode 100644
-index 00000000..96f741b4
+index 00000000..2ab862db
 --- /dev/null
 +++ b/packages/core/src/__tests__/shot-entry.test.ts
 @@ -0,0 +1,66 @@
@@ -39977,7 +40582,7 @@ index 00000000..96f741b4
 +    expect(fullShots([])).toEqual([])
 +  })
 +  it('steps a putt length a foot at a time', () => {
-+    expect([stepPutt(null, 1), stepPutt(18, -1), stepPutt(1, -1)]).toEqual([11, 17, 1])
++    expect([stepPutt(null, 1), stepPutt(18, -1), stepPutt(1, -1)]).toEqual([1, 17, 1])
 +  })
 +})
 +
@@ -40081,7 +40686,7 @@ index d1ce03e1..d1c1bdba 100644
  })
  
 diff --git a/packages/core/src/constants.ts b/packages/core/src/constants.ts
-index 8f5bef1d..2fd84dc2 100644
+index 8f5bef1d..f9403e48 100644
 --- a/packages/core/src/constants.ts
 +++ b/packages/core/src/constants.ts
 @@ -160,7 +160,7 @@ export const CANONICAL_CLUBS_BY_CATEGORY: Record<ClubCategory, readonly string[]
@@ -40111,10 +40716,13 @@ index 8f5bef1d..2fd84dc2 100644
    if (
      opts.hasDuplicateType &&
      c.loft != null &&
-@@ -187,10 +190,59 @@ export function formatClubLabel(
+@@ -187,10 +190,73 @@ export function formatClubLabel(
    return base
  }
  
+-// The gap chart's row label where a full name won't fit (both apps' phone
+-// widths), and the past-round map's shot tags: "Dr", "3w", "7i", "PW"; a
+-// custom wedge reads as its loft.
 +/** A club type on its own, whatever the player calls theirs: "PW", "7i", "Mini driver". */
 +export function clubTypeLabel(clubType: string): string {
 +  const t = clubType.replace(/_/g, ' ')
@@ -40122,56 +40730,70 @@ index 8f5bef1d..2fd84dc2 100644
 +  return t.charAt(0).toUpperCase() + t.slice(1)
 +}
 +
-+const bareName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
++// What the player calls a club: the name typed in their bag, letter for letter.
++// Null when there is none.
++export function ownClubLabel(c: { name?: string | null }): string | null {
++  return c.name?.trim() || null
++}
 +
-+// What the player calls a club, when that isn't just its type: "50°" for a gap
-+// wedge named "50" or given a loft of 50, "Chipper", "Old 7i". Null when the
-+// name says no more than the type ("Gap Wedge", "7 Iron"), or is too long for a
-+// club wheel or a chip ("TaylorMade Stealth 7 Iron").
-+export function ownClubLabel(c: { club_type: string; name?: string | null; loft?: number | null }): string | null {
-+  const name = (c.name ?? '').trim()
-+  const t = c.club_type
-+  const wedge = clubCategoryFor(t) === 'wedge'
++// The full name of a club type, as a new bag is filled in: "7 Iron", "Gap Wedge".
++function standardClubName(t: string): string {
 +  const m = /^(\d{1,2})([wih])$/.exec(t)
-+  const plain = new Set([
-+    '',
-+    bareName(t),
-+    bareName(WEDGE_NOUNS[t] ?? t),
-+    ...(m ? [bareName(`${m[1]} ${{ w: 'wood', i: 'iron', h: 'hybrid' }[m[2] as 'w' | 'i' | 'h']}`)] : []),
-+    ...(wedge ? ['wedge', 'customwedge'] : []),
-+  ])
-+  if (wedge) {
-+    // "50", "50°", "Vokey 50 deg": players know these wedges by their loft.
-+    const inName = /(?:^|\D)([45]\d|6[0-4])(?:\.\d+)?(?:\D|$)/.exec(name)
-+    if (inName) return `${inName[1]}°`
-+    if (plain.has(bareName(name))) return t !== 'pw' && c.loft != null && Number.isFinite(c.loft) && c.loft > 0 ? `${c.loft}°` : null
-+  }
-+  return plain.has(bareName(name)) || name.length > 8 ? null : name
++  if (m) return `${m[1]} ${{ w: 'Wood', i: 'Iron', h: 'Hybrid' }[m[2] as 'w' | 'i' | 'h']}`
++  return (WEDGE_NOUNS[t] ?? t.replace(/_/g, ' ')).replace(/(^| )[a-z]/g, (x) => x.toUpperCase())
 +}
 +
 +// The names in the player's bag, by club type: shots are stored by type, so
 +// every screen that shows one can say it the player's way.
 +const bagLabels = new Map<string, string>()
-+export function setBagClubs(clubs: readonly { club_type: string; name: string; loft: number | null; in_bag?: boolean }[]): void {
++export function setBagClubs(clubs: readonly { club_type: string; name: string; loft: number | null; in_bag?: boolean; short_name?: string | null }[]): void {
 +  bagLabels.clear()
++  bagShortNames.clear()
 +  // Two of a type: the one in the bag, then the first listed.
 +  for (const c of [...clubs].sort((a, b) => Number(b.in_bag ?? true) - Number(a.in_bag ?? true))) {
 +    if (bagLabels.has(c.club_type) || clubs.find((x) => x.club_type === c.club_type && (x.in_bag ?? true) === (c.in_bag ?? true)) !== c) continue
-+    const own = ownClubLabel(c)
-+    if (own) bagLabels.set(c.club_type, own)
++    bagLabels.set(c.club_type, ownClubLabel(c) ?? standardClubName(c.club_type))
++    bagShortNames.set(c.club_type, bagShortName(c))
++  }
++  // A shot can be with a club since taken out: its full name, in the same style.
++  if (clubs.length === 0) return
++  for (const t of Object.values(CANONICAL_CLUBS_BY_CATEGORY).flat()) {
++    if (t !== 'cw' && !bagLabels.has(t)) bagLabels.set(t, standardClubName(t))
 +  }
 +}
 +
- // The gap chart's row label where a full name won't fit (both apps' phone
- // widths), and the past-round map's shot tags: "Dr", "3w", "7i", "PW"; a
- // custom wedge reads as its loft.
++// A club's name as it's written while shots go in, from its name in the bag:
++// "Dr", "3w", "7i", "PW", "50°". A name with none of these in it ("Chipper")
++// is cut to what a key holds.
++export function shortClubName(name: string, clubType = ''): string {
++  const n = name.trim()
++  if (!n) return clubType === 'driver' ? 'Dr' : clubTypeLabel(clubType)
++  const club = /(?:^|\D)(\d{1,2})[\s-]*(wood|iron|hybrid|rescue|[wihr])(?![a-z])/i.exec(n)
++  if (club) return `${club[1]}${{ w: 'w', i: 'i', h: 'h', r: 'h' }[club[2]![0]!.toLowerCase() as 'w' | 'i' | 'h' | 'r']}`
++  const loft = /(?:^|\D)([45]\d|6[0-4])(?:\D|$)/.exec(n)
++  if (loft) return `${loft[1]}°`
++  const word = (['pitching', 'gap', 'approach', 'sand', 'lob'] as const).find((w) => new RegExp(`\\b${w}\\b`, 'i').test(n))
++  if (word) return `${word[0]!.toUpperCase()}W`
++  if (/mini/i.test(n) && /driver/i.test(n)) return 'Mini'
++  if (/driver/i.test(n)) return 'Dr'
++  return n.length <= 7 ? n : `${n.slice(0, 6).trimEnd()}…`
++}
++
++/** A bag club's short name: the player's own, else the one read from its name. */
++export function bagShortName(c: { name?: string | null; club_type: string; short_name?: string | null }): string {
++  return c.short_name?.trim() || shortClubName(c.name ?? '', c.club_type)
++}
++
++const bagShortNames = new Map<string, string>()
++
++// The same for a shot's stored club type, by what the player's bag calls it.
  export function shortClubLabel(c: { club_type: string; loft?: number | null }): string {
 +  const own = bagLabels.get(c.club_type)
-+  if (own) return own
++  if (own) return bagShortNames.get(c.club_type) ?? shortClubName(own, c.club_type)
    if (c.club_type === 'driver') return 'Dr'
    if (c.club_type === 'mini_driver') return 'Mini'
    if (c.club_type === 'putter') return 'Putter'
-@@ -206,6 +258,8 @@ export function shortClubLabel(c: { club_type: string; loft?: number | null }):
+@@ -206,6 +272,8 @@ export function shortClubLabel(c: { club_type: string; loft?: number | null }):
  // ("Driver", "Mini driver"), a wedge code reads as one ("PW", "LW (58°)"),
  // a numbered club or a loft stays as it is ("5i", "58°").
  export function clubChipLabel(label: string): string {
@@ -40180,12 +40802,12 @@ index 8f5bef1d..2fd84dc2 100644
    if (/^[pgaslc]w(?![a-z])/.test(label)) return label.slice(0, 2).toUpperCase() + label.slice(2)
    return label.charAt(0).toUpperCase() + label.slice(1)
  }
-@@ -221,6 +275,8 @@ const WEDGE_NOUNS: Record<string, string> = {
+@@ -221,6 +289,8 @@ const WEDGE_NOUNS: Record<string, string> = {
  // A club as said aloud, for sentences: '7i' → '7-iron', 'sw' → 'sand
  // wedge'. Unknown types fall back to the spaced club_type.
  export function clubNoun(clubType: string): string {
 +  const own = bagLabels.get(clubType)
-+  if (own) return own.endsWith('°') ? `${own} wedge` : own
++  if (own) return own
    const m = /^(\d{1,2})([wih])$/.exec(clubType)
    if (m) return `${m[1]}-${{ w: 'wood', i: 'iron', h: 'hybrid' }[m[2] as 'w' | 'i' | 'h']}`
    return WEDGE_NOUNS[clubType] ?? clubType.replace(/_/g, ' ')
@@ -40548,13 +41170,13 @@ index 00000000..ae8b5766
 +}
 diff --git a/packages/core/src/course-search.test.ts b/packages/core/src/course-search.test.ts
 new file mode 100644
-index 00000000..32273480
+index 00000000..7cc4b7d3
 --- /dev/null
 +++ b/packages/core/src/course-search.test.ts
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,94 @@
 +import { readFileSync } from 'node:fs'
 +import { afterEach, describe, expect, it } from 'vitest'
-+import { clubChipLabel, clubNoun, formatClubLabel, ownClubLabel, setBagClubs, shortClubLabel } from './constants'
++import { clubNoun, formatClubLabel, ownClubLabel, setBagClubs, shortClubLabel, shortClubName } from './constants'
 +import { clubQuery, nearestListed, readListed, sameCourse, searchListed, type ListedRow } from './course-search'
 +
 +const list = readListed(JSON.parse(readFileSync(new URL('../../../apps/mobile/assets/data/uk-courses.json', import.meta.url), 'utf8')) as ListedRow[])
@@ -40615,27 +41237,35 @@ index 00000000..32273480
 +describe('clubs called what the bag calls them', () => {
 +  afterEach(() => setBagClubs([]))
 +  const w = (club_type: string, name: string, loft: number | null = null) => ({ club_type, name, loft, in_bag: true })
-+  it('reads wedges by their loft, from the name or the loft', () => {
-+    for (const n of ['50', '50°', '50 deg', 'Vokey 50', '50*']) expect(ownClubLabel(w('gw', n))).toBe('50°')
-+    expect(ownClubLabel(w('lw', 'Lob Wedge', 58))).toBe('58°')
-+    expect(ownClubLabel(w('gw', 'Gap Wedge'))).toBeNull()
-+    expect(ownClubLabel(w('pw', 'Pitching Wedge', 46))).toBeNull()
-+  })
-+  it('leaves standard and very long names to the type', () => {
-+    for (const [t, n] of [['7i', '7 Iron'], ['3w', '3-wood'], ['driver', 'Driver'], ['5h', '5 hybrid'], ['7i', 'TaylorMade Stealth 7']] as const) expect(ownClubLabel(w(t, n))).toBeNull()
-+    expect(ownClubLabel(w('2i', 'Stinger'))).toBe('Stinger')
++  it('uses the name exactly as typed', () => {
++    for (const n of ['50', '50°', '7 Iron', 'Pitching Wedge', 'TaylorMade Stealth 7']) expect(ownClubLabel({ name: ` ${n} ` })).toBe(n)
++    expect(ownClubLabel({ name: ' ' })).toBeNull()
 +  })
 +  it('names a shot by the bag, wherever it shows', () => {
-+    setBagClubs([w('gw', '50'), w('sw', '54'), w('lw', '58'), w('pw', 'Pitching Wedge'), w('7i', '7 Iron')])
-+    expect(['gw', 'sw', 'lw', 'pw', '7i'].map((club_type) => formatClubLabel({ club_type }))).toEqual(['50°', '54°', '58°', 'PW', '7i'])
-+    expect(shortClubLabel({ club_type: 'sw' })).toBe('54°')
-+    expect(clubChipLabel('lw')).toBe('58°')
-+    expect(clubNoun('gw')).toBe('50° wedge')
-+    expect(clubNoun('pw')).toBe('pitching wedge')
++    const bag = [w('gw', '50'), w('5w', '4 Iron'), w('pw', 'Pitching Wedge'), w('7i', '7 Iron'), w('driver', 'Driver')]
++    setBagClubs(bag)
++    for (const c of bag) {
++      expect(formatClubLabel(c)).toBe(c.name)
++      expect(formatClubLabel({ club_type: c.club_type })).toBe(c.name)
++      expect(clubNoun(c.club_type)).toBe(c.name)
++    }
++  })
++  it('shortens the name while shots go in', () => {
++    const short = [['Driver', 'Dr'], ['3 Wood', '3w'], ['4 Iron', '4i'], ['7-iron', '7i'], ['TaylorMade Stealth 7 Iron', '7i'], ['4 Hybrid', '4h'], ['4 Rescue', '4h'], ['11 Wood', '11w'], ['Pitching Wedge', 'PW'], ['Gap Wedge', 'GW'], ['50', '50°'], ['Vokey 54°', '54°'], ['PW', 'PW'], ['7i', '7i'], ['Mini Driver', 'Mini'], ['Putter', 'Putter'], ['Chipper', 'Chipper'], ['Old faithful', 'Old fa…']] as const
++    for (const [n, s] of short) expect(shortClubName(n)).toBe(s)
++    setBagClubs([w('5w', '4 Iron')])
++    expect(shortClubLabel({ club_type: '5w' })).toBe('4i')
++    setBagClubs([{ ...w('5w', '4 Iron'), short_name: 'Rusty' }])
++    expect(shortClubLabel({ club_type: '5w' })).toBe('Rusty')
++    expect(formatClubLabel({ club_type: '5w' })).toBe('4 Iron')
++  })
++  it('writes a club no longer in the bag in the same style', () => {
++    setBagClubs([w('7i', '7 Iron')])
++    expect(['4h', 'sw', '3w', 'mini_driver'].map((club_type) => formatClubLabel({ club_type }))).toEqual(['4 Hybrid', 'Sand Wedge', '3 Wood', 'Mini Driver'])
 +  })
 +  it('uses the one in the bag when a benched club has the same type', () => {
 +    setBagClubs([{ ...w('lw', '60'), in_bag: false }, w('lw', '58')])
-+    expect(formatClubLabel({ club_type: 'lw' })).toBe('58°')
++    expect(formatClubLabel({ club_type: 'lw' })).toBe('58')
 +  })
 +})
 diff --git a/packages/core/src/course-search.ts b/packages/core/src/course-search.ts
@@ -40959,7 +41589,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..ad38d6d8 100644
+index 14c9446e..4452278c 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -40970,13 +41600,14 @@ index 14c9446e..ad38d6d8 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,12 @@ export * from './practice-plan'
+@@ -40,6 +41,13 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
 +export * from './sg-benchmark'
 +export * from './shot-sg'
 +export * from './shot-entry'
++export * from './putt-entry'
 +export * from './google-tiles'
 +export * as courseCard from './course-card'
 +export * from './course-search'
@@ -41039,6 +41670,166 @@ index 7c5b66b6..c6b783d0 100644
    })
  }
  
+diff --git a/packages/core/src/putt-entry.test.ts b/packages/core/src/putt-entry.test.ts
+new file mode 100644
+index 00000000..2fa19354
+--- /dev/null
++++ b/packages/core/src/putt-entry.test.ts
+@@ -0,0 +1,57 @@
++import { describe, expect, it } from 'vitest'
++import { aroundHole, fromAroundHole, greenCloseUp, missOf, missViewFt, missWords, puttEntries, puttLength, stepLength, withLength, zoomFor } from './putt-entry'
++
++const pin = { lat: 55.907, lng: -3.29 }
++// Feet east and north of the pin.
++const ft = (e: number, n: number) => ({ lat: pin.lat + (n * 0.3048) / 111320, lng: pin.lng + (e * 0.3048) / (111320 * Math.cos((55.907 * Math.PI) / 180)) })
++
++describe('putts from the map', () => {
++  it('measures a tapped spot, and keeps a length set by hand when the pin moves', () => {
++    expect(puttLength({ at: ft(0, -18) }, pin)).toBe(18)
++    expect(puttLength({ at: ft(0, -18) }, ft(0, 5))).toBe(23)
++    expect(puttLength({ at: ft(0, -18), ft: 17 }, ft(0, 5))).toBe(17)
++  })
++  it('slides the ball along its line when the length is changed', () => {
++    const s = stepLength({ at: ft(-9, -12) }, pin, null, 1)
++    expect(s.ft).toBe(16)
++    expect(aroundHole(s.at, ft(-9, -12), pin).right).toBeCloseTo(0, 3)
++    expect(aroundHole(s.at, ft(-9, -12), pin).past).toBeCloseTo(-16, 1)
++    expect(stepLength(null, pin, ft(0, -300), 1).ft).toBe(1)
++    expect(withLength(null, pin, ft(0, -300), 12).ft).toBe(12)
++  })
++  it('reads a miss from behind the putt, whichever way it was hit', () => {
++    // Hit north: east is right. Hit south: east is left. Hit east: north is left.
++    expect(missOf(ft(0, -20), ft(2, 3), pin)).toEqual({ distance: 'long', direction: 'right' })
++    expect(missOf(ft(0, 20), ft(2, 3), pin)).toEqual({ distance: 'short', direction: 'left' })
++    expect(missOf(ft(-20, 0), ft(2, 3), pin)).toEqual({ distance: 'long', direction: 'left' })
++    expect(missOf(ft(0, -20), ft(0.2, -2), pin)).toEqual({ distance: 'short', direction: null })
++    expect(missOf(ft(0, -20), ft(-2, 0.2), pin)).toEqual({ distance: null, direction: 'left' })
++    expect(missOf(ft(0, -20), ft(0.1, 0.1), pin).distance).toBe('long')
++  })
++  it('goes to the map and back', () => {
++    for (const from of [ft(0, -20), ft(13, 8), ft(-5, 30)]) {
++      const p = fromAroundHole({ past: 2.5, right: -1.5 }, from, pin)
++      const o = aroundHole(p, from, pin)
++      expect(o.past).toBeCloseTo(2.5, 3)
++      expect(o.right).toBeCloseTo(-1.5, 3)
++    }
++  })
++  it('saves every spot but the last as a miss', () => {
++    const e = puttEntries([{ at: ft(0, -20) }, { at: ft(1, 3) }, { at: ft(0, 1) }], pin)
++    expect(e.map(({ ft: f, made, distance, direction }) => ({ f, made, distance, direction }))).toEqual([
++      { f: 20, made: false, distance: 'long', direction: 'right' },
++      { f: 3, made: false, distance: 'short', direction: null },
++      { f: 1, made: true, distance: undefined, direction: undefined },
++    ])
++    expect(missWords(e[0]!)).toBe('long and right')
++  })
++  it('frames the green and the hole', () => {
++    expect(greenCloseUp(null, pin)).toEqual({ at: pin, yards: 36 })
++    const ring = [ft(-45, 0), ft(0, 45), ft(45, 0), ft(0, -45)]
++    expect(greenCloseUp(ring, pin).yards).toBeCloseTo(36, 0)
++    // A 36 yd view on a 390 pt screen: about 19, and never past the pictures' 20.
++    expect(zoomFor(36, 390, 55.9)).toBeCloseTo(19, 0)
++    expect(zoomFor(5, 390, 55.9)).toBe(20)
++    expect([missViewFt(10), missViewFt(40), missViewFt(10, 14)]).toEqual([6, 12, 17])
++  })
++})
+diff --git a/packages/core/src/putt-entry.ts b/packages/core/src/putt-entry.ts
+new file mode 100644
+index 00000000..d402f1ae
+--- /dev/null
++++ b/packages/core/src/putt-entry.ts
+@@ -0,0 +1,91 @@
++// Putting from the map (#personal): where the ball lay on a close-up of the
++// green gives a putt its length; where a miss stopped gives the next length and
++// how it missed. A length the player set by hand always wins.
++import { greenMiddle } from './green/frame'
++import type { GeoPoint } from './shot-dispersion-geo'
++import { puttFeet, puttSpot, stepPutt, type PuttEntry } from './shot-entry'
++import { haversineYards } from './units'
++
++export interface PuttSpot {
++  at: GeoPoint
++  /** Set by the player: moving the pin doesn't change it. */
++  ft?: number
++}
++
++const M = 111_320
++const FT = 0.3048
++const flat = (o: GeoPoint, p: GeoPoint): [number, number] => [((p.lng - o.lng) * M * Math.cos((o.lat * Math.PI) / 180)) / FT, ((p.lat - o.lat) * M) / FT]
++
++export const puttLength = (s: PuttSpot, pin: GeoPoint): number => s.ft ?? puttFeet(s.at, pin)
++
++/** The spot a hand-set length means: on the same line from the pin. */
++export function withLength(s: PuttSpot | null, pin: GeoPoint, from: GeoPoint | null, ft: number): PuttSpot {
++  const len = Math.max(1, Math.min(150, Math.round(ft)))
++  return { at: puttSpot(pin, s?.at ?? from, len), ft: len }
++}
++
++export const stepLength = (s: PuttSpot | null, pin: GeoPoint, from: GeoPoint | null, by: 1 | -1): PuttSpot =>
++  withLength(s, pin, from, stepPutt(s ? puttLength(s, pin) : null, by))
++
++/** Feet past (+) or short (−) of the hole and right (+) or left (−) of it, seen from behind a putt from `from`. */
++export function aroundHole(p: GeoPoint, from: GeoPoint, pin: GeoPoint): { past: number; right: number } {
++  const [fx, fy] = flat(pin, from)
++  const d = Math.hypot(fx, fy) || 1
++  const [ux, uy] = Math.hypot(fx, fy) < 0.01 ? [0, 1] : [-fx / d, -fy / d]
++  const [x, y] = flat(pin, p)
++  return { past: x * ux + y * uy, right: x * uy - y * ux }
++}
++
++/** The other way: a spot around the hole back on the map. */
++export function fromAroundHole(o: { past: number; right: number }, from: GeoPoint, pin: GeoPoint): GeoPoint {
++  const [fx, fy] = flat(pin, from)
++  const d = Math.hypot(fx, fy) || 1
++  const [ux, uy] = Math.hypot(fx, fy) < 0.01 ? [0, 1] : [-fx / d, -fy / d]
++  const x = (o.past * ux + o.right * uy) * FT
++  const y = (o.past * uy - o.right * ux) * FT
++  return { lat: pin.lat + y / M, lng: pin.lng + x / (M * Math.cos((pin.lat * Math.PI) / 180)) }
++}
++
++/** Under half a foot off line (or level with the hole) is no miss that way. */
++const LEVEL_FT = 0.5
++
++/** How a putt missed, from where it stopped. One of the two is always said. */
++export function missOf(from: GeoPoint, to: GeoPoint, pin: GeoPoint): Pick<PuttEntry, 'distance' | 'direction'> {
++  const { past, right } = aroundHole(to, from, pin)
++  const direction = Math.abs(right) < LEVEL_FT ? null : right > 0 ? 'right' : 'left'
++  const distance = Math.abs(past) < LEVEL_FT && direction ? null : past > 0 ? 'long' : 'short'
++  return { distance, direction }
++}
++
++/** The putts as they're saved: every spot but the last a miss. */
++export function puttEntries(spots: readonly PuttSpot[], pin: GeoPoint): (PuttEntry & { at: GeoPoint })[] {
++  return spots.map((s, i) => {
++    const next = spots[i + 1]
++    return { at: s.at, ft: puttLength(s, pin), made: !next, ...(next && missOf(s.at, next.at, pin)) }
++  })
++}
++
++/** How far around the hole the miss view shows, in feet: most misses stop
++ *  within a third of the putt's length. */
++export const missViewFt = (puttFt: number, stoppedFt = 0): number => Math.max(6, Math.ceil(puttFt * 0.3), Math.ceil(stoppedFt * 1.15))
++
++/** The green's close-up: its middle and how much to show, in yards. */
++export function greenCloseUp(ring: readonly GeoPoint[] | null, pin: GeoPoint): { at: GeoPoint; yards: number } {
++  if (!ring || ring.length < 3) return { at: pin, yards: 36 }
++  const at = greenMiddle([...ring])
++  const reach = Math.max(...ring.map((p) => haversineYards(at.lat, at.lng, p.lat, p.lng)))
++  return { at, yards: Math.min(70, Math.max(24, reach * 2 + 6)) }
++}
++
++/** The map zoom that puts `yards` across `points` of screen. */
++export function zoomFor(yards: number, points: number, lat: number): number {
++  const metresPerPoint = (yards * 0.9144) / Math.max(1, points)
++  return Math.min(20, Math.log2((78271.517 * Math.cos((lat * Math.PI) / 180)) / metresPerPoint))
++}
++
++/** "short and right", "long", for the line under a miss. */
++export function missWords(m: Pick<PuttEntry, 'distance' | 'direction'>): string {
++  return [m.distance, m.direction].filter(Boolean).join(' and ')
++}
++
++export const ringStepFt = (reach: number): number => (reach <= 9 ? 2 : reach <= 16 ? 4 : reach <= 32 ? 8 : 15)
 diff --git a/packages/core/src/round.ts b/packages/core/src/round.ts
 index d111ab19..0f55f1d4 100644
 --- a/packages/core/src/round.ts
@@ -41638,7 +42429,7 @@ index e7fd83ac..efb29b6e 100644
    const holesById = new Map(holes.map((h) => [h.id, h]))
 diff --git a/packages/core/src/shot-entry.ts b/packages/core/src/shot-entry.ts
 new file mode 100644
-index 00000000..c8d987be
+index 00000000..215d8658
 --- /dev/null
 +++ b/packages/core/src/shot-entry.ts
 @@ -0,0 +1,81 @@
@@ -41708,10 +42499,10 @@ index 00000000..c8d987be
 +}
 +
 +/** Quick picks for a putt's length, in feet. */
-+export const PUTT_PICKS_FT: readonly number[] = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
++export const PUTT_PICKS_FT: readonly number[] = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
 +/** One foot at a time, so any length can be reached from the nearest pick. */
 +export function stepPutt(ft: number | null, by: 1 | -1): number {
-+  return Math.max(1, Math.min(150, (ft ?? 10) + by))
++  return Math.max(1, Math.min(150, (ft ?? 0) + by))
 +}
 +
 +/** A club's full shots out of all of them, by distance: a wedge's chips would
@@ -41857,6 +42648,23 @@ index 00000000..3dc24815
 +  const blank = holes.flatMap((h) => h.shots).filter((s) => s.sg == null).length
 +  return blank ? `${blank === 1 ? '1 shot isn’t' : `${blank} shots aren’t`} counted: no distance was saved.` : null
 +}
+diff --git a/packages/core/src/stats-labels.ts b/packages/core/src/stats-labels.ts
+index 2c19be1b..4e93996c 100644
+--- a/packages/core/src/stats-labels.ts
++++ b/packages/core/src/stats-labels.ts
+@@ -14,10 +14,9 @@ export function formatMissLabel(result: string): string {
+   return result === 'ob' ? 'OB' : formatEnumLabel(result)
+ }
+ 
+-/** A club as a list label: formatClubLabel with a capital on a word name
+- *  ('driver' → 'Driver', 'sw' and '7i' stay as they are). */
++/** A club as a list label: the bag's name for it, unchanged. */
+ export function formatClubName(club: string): string {
+-  return formatClubLabel({ club_type: club }).replace(/^[a-z]{3,}/, (w) => w.charAt(0).toUpperCase() + w.slice(1))
++  return formatClubLabel({ club_type: club })
+ }
+ 
+ /** A shot count as a list caption: '1 shot', '13 shots'. */
 diff --git a/packages/core/src/stats.ts b/packages/core/src/stats.ts
 index fabb4cd4..2a09737e 100644
 --- a/packages/core/src/stats.ts
@@ -41910,6 +42718,104 @@ index a3be518b..8d2a54f9 100644
  }
  
  // One month of the played-date calendar (#1912): a blank for each day before
+diff --git a/packages/core/src/wind.test.ts b/packages/core/src/wind.test.ts
+index 2481ba47..6c49eb46 100644
+--- a/packages/core/src/wind.test.ts
++++ b/packages/core/src/wind.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from 'vitest'
+-import { openMeteoWindUrl, windArrowDeg, windForecastFromOpenMeteo, windGustText, windNow, windSpeedText } from './wind'
++import { openMeteoWindUrl, weatherText, windArrowDeg, windForecastFromOpenMeteo, windGustText, windNow, windSpeedText } from './wind'
+ 
+ // A trimmed real response (Hilton Head, 2026-11-30): unix seconds, km/h, degrees FROM.
+ const SAMPLE = {
+@@ -29,6 +29,15 @@ describe('windForecastFromOpenMeteo', () => {
+   })
+ })
+ 
++describe('weatherText', () => {
++  it('reads temperature and rain when the forecast has them', () => {
++    const [w] = windForecastFromOpenMeteo({ hourly: { time: [1], wind_speed_10m: [5], wind_direction_10m: [10], temperature_2m: [8.6], precipitation_probability: [20] } })
++    expect(weatherText(w!)).toBe('9° · 20% rain')
++    expect(weatherText({ tempC: -0.4 })).toBe('0°')
++    expect(weatherText({})).toBeNull()
++  })
++})
++
+ describe('windNow', () => {
+   const f = windForecastFromOpenMeteo(SAMPLE)
+   const h = 3_600_000
+@@ -82,7 +91,7 @@ describe('windGustText', () => {
+ describe('openMeteoWindUrl', () => {
+   it('asks for the past hour and the next 8, unix time, km/h, rounded to ~1 km', () => {
+     expect(openMeteoWindUrl(32.22961, -80.72688)).toBe(
+-      'https://api.open-meteo.com/v1/forecast?latitude=32.23&longitude=-80.73&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timeformat=unixtime&past_hours=1&forecast_hours=8',
++      'https://api.open-meteo.com/v1/forecast?latitude=32.23&longitude=-80.73&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation_probability&wind_speed_unit=kmh&timeformat=unixtime&past_hours=1&forecast_hours=8',
+     )
+   })
+ })
+diff --git a/packages/core/src/wind.ts b/packages/core/src/wind.ts
+index 393fc9df..6d9f10e7 100644
+--- a/packages/core/src/wind.ts
++++ b/packages/core/src/wind.ts
+@@ -11,6 +11,10 @@ export interface WindHour {
+   gustKmh: number | null
+   /** Where the wind comes FROM, degrees clockwise from north (as forecasts give it). */
+   fromDeg: number
++  /** Air temperature, °C. */
++  tempC?: number
++  /** Chance of rain in the hour, %. */
++  rainPct?: number
+ }
+ 
+ const HOUR_MS = 3_600_000
+@@ -20,7 +24,7 @@ const KMH_TO_MPH = 0.621371
+ export function openMeteoWindUrl(lat: number, lng: number): string {
+   return (
+     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lng.toFixed(2)}` +
+-    '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timeformat=unixtime' +
++    '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation_probability&wind_speed_unit=kmh&timeformat=unixtime' +
+     '&past_hours=1&forecast_hours=8'
+   )
+ }
+@@ -28,13 +32,15 @@ export function openMeteoWindUrl(lat: number, lng: number): string {
+ /** Open-Meteo's hourly arrays (unix seconds, km/h, degrees) as hours; anything malformed reads as no forecast. */
+ export function windForecastFromOpenMeteo(json: unknown): WindHour[] {
+   const h = (json as { hourly?: unknown } | null)?.hourly as
+-    | { time?: unknown; wind_speed_10m?: unknown; wind_direction_10m?: unknown; wind_gusts_10m?: unknown }
++    | { time?: unknown; wind_speed_10m?: unknown; wind_direction_10m?: unknown; wind_gusts_10m?: unknown; temperature_2m?: unknown; precipitation_probability?: unknown }
+     | undefined
+   if (!h || typeof h !== 'object' || !Array.isArray(h.time)) return []
+   const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+   const speed = arr(h.wind_speed_10m)
+   const dir = arr(h.wind_direction_10m)
+   const gust = arr(h.wind_gusts_10m)
++  const temp = arr(h.temperature_2m)
++  const rain = arr(h.precipitation_probability)
+   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+   const out: WindHour[] = []
+   h.time.forEach((t, i) => {
+@@ -42,7 +48,9 @@ export function windForecastFromOpenMeteo(json: unknown): WindHour[] {
+     const s = num(speed[i])
+     const d = num(dir[i])
+     if (at == null || s == null || d == null) return
+-    out.push({ at: at * 1000, speedKmh: s, gustKmh: num(gust[i]), fromDeg: d })
++    const tempC = num(temp[i])
++    const rainPct = num(rain[i])
++    out.push({ at: at * 1000, speedKmh: s, gustKmh: num(gust[i]), fromDeg: d, ...(tempC != null && { tempC }), ...(rainPct != null && { rainPct }) })
+   })
+   return out
+ }
+@@ -72,3 +80,9 @@ export function windSpeedText(kmh: number, unit: DistanceUnit): string {
+ export function windGustText(wind: Pick<WindHour, 'speedKmh' | 'gustKmh'>, unit: DistanceUnit): string | null {
+   return wind.gustKmh != null && wind.gustKmh > wind.speedKmh + 3 ? windSpeedText(wind.gustKmh, unit) : null
+ }
++
++/** "9° · 20% rain"; what the forecast lacks is left out, null when it has neither. */
++export function weatherText(w: Pick<WindHour, 'tempC' | 'rainPct'>): string | null {
++  const parts = [w.tempC != null ? `${Math.round(w.tempC)}°` : null, w.rainPct != null ? `${Math.round(w.rainPct)}% rain` : null].filter(Boolean)
++  return parts.length ? parts.join(' · ') : null
++}
 diff --git a/packages/supabase/src/osm-import.ts b/packages/supabase/src/osm-import.ts
 index b0173a64..df0009e1 100644
 --- a/packages/supabase/src/osm-import.ts
@@ -41923,6 +42829,51 @@ index b0173a64..df0009e1 100644
            },
            body: 'data=' + encodeURIComponent(q),
          })
+diff --git a/packages/supabase/src/queries/clubs.ts b/packages/supabase/src/queries/clubs.ts
+index ea147e72..5ea52a97 100644
+--- a/packages/supabase/src/queries/clubs.ts
++++ b/packages/supabase/src/queries/clubs.ts
+@@ -4,8 +4,9 @@ import type { Database } from '../types'
+ type UserClubRow = Database['public']['Tables']['user_clubs']['Row']
+ type UserClubInsert = Database['public']['Tables']['user_clubs']['Insert']
+ 
+-export const USER_CLUB_COLUMNS =
+-  'id, user_id, name, club_type, loft, typical_distance_yards, sort_order, in_bag, created_at' as const
++// Every column: short_name is this app's own addition, and a named list would
++// fail against a database that doesn't have it yet.
++export const USER_CLUB_COLUMNS = '*' as const
+ 
+ // Belt-and-suspenders: every read/mutation filters on userId in addition
+ // to RLS so a missing/misconfigured policy can't silently expose other
+diff --git a/packages/supabase/src/types.ts b/packages/supabase/src/types.ts
+index ba5bba48..c24584d0 100644
+--- a/packages/supabase/src/types.ts
++++ b/packages/supabase/src/types.ts
+@@ -1004,6 +1004,8 @@ export type Database = {
+           in_bag: boolean
+           loft: number | null
+           name: string
++          /** Absent until the set-up job has added the column. */
++          short_name?: string | null
+           sort_order: number
+           typical_distance_yards: number | null
+           user_id: string
+@@ -1015,6 +1017,7 @@ export type Database = {
+           in_bag?: boolean
+           loft?: number | null
+           name: string
++          short_name?: string | null
+           sort_order?: number
+           typical_distance_yards?: number | null
+           user_id: string
+@@ -1026,6 +1029,7 @@ export type Database = {
+           in_bag?: boolean
+           loft?: number | null
+           name?: string
++          short_name?: string | null
+           sort_order?: number
+           typical_distance_yards?: number | null
+           user_id?: string
 diff --git a/turbo.json b/turbo.json
 index 0f5acfb9..f2c57794 100644
 --- a/turbo.json

@@ -132,3 +132,11 @@ notify pgrst, 'reload schema';
 select (select count(*) from public.course_importers) as accounts_that_can_add_courses,
        (select count(*) from auth.users) as accounts,
        to_regprocedure('public.save_course(jsonb)') is not null as ready;
+
+-- "Short name" for a club ("7i"), shown while shots go in. Empty = read from
+-- the club's name. Nothing already stored changes.
+alter table public.user_clubs add column if not exists short_name text
+  constraint user_clubs_short_name_len check (char_length(short_name) <= 12);
+notify pgrst, 'reload schema';
+select count(*) = 1 as short_names_ready from information_schema.columns
+ where table_schema = 'public' and table_name = 'user_clubs' and column_name = 'short_name';
