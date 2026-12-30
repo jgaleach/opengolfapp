@@ -72,7 +72,8 @@ codesign --verify --deep --strict "$APP" || stop "The signature didn't check out
 echo "3/4  Looking for your iPhone…"
 xcrun devicectl list devices --json-output "$WORK/devices.json" >"$WORK/devices.txt" 2>/dev/null || true
 # Real iPhones only: newer Xcodes list simulated ones too.
-DEVICE="${OGA_DEVICE:-$(python3 - "$WORK/devices.json" "$WORK/devices.txt" <<'P'
+# (Written to a file first: the bash that comes with macOS can't read it inside "$(…)".)
+cat > "$WORK/find.py" <<'P'
 import json, re, sys
 try: ds = json.load(open(sys.argv[1]))["result"]["devices"]
 except Exception: ds = []
@@ -84,7 +85,8 @@ if len(ids) != 1:  # the printed table, in case the file's layout has changed
     ids = [m[0] for m in (re.findall(r"[0-9A-F]{8}-(?:[0-9A-F]{16}|[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})", l) for l in rows) if m]
 if len(ids) == 1: print(ids[0])
 P
-)}"
+DEVICE="${OGA_DEVICE:-}"
+[ -n "$DEVICE" ] || DEVICE="$(python3 "$WORK/find.py" "$WORK/devices.json" "$WORK/devices.txt")"
 [ -n "$DEVICE" ] || { xcrun devicectl list devices || true; stop "Connect and unlock your iPhone. If more than one is listed, run: OGA_DEVICE=<identifier> bash $0"; }
 echo "4/4  Installing…"
 xcrun devicectl device install app --device "$DEVICE" "$APP" >"$WORK/install.log" 2>&1 \
