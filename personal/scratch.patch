@@ -22307,10 +22307,10 @@ index 00000000..ffb59c7d
 +}
 diff --git a/apps/mobile/lib/findCourse.ts b/apps/mobile/lib/findCourse.ts
 new file mode 100644
-index 00000000..98c8d4e9
+index 00000000..3fc29396
 --- /dev/null
 +++ b/apps/mobile/lib/findCourse.ts
-@@ -0,0 +1,339 @@
+@@ -0,0 +1,340 @@
 +import { courseCard as cc, osmGreenMap } from '@oga/core'
 +import { centroid, fetchOverpass, matchHoles, parseElements } from '@oga/supabase'
 +
@@ -22610,6 +22610,7 @@ index 00000000..98c8d4e9
 +  }
 +  const map: cc.MapHole[] = matched.map((m) => ({ ref: m.ref, yards: m.yards, parTag: parTag.get(m.ref) ?? null }))
 +
++  if (!matched.length && !pick && search.problem) throw new Error(`${place.name} isn't drawn on the map yet, so it needs its scorecard. ${search.problem}`)
 +  if (!matched.length && !pick) throw new Error(`${place.name} isn't drawn on the map yet, and I couldn't find its scorecard. You can type the course in by hand.`)
 +  if (!matched.length) notes.push("Its holes aren't drawn on the map yet, so there's no map for this course. The scorecard still works.")
 +  if (!pick && cards.length) notes.push("A scorecard was found, but it doesn't fit the holes on the map, so it isn't used.")
@@ -23490,10 +23491,10 @@ index 00000000..c00db15c
 +})
 diff --git a/packages/core/src/course-card.ts b/packages/core/src/course-card.ts
 new file mode 100644
-index 00000000..399ddeda
+index 00000000..ae8b5766
 --- /dev/null
 +++ b/packages/core/src/course-card.ts
-@@ -0,0 +1,223 @@
+@@ -0,0 +1,227 @@
 +// Adding a course: choosing the right place and the right scorecard. No network,
 +// no database. Kept the same as personal/courses/card.ts.
 +export interface LatLng { lat: number; lng: number }
@@ -23711,7 +23712,11 @@ index 00000000..399ddeda
 +export function matchCard<T extends DrawnHole>(all: T[], cards: Card[]): { card: Card; holes: T[]; fit: Fit } | null {
 +  for (const card of cards) {
 +    const r = routeHoles(all, card.holes.length > 9 ? 18 : 9, card)
-+    if (!r || r.off == null || r.off > 0.1 || r.holes.length < card.holes.length - 2) continue
++    if (!r || r.off == null || r.off > 0.15 || r.holes.length < card.holes.length - 2) continue
++    // Lengths alone can be matched by picking from several courses: the holes
++    // must also follow on, a short walk from green to tee.
++    const walks = r.holes.flatMap((h, i) => (i && r.holes[i - 1]!.ref === h.ref - 1 ? [km(r.holes[i - 1]!.pin, h.tee)] : []))
++    if (walks.reduce((x, y) => x + y, 0) / Math.max(1, walks.length) > 0.2) continue
 +    const fit = fitCard(card, r.holes.map((h) => ({ ref: h.ref, yards: h.yards, parTag: null })))
 +    if (fit && fit.conflicts.length <= 2) return { card, holes: r.holes, fit: { ...fit, yardsOff: r.off } }
 +  }
