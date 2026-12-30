@@ -365,21 +365,22 @@ index 84f4e801..c96bbd33 100644
            <MaterialCommunityIcons name={active ? 'play' : 'golf'} color={tone} size={ICON_SIZE} />
          </Animated.View>
 diff --git a/apps/mobile/app/(app)/bag.tsx b/apps/mobile/app/(app)/bag.tsx
-index 0cb687b8..da23c5aa 100644
+index 0cb687b8..73f82bee 100644
 --- a/apps/mobile/app/(app)/bag.tsx
 +++ b/apps/mobile/app/(app)/bag.tsx
-@@ -20,7 +20,9 @@ import {
+@@ -20,7 +20,10 @@ import {
    clubTypicalDistance,
    distanceUnitAbbr,
    clubCardMeta,
 -  formatClubLabel,
 +  clubTypeLabel,
 +  bagShortName,
++  clubDistanceFields,
 +  shortClubName,
    MIN_SAMPLES_FOR_STATS,
    wholeDistance,
    type Club,
-@@ -41,7 +43,7 @@ import { Key, KeyText, PaperSurface } from '../../components/paper/Paper'
+@@ -41,7 +44,7 @@ import { Key, KeyText, PaperSurface } from '../../components/paper/Paper'
  import { FONT_CAP, P, R } from '../../components/paper/tokens'
  import { useAuth } from '../../hooks/useAuth'
  import { useUnits } from '../../hooks/useUnits'
@@ -388,7 +389,7 @@ index 0cb687b8..da23c5aa 100644
  import { GapChart, type ChartClub } from '../../components/bag/GapChart'
  import {
    deleteClub,
-@@ -56,6 +58,7 @@ const META: import('react-native').TextStyle = { ...TYPE.body, color: P.inkDim,
+@@ -56,18 +59,23 @@ const META: import('react-native').TextStyle = { ...TYPE.body, color: P.inkDim,
  
  interface AddDraft {
    name: string
@@ -396,7 +397,11 @@ index 0cb687b8..da23c5aa 100644
    category: ClubCategory
    clubType: string
    loft: string
-@@ -64,6 +67,7 @@ interface AddDraft {
+-  typicalDistance: string
++  /** One number, or the two ends of a range. */
++  distFrom: string
++  distTo: string
+ }
  
  const EMPTY_DRAFT: AddDraft = {
    name: '',
@@ -404,7 +409,13 @@ index 0cb687b8..da23c5aa 100644
    category: 'iron',
    clubType: '7i',
    loft: '',
-@@ -89,7 +93,7 @@ export default function BagScreen() {
+-  typicalDistance: '',
++  distFrom: '',
++  distTo: '',
+ }
+ 
+ export default function BagScreen() {
+@@ -89,7 +97,7 @@ export default function BagScreen() {
    }, [bag])
    // Typical distance per row: measured from the player's shots once a club
    // has enough of them (the live wheel's rule), else the typed estimate (#1052).
@@ -413,18 +424,20 @@ index 0cb687b8..da23c5aa 100644
    const { unit } = useUnits()
    // Every in-bag club's typical distance and range, in the bag's own order;
    // core's bagGaps reads the holes, overlaps and the headline from them.
-@@ -97,8 +101,8 @@ export default function BagScreen() {
+@@ -97,9 +105,9 @@ export default function BagScreen() {
    const benched = bag.filter((c) => !c.in_bag)
    const readings: Reading[] = inBag.map((c) => {
      const d = byClub.get(c.club_type as Club)
 -    const shots = d?.points.length ?? 0
 -    const typical = clubTypicalDistance(d?.medianDistanceYards, shots, c.typical_distance_yards)
+-    return { id: c.id, clubType: c.club_type, loft: c.loft, typical, range: typical?.source === 'shots' ? (d?.range ?? null) : null, shots }
 +    const shots = d?.shots ?? 0
 +    const typical = clubTypicalDistance(d?.medianYards, shots, c.typical_distance_yards)
-     return { id: c.id, clubType: c.club_type, loft: c.loft, typical, range: typical?.source === 'shots' ? (d?.range ?? null) : null, shots }
++    return { id: c.id, clubType: c.club_type, loft: c.loft, typical, range: typical?.source === 'shots' ? (d?.range ?? null) : c.distance_min_yards != null && c.distance_max_yards != null ? { low: c.distance_min_yards, high: c.distance_max_yards } : null, shots }
    })
    const readingOf = new Map(readings.map((r) => [r.id, r]))
-@@ -194,6 +198,7 @@ export default function BagScreen() {
+   const gaps = bagGaps(readings, unit)
+@@ -194,11 +202,12 @@ export default function BagScreen() {
    function startEdit(c: UserClub) {
      setDraft({
        name: c.name,
@@ -432,7 +445,29 @@ index 0cb687b8..da23c5aa 100644
        category: clubCategoryFor(c.club_type),
        clubType: c.club_type,
        loft: c.loft != null ? String(c.loft) : '',
-@@ -242,6 +247,8 @@ export default function BagScreen() {
+-      typicalDistance:
+-        c.typical_distance_yards != null ? String(c.typical_distance_yards) : '',
++      distFrom: String(c.distance_min_yards ?? c.typical_distance_yards ?? ''),
++      distTo: String(c.distance_max_yards ?? ''),
+     })
+     setEditingId(c.id)
+     setShowAdd(true)
+@@ -225,11 +234,9 @@ export default function BagScreen() {
+       Alert.alert('Loft must be a number')
+       return
+     }
+-    if (
+-      draft.typicalDistance &&
+-      !Number.isFinite(Number(draft.typicalDistance))
+-    ) {
+-      Alert.alert('Typical distance must be a number')
++    const dist = clubDistanceFields(draft.distFrom, draft.distTo)
++    if (!dist) {
++      Alert.alert('Distance must be a number of yards')
+       return
+     }
+     try {
+@@ -242,11 +249,18 @@ export default function BagScreen() {
        await upsertClub(user.id, {
          ...(editingId ? { id: editingId } : {}),
          name: draft.name.trim(),
@@ -441,7 +476,18 @@ index 0cb687b8..da23c5aa 100644
          club_type: existing
            ? existing.club_type
            : draft.clubType.trim().toLowerCase(),
-@@ -271,7 +278,7 @@ export default function BagScreen() {
+         loft: parseNumOrNull(draft.loft),
+-        typical_distance_yards: parseNumOrNull(draft.typicalDistance),
++        typical_distance_yards: dist.typical_distance_yards,
++        // Only said when there's a range to keep or clear.
++        ...((dist.distance_min_yards != null || existing?.distance_min_yards != null) && {
++          distance_min_yards: dist.distance_min_yards,
++          distance_max_yards: dist.distance_max_yards,
++        }),
+         sort_order: sortOrder,
+         in_bag: existing ? existing.in_bag : true,
+       })
+@@ -271,7 +285,7 @@ export default function BagScreen() {
    }
  
    return (
@@ -450,7 +496,7 @@ index 0cb687b8..da23c5aa 100644
        <PaperSurface style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
        <AppBar
          title="My bag"
-@@ -284,18 +291,18 @@ export default function BagScreen() {
+@@ -284,18 +298,18 @@ export default function BagScreen() {
              accessibilityLabel="Back to profile"
              hitSlop={10}
            >
@@ -472,7 +518,7 @@ index 0cb687b8..da23c5aa 100644
              Could not load bag: {userMessage(error)}
            </Text>
          </View>
-@@ -324,9 +331,9 @@ export default function BagScreen() {
+@@ -324,9 +338,9 @@ export default function BagScreen() {
                </Text>
                <GapChart gaps={gaps} unit={unit} ready={!shotsLoading || !user} />
                {/* Top of the yardage card: title, then the column heads on an ink rule. */}
@@ -484,7 +530,7 @@ index 0cb687b8..da23c5aa 100644
                    <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { flex: 1, paddingLeft: HANDLE }]}>Club</Text>
                    <Text
                      maxFontSizeMultiplier={FONT_CAP}
-@@ -355,7 +362,7 @@ export default function BagScreen() {
+@@ -355,15 +369,15 @@ export default function BagScreen() {
            )}
            ListFooterComponent={
              <View>
@@ -493,16 +539,17 @@ index 0cb687b8..da23c5aa 100644
                  {inBag.length === 0 ? (
                    <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.inkDim, fontSize: 16, marginBottom: 8 }]}>
                      Every club is on the bench. Put one back to start the card.
-@@ -363,7 +370,7 @@ export default function BagScreen() {
+                   </Text>
                  ) : null}
                  <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { lineHeight: 17 }]}>
-                   Typical is the middle of your shots once a club has {MIN_SAMPLES_FOR_STATS}; before that, your own estimate in
+-                  Typical is the middle of your shots once a club has {MIN_SAMPLES_FOR_STATS}; before that, your own estimate in
 -                  italics. Most land is where two in three of its shots finish. The number on each rule is the gap between the two
-+                  grey. Most land is where two in three of its shots finish. The number on each rule is the gap between the two
++                  Typical is the middle of your shots once a club has {MIN_SAMPLES_FOR_STATS}, and most land is where two in three
++                  finish; before that, the distance you set, in grey. The distance you set is also how a shot's club is guessed. The number on each rule is the gap between the two
                    clubs. Hold ⠿ to set the order of the club wheel; tap a club to edit it.
                  </Text>
                </View>
-@@ -412,7 +419,7 @@ export default function BagScreen() {
+@@ -412,7 +426,7 @@ export default function BagScreen() {
            style={{
              flex: 1,
              justifyContent: 'flex-end',
@@ -511,7 +558,7 @@ index 0cb687b8..da23c5aa 100644
            }}
          >
            <ScrollView
-@@ -429,7 +436,7 @@ export default function BagScreen() {
+@@ -429,7 +443,7 @@ export default function BagScreen() {
                borderTopLeftRadius: R,
                borderTopRightRadius: R,
                borderTopWidth: 1,
@@ -520,7 +567,7 @@ index 0cb687b8..da23c5aa 100644
              }}
              contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 28 }}
            >
-@@ -499,7 +506,7 @@ export default function BagScreen() {
+@@ -499,7 +513,7 @@ export default function BagScreen() {
                              }))
                            }}
                          >
@@ -529,7 +576,7 @@ index 0cb687b8..da23c5aa 100644
                              ← Back to {CLUB_CATEGORY_LABELS[draft.category]} list
                            </Text>
                          </PressableTouch>
-@@ -512,7 +519,7 @@ export default function BagScreen() {
+@@ -512,7 +526,7 @@ export default function BagScreen() {
                        {CANONICAL_CLUBS_BY_CATEGORY[draft.category].map((c) => (
                          <Chip
                            key={c}
@@ -538,7 +585,7 @@ index 0cb687b8..da23c5aa 100644
                            active={draft.clubType === c}
                            onPress={() =>
                              setDraft((d) => ({ ...d, clubType: c }))
-@@ -533,7 +540,7 @@ export default function BagScreen() {
+@@ -533,7 +547,7 @@ export default function BagScreen() {
                </>
              )}
  
@@ -547,7 +594,7 @@ index 0cb687b8..da23c5aa 100644
                <TextInput
                  value={draft.name}
                  onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
-@@ -541,6 +548,17 @@ export default function BagScreen() {
+@@ -541,6 +555,17 @@ export default function BagScreen() {
                  style={inputStyle}
                />
              </Field>
@@ -565,16 +612,52 @@ index 0cb687b8..da23c5aa 100644
  
              <View style={{ flexDirection: 'row', gap: 12 }}>
                <View style={{ flex: 1 }}>
-@@ -570,7 +588,7 @@ export default function BagScreen() {
+@@ -554,23 +579,32 @@ export default function BagScreen() {
+                   />
+                 </Field>
+               </View>
+-              <View style={{ flex: 1 }}>
+-                <Field label="Typical (yd)">
+-                  <TextInput
+-                    value={draft.typicalDistance}
+-                    onChangeText={(v) =>
+-                      setDraft((d) => ({ ...d, typicalDistance: v }))
+-                    }
+-                    keyboardType="numeric"
+-                    placeholder="optional"
+-                    style={inputStyle}
+-                  />
++              <View style={{ flex: 2 }}>
++                <Field label="Distance (yd)">
++                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
++                    {(['distFrom', 'distTo'] as const).map((k) => (
++                      <TextInput
++                        key={k}
++                        value={draft[k]}
++                        onChangeText={(v) => setDraft((d) => ({ ...d, [k]: v }))}
++                        keyboardType="number-pad"
++                        maxLength={3}
++                        placeholder={k === 'distFrom' ? 'from' : 'to'}
++                        accessibilityLabel={k === 'distFrom' ? 'Distance from, yards' : 'Distance to, yards'}
++                        style={[inputStyle, { flex: 1, minWidth: 0 }]}
++                      />
++                    ))}
++                  </View>
+                 </Field>
+               </View>
              </View>
  
++            <Text maxFontSizeMultiplier={FONT_CAP} style={META}>
++              How far you hit it: 150 to 165, or just one number. It’s how the club for a shot is guessed.
++            </Text>
++
              {!editingId && (
 -              <Text style={[TYPE.body, { color: '#8A8B7E', fontSize: 12, marginTop: 6 }]}>
 +              <Text style={[TYPE.body, { color: '#8E8E93', fontSize: 12, marginTop: 6 }]}>
                  Category will default to{' '}
                  {CLUB_CATEGORY_LABELS[clubCategoryFor(draft.clubType)]} based on
                  the club_type you chose.
-@@ -641,10 +659,7 @@ const PLAYS = 68
+@@ -641,10 +675,7 @@ const PLAYS = 68
  const TYPICAL = 72
  const CARD_SIDES: import('react-native').ViewStyle = {
    backgroundColor: P.raised,
@@ -586,7 +669,7 @@ index 0cb687b8..da23c5aa 100644
  }
  
  // One club on the yardage card. The rule above it carries the gap to the club
-@@ -690,7 +705,7 @@ function ClubRow({
+@@ -690,7 +721,7 @@ function ClubRow({
    const liftStyle = useAnimatedStyle(() => ({ transform: [{ scale: lift.value }] }))
    return (
      <Animated.View style={[CARD_SIDES, { backgroundColor: isActive ? P.well : P.raised }, liftStyle]}>
@@ -595,7 +678,7 @@ index 0cb687b8..da23c5aa 100644
        {/* The rule, with the gap set on it (inside the row so a list cell can't clip it). */}
        {!first ? (
          <View style={{ height: 14, justifyContent: 'center' }}>
-@@ -720,7 +735,7 @@ function ClubRow({
+@@ -720,7 +751,7 @@ function ClubRow({
            hitSlop={8}
            style={{ width: HANDLE, minHeight: 44, justifyContent: 'center' }}
          >
@@ -604,7 +687,7 @@ index 0cb687b8..da23c5aa 100644
          </PressableTouch>
          <PressableTouch
            onPress={onEdit}
-@@ -731,6 +746,8 @@ function ClubRow({
+@@ -731,6 +762,8 @@ function ClubRow({
            <View style={{ flex: 1 }}>
              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 15 }]} numberOfLines={1}>
                {club.name}
@@ -613,7 +696,7 @@ index 0cb687b8..da23c5aa 100644
              </Text>
              <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { marginTop: 1 }]} numberOfLines={1}>
                {meta}
-@@ -836,7 +853,7 @@ function Field({
+@@ -836,7 +869,7 @@ function Field({
  const inputStyle: import('react-native').TextStyle = {
    ...TYPE.body,
    borderWidth: 1,
@@ -13758,7 +13841,7 @@ index 8a33f549..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/bag/GapChart.tsx b/apps/mobile/components/bag/GapChart.tsx
-index e193b91f..918d9fbd 100644
+index e193b91f..30bb2a19 100644
 --- a/apps/mobile/components/bag/GapChart.tsx
 +++ b/apps/mobile/components/bag/GapChart.tsx
 @@ -9,7 +9,7 @@ import {
@@ -13783,6 +13866,15 @@ index e193b91f..918d9fbd 100644
  const HOLE_FILL = 'rgba(166,106,31,0.06)'
  const OVERLAP_FILL = 'rgba(163,58,42,0.25)'
  // Entrance (#1630): each club's bar slides in from the axis, 30 ms apart
+@@ -123,7 +124,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
+   const ticks: number[] = []
+   for (let t = min; t <= max + 0.01; t += step) ticks.push(t)
+   const rowOf = (c: ChartClub) => rungs.indexOf(c)
+-  const measured = numbered.filter((r) => r.range).length
++  const measured = numbered.filter((r) => r.range && r.typical!.source === 'shots').length
+ 
+   const marked = gaps.gaps.filter((g) => shaded(g) != null)
+   const size = (g: BagGap<ChartClub>) => g.span!.high - g.span!.low
 @@ -147,7 +148,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
          accessible
          accessibilityLabel={numbered.map((r) => `${clubNoun(r.clubType)} ${d(r.typical!.yards)} ${u}`).join(', ')}
@@ -13801,6 +13893,15 @@ index e193b91f..918d9fbd 100644
                </Text>
              </View>
            ))}
+@@ -302,7 +303,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
+       {unmeasured.length > 0 ? (
+         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12, lineHeight: 17, marginTop: 8 }]}>
+           No number yet for your {words(unmeasured.map((c) => clubNoun(c.clubType)))}: log five shots with{' '}
+-          {unmeasured.length === 1 ? 'it' : 'each'}, or open the club on the card and type a typical distance.
++          {unmeasured.length === 1 ? 'it' : 'each'}, or open the club on the card and type its distance.
+         </Text>
+       ) : null}
+ 
 diff --git a/apps/mobile/components/help/CoachMarks.tsx b/apps/mobile/components/help/CoachMarks.tsx
 index e550db32..eb824629 100644
 --- a/apps/mobile/components/help/CoachMarks.tsx
@@ -28038,10 +28139,10 @@ index 030868e1..32ab0681 100644
              We're back. Still on Hole {holeNumber}?
 diff --git a/apps/mobile/components/round/ClubWheel.tsx b/apps/mobile/components/round/ClubWheel.tsx
 new file mode 100644
-index 00000000..ce692e47
+index 00000000..1964422b
 --- /dev/null
 +++ b/apps/mobile/components/round/ClubWheel.tsx
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,162 @@
 +import { useEffect, useRef } from 'react'
 +import { Text, View } from 'react-native'
 +import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -28065,10 +28166,12 @@ index 00000000..ce692e47
 +const SPRING = { stiffness: 420, damping: 32, mass: 1 }
 +
 +/** The club for the shot being entered: a key that opens the wheel, closed
-+ *  again by a pick. Until it's opened the shot has no club; none is suggested. */
++ *  again by a pick. A guessed club shows in grey until it's picked or the shot
++ *  is finished with it. */
 +export function ClubWheel({
 +  rows,
 +  selected,
++  guessed,
 +  startAt,
 +  open,
 +  onOpenChange,
@@ -28076,6 +28179,8 @@ index 00000000..ce692e47
 +}: {
 +  rows: WheelRow[]
 +  selected: string | null
++  /** `selected` is the app's guess, not the player's pick. */
++  guessed: boolean
 +  /** Where the wheel opens with nothing picked: the last club used. */
 +  startAt: string | null
 +  open: boolean
@@ -28087,14 +28192,14 @@ index 00000000..ce692e47
 +  const row = rows.find((r) => r.club === selected)
 +  return (
 +    <Key
-+      accessibilityLabel={row ? `Club, ${row.name}. Change it` : 'Pick a club'}
++      accessibilityLabel={row ? `Club, ${guessed ? 'probably ' : ''}${row.name}. Change it` : 'Pick a club'}
 +      onPress={() => onOpenChange(true)}
 +      glass
 +      faceStyle={{ minHeight: 52, minWidth: 124, maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}
 +    >
 +      {row ? (
 +        <>
-+          <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { flexShrink: 1, fontSize: nameSize(rows), color: P.ink }]}>{row.label}</Text>
++          <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { flexShrink: 1, fontSize: nameSize(rows), color: guessed ? P.inkDim : P.ink }]}>{row.label}</Text>
 +          {row.typicalYards != null && (
 +            <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { flexShrink: 0, fontSize: 13, color: P.inkDim }]}>{toDisplay(row.typicalYards)}</Text>
 +          )}
@@ -30615,10 +30720,10 @@ index 2db83900..654c3c79 100644
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..006c4e61 100644
+index 38ea6a7f..19a898a7 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,316 @@
+@@ -1,411 +1,326 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -30653,6 +30758,7 @@ index 38ea6a7f..006c4e61 100644
 +  type LieType,
    type ScreenBox,
 -  FEET_PER_YARD,
++  guessClub,
  } from '@oga/core'
  import { enqueueHoleScorePatch } from '../../lib/db'
 +import { haptic } from '../../lib/haptics'
@@ -31065,10 +31171,7 @@ index 38ea6a7f..006c4e61 100644
 +    setDraft({})
 +    setPuttsOpen(false)
 +  }
-   useEffect(() => {
--    if (holePar == null) return
--    setOverlayMode(teeShot ? 'tee' : 'appr')
--  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
++  useEffect(() => {
 +    putts.reset()
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [holeNumber])
@@ -31076,7 +31179,10 @@ index 38ea6a7f..006c4e61 100644
 +    setPinPlacementOpen(false)
 +    setEditHole(null)
 +  }, [holeNumber])
-+  useEffect(() => {
+   useEffect(() => {
+-    if (holePar == null) return
+-    setOverlayMode(teeShot ? 'tee' : 'appr')
+-  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
 +    setPickedShotIdx((i) => (i == null ? null : Math.min(i, Math.max(0, data.shots.length - 1))))
 +  }, [data.shots.length])
 +  const activeShotIdx = playedHoleShotIndex(pickedShotIdx, finished)
@@ -31099,8 +31205,14 @@ index 38ea6a7f..006c4e61 100644
 +  // Played again after OB: from the same spot, so the same lie.
 +  const replayed = state.ball ? data.shots[data.shots.length - 1] : undefined
 +  const lie: LieType = said.lie ?? (replayed ? (replayed.captured.lie_type as LieType | null) ?? likelyLie(data.shots.length === 1, toPinYards) : likelyLie(first, toPinYards))
-+  const club = said.club ?? null
-+  const unsaved: UnsavedShot | null = state.ball ? { at: state.ball, club: draft.club ?? null, lie } : null
++  const { byClub } = useClubDistances(user?.id)
++  const { bag } = useUserBag({ seedIfEmpty: true })
++  const wheel = useClubWheel({ bag, byClub, shotKey: `${holeNumber}:${data.shots.length}:${saved ? 's' : 'u'}` })
++  // A shot starts on its likeliest club, as it does on its likeliest lie. It's
++  // saved once the shot is finished, so it follows the pin and the lie till then.
++  const guess = said.club ? null : guessClub({ clubs: wheel.rows, toPinYards, lie, par })
++  const club = said.club ?? guess
++  const unsaved: UnsavedShot | null = state.ball ? { at: state.ball, club, lie } : null
 +  // A spot tapped on the green is the first putt, not a shot to the green.
 +  const onGreenSpot = !!saved && lie === 'green'
 +  // Looking back at a hole already in shows all of it, not its green.
@@ -31117,6 +31229,9 @@ index 38ea6a7f..006c4e61 100644
 +    else setDraft((d) => ({ ...d, ...detail }))
 +  }
 +  const lastClub = useRef<string | null>(null)
++  const keepGuess = async () => {
++    if (saved && guess && !onGreenSpot) await actions.setShotDetail(saved.id, { club: guess })
++  }
  
 -  // "Made it" (#611 §15): the ball rolls into the cup; the review sheet waits for the drop.
 -  const { projectRef, puttDrop, sheetHeld, holeOver, reviewOpen, reduceMotion, endPuttDrop, playPuttDrop } =
@@ -31124,6 +31239,7 @@ index 38ea6a7f..006c4e61 100644
 +  // Where a shot finished. The unsaved one is written with it.
 +  const finishAt = async (at: LatLng, source: 'tap' | 'gps') => {
 +    haptic('confirm')
++    await keepGuess()
 +    if (await actions.finishAt(at, source, unsaved)) setDraft({})
 +  }
 +  // The spot being entered, dragged. False puts the marker back.
@@ -31177,8 +31293,9 @@ index 38ea6a7f..006c4e61 100644
 +    if (state.ball && data.shots.length > 0) void actions.markLastShotOb()
 +    else if (saved && data.shots.length > 1) void actions.deleteShot(saved.id)
 +  }
-+  const outOfBounds = () => {
++  const outOfBounds = async () => {
 +    haptic('penalty')
++    await keepGuess()
 +    if (unsaved) {
 +      void actions.saveUnsavedOb(unsaved)
 +      setDraft({})
@@ -31186,6 +31303,7 @@ index 38ea6a7f..006c4e61 100644
 +  }
 +  const holePutts = async () => {
 +    void playCup()
++    await keepGuess()
 +    // A spot saved as on the green is the first putt.
 +    await actions.savePutts(putts.entries(), onGreenSpot ? saved!.id : null, unsaved)
 +    putts.reset()
@@ -31243,9 +31361,6 @@ index 38ea6a7f..006c4e61 100644
 -    const d = dotsVisible && wheelClub ? byClub.get(wheelClub) : undefined
 -    return d ? { points: d.points, dispersion: d.dispersion } : null
 -  }, [dotsVisible, wheelClub, byClub])
-+  const { byClub } = useClubDistances(user?.id)
-+  const { bag } = useUserBag({ seedIfEmpty: true })
-+  const wheel = useClubWheel({ bag, byClub, shotKey: `${holeNumber}:${data.shots.length}:${saved ? 's' : 'u'}` })
  
 -  // Manual ball placement: the player's spot holds until the shot is saved
 -  // (liveBall). The map drag/tap goes through here.
@@ -31260,7 +31375,7 @@ index 38ea6a7f..006c4e61 100644
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +318,8 @@ export default function LiveRoundSession({
+@@ -413,8 +328,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -31271,7 +31386,7 @@ index 38ea6a7f..006c4e61 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +331,45 @@ export default function LiveRoundSession({
+@@ -426,131 +341,45 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -31330,7 +31445,7 @@ index 38ea6a7f..006c4e61 100644
 -  const keysAwake = keysIdle.awake || coach.steps != null
 -  const windFade = useKeysFade(keysAwake)
 +  const keysFade = useKeysFade(!onCourse || keysIdle.awake || wheel.open)
-+  const summaryRows = useSummaryRows(state.roundState, data, actions.shotObs)
++  const summaryRows = useSummaryRows(state.roundState, data, actions.shotObs, actions.details)
  
 -  // Android Back (#915): menu/pin/aim aren't Modals; runs before the router's listener (newest first).
 -  // Only while this screen is focused: the session stays mounted behind Home
@@ -31431,7 +31546,7 @@ index 38ea6a7f..006c4e61 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +386,195 @@ export default function LiveRoundSession({
+@@ -567,319 +396,196 @@ export default function LiveRoundSession({
      )
    }
  
@@ -31731,6 +31846,7 @@ index 38ea6a7f..006c4e61 100644
 +                      <ClubWheel
 +                        rows={wheel.rows}
 +                        selected={club}
++                        guessed={guess != null}
 +                        startAt={first ? wheel.rows[0]?.club ?? null : lastClub.current}
 +                        open={wheel.open}
 +                        onOpenChange={wheel.setOpen}
@@ -31897,8 +32013,8 @@ index 38ea6a7f..006c4e61 100644
 +                    haptic('confirm')
 +                    setPuttsOpen(true)
 +                  }}
-+                  onOb={outOfBounds}
-+                  onHoled={() => void actions.finishFrom(unsaved)}
++                  onOb={() => void outOfBounds()}
++                  onHoled={() => void keepGuess().then(() => actions.finishFrom(unsaved))}
 +                />
 +              )}
 +            </PaperSurface>
@@ -31932,7 +32048,7 @@ index 38ea6a7f..006c4e61 100644
        </View>
  
        <HoleModals
-@@ -915,7 +610,7 @@ export default function LiveRoundSession({
+@@ -915,7 +621,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -31941,7 +32057,7 @@ index 38ea6a7f..006c4e61 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +624,6 @@ export default function LiveRoundSession({
+@@ -929,11 +635,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -31953,7 +32069,7 @@ index 38ea6a7f..006c4e61 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +636,31 @@ export default function LiveRoundSession({
+@@ -946,24 +647,31 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -31990,7 +32106,7 @@ index 38ea6a7f..006c4e61 100644
            onEndRound={() => {
              setMenuOpen(false)
              setActiveDialog('end')
-@@ -974,9 +671,7 @@ export default function LiveRoundSession({
+@@ -974,9 +682,7 @@ export default function LiveRoundSession({
            }}
          />
        )}
@@ -33676,20 +33792,21 @@ index 00000000..cfbea7f7
 +  return { loading, byClub }
 +}
 diff --git a/apps/mobile/components/round/hole/useClubWheel.ts b/apps/mobile/components/round/hole/useClubWheel.ts
-index 1e545535..1ee1334b 100644
+index 1e545535..f5078fda 100644
 --- a/apps/mobile/components/round/hole/useClubWheel.ts
 +++ b/apps/mobile/components/round/hole/useClubWheel.ts
-@@ -1,50 +1,40 @@
+@@ -1,50 +1,43 @@
 -import { useEffect, useMemo, useState } from 'react'
 -import { DEFAULT_BAG, clubTypicalDistance, formatClubLabel, type Club } from '@oga/core'
 -import type { useClubDispersion } from './useClubDispersion'
+-import type { useUserBag } from '../../../hooks/useUserBag'
 +import { useMemo, useState } from 'react'
-+import { DEFAULT_BAG, clubTypicalDistance, formatClubLabel, bagShortName, type Club } from '@oga/core'
++import { DEFAULT_BAG, clubTypicalDistance, guessRange, type GuessClub, formatClubLabel, bagShortName, type Club } from '@oga/core'
 +import type { useClubDistances } from './useClubDistances'
- import type { useUserBag } from '../../../hooks/useUserBag'
++import type { useUserBag, UserClub } from '../../../hooks/useUserBag'
  
 -type Dispersion = ReturnType<typeof useClubDispersion>
-+export interface WheelRow {
++export interface WheelRow extends GuessClub {
 +  club: Club
 +  /** On the wheel: "Dr", "7i", "50°". */
 +  label: string
@@ -33704,7 +33821,8 @@ index 1e545535..1ee1334b 100644
 -// The open state is returned to the session so Back can close the wheel first; it names the shot it opened on (a new shot = closed).
 -export function useClubWheel(opts: {
 +// The club wheel: the bag minus the putter, in bag order. It names the shot it
-+// was opened on, so moving to the next shot closes it. It never picks a club.
++// was opened on, so moving to the next shot closes it. Each row carries the range
++// core's guessClub reads.
 +export function useClubWheel({ bag, byClub, shotKey }: {
    bag: ReturnType<typeof useUserBag>['bag']
 -  byClub: Dispersion['byClub']
@@ -33730,6 +33848,7 @@ index 1e545535..1ee1334b 100644
          const d = byClub.get(c.club_type as Club)
 -        // DEFAULT_BAG rows carry no typed distance.
          const typed = (c as { typical_distance_yards?: number | null }).typical_distance_yards
++        const typicalYards = clubTypicalDistance(d?.medianYards, d?.shots ?? 0, typed)?.yards ?? null
          return {
            club: c.club_type as Club,
            name: formatClubLabel(c),
@@ -33740,7 +33859,8 @@ index 1e545535..1ee1334b 100644
 -          shots: d?.points.length ?? 0,
 -          sparse: !d?.dispersion,
 +          label: bagShortName(c),
-+          typicalYards: clubTypicalDistance(d?.medianYards, d?.shots ?? 0, typed)?.yards ?? null,
++          typicalYards,
++          ...guessRange(c as Partial<UserClub>, typicalYards),
          }
        })
    }, [bag, byClub])
@@ -35119,10 +35239,10 @@ index 956531cd..1b119220 100644
      } catch (e) {
        if (__DEV__) console.warn('[hole/markLastShotOb]', (e as Error)?.message)
 diff --git a/apps/mobile/components/round/hole/useSummaryRows.ts b/apps/mobile/components/round/hole/useSummaryRows.ts
-index 53e34f76..0779f92c 100644
+index 53e34f76..328ff159 100644
 --- a/apps/mobile/components/round/hole/useSummaryRows.ts
 +++ b/apps/mobile/components/round/hole/useSummaryRows.ts
-@@ -1,7 +1,5 @@
+@@ -1,9 +1,8 @@
  import { useMemo } from 'react'
 -import { applyCapturedShots, buildInitialRows, clubTypicalDistance, withReplays, type Club } from '@oga/core'
 -import type { useClubDispersion } from './useClubDispersion'
@@ -35130,17 +35250,22 @@ index 53e34f76..0779f92c 100644
 +import { applyCapturedShots, buildInitialRows, withReplays, withoutClubGuesses } from '@oga/core'
  import type { RoundState } from './types'
  import type { UseHoleDataResult } from './useHoleData'
++import type { UseShotActionsResult } from './useShotActions'
  
-@@ -18,8 +16,6 @@ export function useSummaryRows(
+ // End-of-hole review rows. Built from the shots placed live (their start
+ // coords, in order) via the shared @oga/core inference — same call the web
+@@ -18,8 +17,8 @@ export function useSummaryRows(
    roundState: RoundState,
    data: UseHoleDataResult,
    shotObs: boolean[],
 -  bag: ReturnType<typeof useUserBag>['bag'],
 -  byClub: ReturnType<typeof useClubDispersion>['byClub'],
++  /** Clubs and lies this phone just wrote, which the loaded shots can lag behind. */
++  details: UseShotActionsResult['details'],
  ) {
    return useMemo(() => {
      if (roundState !== 'SUMMARY') return []
-@@ -40,31 +36,25 @@ export function useSummaryRows(
+@@ -40,31 +39,29 @@ export function useSummaryRows(
      // reason the chip's label is (see LiveRoundSession's OB props): the fetched flags
      // lag our own write by a refetch, and finishing the hole inside that
      // window would seed the sheet without the penalty.
@@ -35159,7 +35284,10 @@ index 53e34f76..0779f92c 100644
 -      withReplays(
 -        buildInitialRows(pts, par, pin.lat, pin.lng, userBag).map((r, i) =>
 -          shotObs[i] ? { ...r, shotResult: 'ob' as const } : r,
-+    const captured = data.shots.map((s) => s.captured)
++    const captured = data.shots.map((s) => {
++      const d = details[s.id]
++      return { ...s.captured, club: d?.club ?? s.captured.club, lie_type: d?.lie ?? s.captured.lie_type }
++    })
 +    return withoutClubGuesses(
 +      applyCapturedShots(
 +        withReplays(
@@ -35176,6 +35304,7 @@ index 53e34f76..0779f92c 100644
      shotObs,
 -    bag,
 -    byClub,
++    details,
      data.roundPin,
      data.storedPin,
      data.resolvedHole?.par,
@@ -41217,6 +41346,128 @@ index d1ce03e1..d1c1bdba 100644
    })
  })
  
+diff --git a/packages/core/src/club-guess.test.ts b/packages/core/src/club-guess.test.ts
+new file mode 100644
+index 00000000..3e7326c3
+--- /dev/null
++++ b/packages/core/src/club-guess.test.ts
+@@ -0,0 +1,55 @@
++import { describe, expect, it } from 'vitest'
++import { clubDistanceFields, guessClub, guessRange, type GuessClub } from './club-guess'
++
++const c = (club: string, low: number | null, high: number | null): GuessClub => ({ club, low, high })
++const clubs = [c('driver', 240, 265), c('3w', 215, 235), c('5w', 195, 212), c('6i', 166, 178), c('7i', 150, 165), c('8i', 138, 150), c('pw', 112, 124), c('lw', 70, 88)]
++const at = (toPinYards: number | null, lie: Parameters<typeof guessClub>[0]['lie'] = 'fairway', par = 4) => guessClub({ clubs, toPinYards, lie, par })
++
++describe('guessClub', () => {
++  it('fits the distance left to a range', () => {
++    expect(at(157)).toBe('7i')
++    expect(at(120)).toBe('pw')
++  })
++  it('takes the nearest club between two ranges, and the closer middle where they meet', () => {
++    expect(at(182)).toBe('6i')
++    expect(at(150)).toBe('8i')
++  })
++  it('starts par 4s and 5s with the driver, and par 3s by distance', () => {
++    expect(at(410, 'tee', 4)).toBe('driver')
++    expect(at(290, 'tee', 4)).toBe('driver')
++    expect(at(158, 'tee', 3)).toBe('7i')
++    expect(at(250, 'tee', 3)).toBe('driver')
++  })
++  it('never takes the driver off the ground', () => {
++    expect(at(250)).toBe('3w')
++    expect(at(330, 'rough', 5)).toBe('3w')
++  })
++  it('takes the shortest club for a part shot, and leaves chips and recoveries open', () => {
++    expect(at(60)).toBe('lw')
++    expect(at(30)).toBeNull()
++    expect(at(157, 'recovery')).toBeNull()
++    expect(at(null)).toBeNull()
++  })
++  it('only guesses near a known club while the bag is mostly empty', () => {
++    const few = clubs.map((k) => (k.club === '7i' ? k : { ...k, low: null, high: null }))
++    expect(guessClub({ clubs: few, toPinYards: 170, lie: 'fairway', par: 4 })).toBe('7i')
++    expect(guessClub({ clubs: few, toPinYards: 220, lie: 'fairway', par: 4 })).toBeNull()
++    expect(guessClub({ clubs: few, toPinYards: 400, lie: 'tee', par: 4 })).toBe('driver')
++  })
++})
++
++describe('club distances', () => {
++  it('reads a range either way round, or one number', () => {
++    expect(clubDistanceFields('165', '150')).toEqual({ typical_distance_yards: 158, distance_min_yards: 150, distance_max_yards: 165 })
++    expect(clubDistanceFields('157', '')).toEqual({ typical_distance_yards: 157, distance_min_yards: null, distance_max_yards: null })
++    expect(clubDistanceFields('', '')).toEqual({ typical_distance_yards: null, distance_min_yards: null, distance_max_yards: null })
++  })
++  it('refuses what is not a distance', () => {
++    expect(clubDistanceFields('abc', '')).toBeNull()
++    expect(clubDistanceFields('0', '150')).toBeNull()
++  })
++  it('puts the typed range ahead of the typical distance', () => {
++    expect(guessRange({ distance_min_yards: 150, distance_max_yards: 165 }, 148)).toEqual({ low: 150, high: 165 })
++    expect(guessRange({}, 148)).toEqual({ low: 148, high: 148 })
++  })
++})
+diff --git a/packages/core/src/club-guess.ts b/packages/core/src/club-guess.ts
+new file mode 100644
+index 00000000..cbb3e90a
+--- /dev/null
++++ b/packages/core/src/club-guess.ts
+@@ -0,0 +1,55 @@
++// The club a shot was most likely hit with (#personal), so entering a shot
++// starts from a good guess: the driver off the tee on par 4s and 5s, else the
++// club whose distance fits what's left to the pin. The player's own pick wins.
++import type { LieType } from './constants'
++
++export interface GuessClub {
++  club: string
++  /** The range set in the bag, or one number for both ends. Null = none known. */
++  low: number | null
++  high: number | null
++}
++
++/** Closer than this it's a chip, and any club could be the one. */
++export const GUESS_FROM_YARDS = 50
++/** How far outside a club's range still counts while most of the bag has no distances. */
++const NEAR_YARDS = 20
++
++/** What a club is guessed on: the range typed in the bag, else its typical distance. */
++export function guessRange(bag: { distance_min_yards?: number | null; distance_max_yards?: number | null }, typicalYards: number | null): Pick<GuessClub, 'low' | 'high'> {
++  const { distance_min_yards: low, distance_max_yards: high } = bag
++  return low != null && high != null ? { low, high } : { low: typicalYards, high: typicalYards }
++}
++
++/** `clubs` in bag order, without the putter. Null = nothing worth guessing. */
++export function guessClub({ clubs, toPinYards, lie, par }: { clubs: readonly GuessClub[]; toPinYards: number | null; lie: LieType; par: number | null }): string | null {
++  // A recovery is whatever gets it out.
++  if (lie === 'recovery' || lie === 'green') return null
++  const driver = clubs.find((c) => c.club === 'driver')
++  if (lie === 'tee' && par != null && par >= 4 && driver) return driver.club
++  if (toPinYards == null || toPinYards < GUESS_FROM_YARDS) return null
++  const others = clubs.filter((c) => c !== driver)
++  let best: { club: string; out: number; off: number } | null = null
++  let known = 0
++  // The driver only comes off a tee.
++  for (const c of lie === 'tee' ? clubs : others) {
++    if (c.low == null || c.high == null) continue
++    if (c !== driver) known += 1
++    const out = Math.max(0, c.low - toPinYards, toPinYards - c.high)
++    const off = Math.abs((c.low + c.high) / 2 - toPinYards)
++    if (!best || out < best.out || (out === best.out && off < best.off)) best = { club: c.club, out, off }
++  }
++  // With the bag mostly filled in, the longest club stands for "as far as I can"
++  // and the shortest for a part shot. With gaps in it, only a near fit counts.
++  return best && (best.out <= NEAR_YARDS || known * 2 >= others.length) ? best.club : null
++}
++
++/** What was typed as a club's distance: one number, or a range either way round. */
++export function clubDistanceFields(from: string, to: string): { typical_distance_yards: number | null; distance_min_yards: number | null; distance_max_yards: number | null } | null {
++  const read = (s: string) => (s.trim() === '' ? null : Number(s))
++  const [a, b] = [read(from), read(to)]
++  if ([a, b].some((n) => n != null && !(n >= 1 && n <= 450))) return null
++  if (a == null || b == null || a === b) return { typical_distance_yards: a ?? b, distance_min_yards: null, distance_max_yards: null }
++  const [low, high] = [Math.round(Math.min(a, b)), Math.round(Math.max(a, b))]
++  return { typical_distance_yards: Math.round((low + high) / 2), distance_min_yards: low, distance_max_yards: high }
++}
 diff --git a/packages/core/src/club-stats.test.ts b/packages/core/src/club-stats.test.ts
 new file mode 100644
 index 00000000..60c97549
@@ -42441,7 +42692,7 @@ index 318d56c2..d9c4ece4 100644
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..56f4ee35 100644
+index 14c9446e..3e4e5668 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -42452,7 +42703,7 @@ index 14c9446e..56f4ee35 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,14 @@ export * from './practice-plan'
+@@ -40,6 +41,15 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
@@ -42460,6 +42711,7 @@ index 14c9446e..56f4ee35 100644
 +export * from './shot-sg'
 +export * from './shot-entry'
 +export * from './putt-entry'
++export * from './club-guess'
 +export * from './club-stats'
 +export * from './google-tiles'
 +export * as courseCard from './course-card'
@@ -43768,31 +44020,37 @@ index 4e583431..0e98dd4a 100644
  export function getShotsForRound(
    client: OgaSupabaseClient,
 diff --git a/packages/supabase/src/types.ts b/packages/supabase/src/types.ts
-index ba5bba48..c24584d0 100644
+index ba5bba48..1b0db803 100644
 --- a/packages/supabase/src/types.ts
 +++ b/packages/supabase/src/types.ts
-@@ -1004,6 +1004,8 @@ export type Database = {
+@@ -1004,6 +1004,10 @@ export type Database = {
            in_bag: boolean
            loft: number | null
            name: string
 +          /** Absent until the set-up job has added the column. */
 +          short_name?: string | null
++          distance_min_yards?: number | null
++          distance_max_yards?: number | null
            sort_order: number
            typical_distance_yards: number | null
            user_id: string
-@@ -1015,6 +1017,7 @@ export type Database = {
+@@ -1015,6 +1019,9 @@ export type Database = {
            in_bag?: boolean
            loft?: number | null
            name: string
 +          short_name?: string | null
++          distance_min_yards?: number | null
++          distance_max_yards?: number | null
            sort_order?: number
            typical_distance_yards?: number | null
            user_id: string
-@@ -1026,6 +1029,7 @@ export type Database = {
+@@ -1026,6 +1033,9 @@ export type Database = {
            in_bag?: boolean
            loft?: number | null
            name?: string
 +          short_name?: string | null
++          distance_min_yards?: number | null
++          distance_max_yards?: number | null
            sort_order?: number
            typical_distance_yards?: number | null
            user_id?: string

@@ -140,3 +140,13 @@ alter table public.user_clubs add column if not exists short_name text
 notify pgrst, 'reload schema';
 select count(*) = 1 as short_names_ready from information_schema.columns
  where table_schema = 'public' and table_name = 'user_clubs' and column_name = 'short_name';
+
+-- A club's distance as a range ("150 to 165"), typed in the bag: how the club
+-- for a shot is guessed. Empty = only the single typical distance is known.
+alter table public.user_clubs add column if not exists distance_min_yards integer
+  constraint user_clubs_distance_min_ok check (distance_min_yards between 1 and 450);
+alter table public.user_clubs add column if not exists distance_max_yards integer
+  constraint user_clubs_distance_max_ok check (distance_max_yards between 1 and 450);
+notify pgrst, 'reload schema';
+select count(*) = 2 as club_ranges_ready from information_schema.columns
+ where table_schema = 'public' and table_name = 'user_clubs' and column_name in ('distance_min_yards', 'distance_max_yards');
