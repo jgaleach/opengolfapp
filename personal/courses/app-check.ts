@@ -28,19 +28,24 @@ async function detail(c: { name: string }, f: Awaited<ReturnType<typeof fetchLis
     for (const t of Array.isArray(x.tees?.male) ? x.tees.male : []) console.log(`   ${t.tee_name} ${t.total_yards}: ${(t.holes ?? []).map((h: Raw) => `${h.par}/${h.yardage}/${h.handicap ?? '-'}`).join(' ')}`)
   }
 }
+function show(p: ReturnType<typeof planCourse>) {
+  if ('options' in p) return say('still asks which course\n')
+  say(`**${p.name}**: ${p.holes.length} holes, par ${p.holes.reduce((n, h) => n + h.par, 0)}, ${p.holes.filter((h) => h.pin_lat != null).length} on the map, ${p.holes.filter((h) => h.green).length} greens. Pars from ${p.from}.\n`)
+  say(`Par ${p.holes.map((h) => h.par).join(' ')}\n\nIndex ${p.holes.map((h) => h.si ?? '-').join(' ')}\n\nYards ${p.holes.map((h) => h.yards ?? '-').join(' ')}\n\nTees ${p.tees.map((t) => `${t.name} ${t.yards} ${t.rating}/${t.slope}`).join(', ') || 'none'}\n`)
+  for (const n of p.notes) say(`- ${n}`)
+}
 async function main() {
 for (const name of (process.argv[2] ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
   try {
     const c = searchListed(list, name, { lat: 55.907, lng: -3.2965 }, 1)[0]
     if (!c) { bad++; say(`## ${name}\nnot in the list\n`); continue }
     const f = await fetchListed(c, key, () => {})
-    if (process.env.DETAIL !== '0') await detail(c, f)
+    if (process.env.DETAIL === '1') await detail(c, f)
     const p = planCourse(f)
     say(`## ${c.name} (${c.town})\nOutline: ${f.rings ? f.rings.map((r) => r.length).join('+') + ' points' : 'none'}. Cards: ${f.cards.map((x) => `${x.name} ${x.card.holes.reduce((n, h) => n + (h.yards ?? 0), 0)} yd`).join('; ') || 'none'}\n`)
-    if ('options' in p) { say(p.options.map((o) => `- ${o.label}: ${o.detail}`).join('\n') + '\n'); continue }
-    say(`**${p.name}**: ${p.holes.length} holes, par ${p.holes.reduce((n, h) => n + h.par, 0)}, ${p.holes.filter((h) => h.pin_lat != null).length} on the map, ${p.holes.filter((h) => h.green).length} greens. Pars from ${p.from}.\n`)
-    say(`Par ${p.holes.map((h) => h.par).join(' ')}\n\nIndex ${p.holes.map((h) => h.si ?? '-').join(' ')}\n\nYards ${p.holes.map((h) => h.yards ?? '-').join(' ')}\n\nTees ${p.tees.map((t) => `${t.name} ${t.yards} ${t.rating}/${t.slope}`).join(', ') || 'none'}\n`)
-    for (const n of p.notes) say(`- ${n}`)
+    if ('options' in p) say(p.options.map((o) => `- ${o.label}: ${o.detail}`).join('\n') + '\n')
+    // A club with several courses: each one, as if picked.
+    for (const q of 'options' in p ? p.options.map((o) => planCourse(f, o.label)) : [p]) show(q)
   } catch (e) { bad++; say(`❌ ${name}: ${(e as Error).message}\n`) }
 }
 if (bad) process.exit(1)
