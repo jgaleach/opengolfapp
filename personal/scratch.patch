@@ -3728,7 +3728,7 @@ index 3a2f78d6..8546b4c2 100644
  
              {phase === 'confirm' ? (
 diff --git a/apps/mobile/app/(app)/round/[id]/index.tsx b/apps/mobile/app/(app)/round/[id]/index.tsx
-index 51fcdc4f..c7211a86 100644
+index 51fcdc4f..cb3d3b2b 100644
 --- a/apps/mobile/app/(app)/round/[id]/index.tsx
 +++ b/apps/mobile/app/(app)/round/[id]/index.tsx
 @@ -1,30 +1,25 @@
@@ -3774,9 +3774,11 @@ index 51fcdc4f..c7211a86 100644
  import {
    clearScreenCache,
    getCached,
-@@ -44,9 +39,9 @@ import { ShareChooser } from '../../../../components/round/share/ShareChooser'
+@@ -42,11 +37,10 @@ import {
+ } from '../../../../lib/screenCache'
+ import { ShareChooser } from '../../../../components/round/share/ShareChooser'
  import { RoundTeeSelector } from '../../../../components/round/RoundTeeSelector'
- import { RoundCourseStimp } from '../../../../components/round/StimpField'
+-import { RoundCourseStimp } from '../../../../components/round/StimpField'
  import { PastHoleShotsSheet } from '../../../../components/round/PastHoleShotsSheet'
 -import { CollapseLines } from '../../../../components/round/CollapseLines'
 +import { RoundSummary } from '../../../../components/round/past/RoundSummary'
@@ -3786,7 +3788,7 @@ index 51fcdc4f..c7211a86 100644
  import { RoundLoadError } from '../../../../components/round/past/RoundLoadError'
  import type { LatLng } from '../../../../components/round/HoleMap'
  import LiveRoundSession from '../../../../components/round/LiveRoundSession'
-@@ -54,8 +49,11 @@ import { GreenFixCard } from '../../../../components/round/green/GreenRedraw'
+@@ -54,8 +48,11 @@ import { GreenFixCard } from '../../../../components/round/green/GreenRedraw'
  import { CoachOverlay, CoachProvider, CoachTarget, useCoach } from '../../../../components/help/CoachMarks'
  import { PAST_CARD_STEPS, PAST_STEPS } from '../../../../components/round/coachSteps'
  import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog'
@@ -3799,7 +3801,7 @@ index 51fcdc4f..c7211a86 100644
  import { FONT_CAP, P } from '../../../../components/paper/tokens'
  import { useAuth } from '../../../../hooks/useAuth'
  import { useUnits } from '../../../../hooks/useUnits'
-@@ -66,7 +64,6 @@ type RoundRow = Database['public']['Tables']['rounds']['Row']
+@@ -66,7 +63,6 @@ type RoundRow = Database['public']['Tables']['rounds']['Row']
  type HoleRow = Database['public']['Tables']['holes']['Row']
  type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
  type ShotRow = Database['public']['Tables']['shots']['Row']
@@ -3807,7 +3809,7 @@ index 51fcdc4f..c7211a86 100644
  type CourseTeeRow = Database['public']['Tables']['course_tees']['Row']
  type HoleTeeRow = Database['public']['Tables']['hole_tees']['Row']
  type CoursePlace = { city: string | null; state: string | null }
-@@ -99,8 +96,10 @@ export default function RoundIndex() {
+@@ -99,8 +95,10 @@ export default function RoundIndex() {
  // a past round from the home list isn't dropped back into the
  // Mark-ball / Set-aim state machine.
  function RoundScreen() {
@@ -3819,7 +3821,7 @@ index 51fcdc4f..c7211a86 100644
      hole?: string
      mode?: string
    }>()
-@@ -166,13 +165,15 @@ function RoundScreen() {
+@@ -166,13 +164,15 @@ function RoundScreen() {
        cancelled = true
      }
    }, [round?.course_id, round?.course_tee_id, round?.tee_color])
@@ -3838,7 +3840,7 @@ index 51fcdc4f..c7211a86 100644
    const [loading, setLoading] = useState(true)
    const [error, setError] = useState<string | null>(null)
    const [redirectToLive, setRedirectToLive] = useState(false)
-@@ -193,10 +194,6 @@ function RoundScreen() {
+@@ -193,10 +193,6 @@ function RoundScreen() {
    const [editShotId, setEditShotId] = useState<string | null>(null)
    const { unit } = useUnits()
    const { user, offline } = useAuth()
@@ -3849,7 +3851,7 @@ index 51fcdc4f..c7211a86 100644
    // Captions the SG total ("vs a 14 handicap") and the map hero's expected
    // strokes; read off the same profile fetch.
    const [handicap, setHandicap] = useState<number | null>(null)
-@@ -206,7 +203,7 @@ function RoundScreen() {
+@@ -206,7 +202,7 @@ function RoundScreen() {
    // "?" shows them all. Nothing while the shot sheet, a dialog or the map's
    // green view is up: the map tips' controls sit under the green view.
    const [greenOpen, setGreenOpen] = useState(false)
@@ -3858,7 +3860,7 @@ index 51fcdc4f..c7211a86 100644
  
    useEffect(() => {
      if (!id) return
-@@ -334,32 +331,13 @@ function RoundScreen() {
+@@ -334,32 +330,13 @@ function RoundScreen() {
      }
    }, [id, loadSeq])
  
@@ -3895,7 +3897,7 @@ index 51fcdc4f..c7211a86 100644
      return () => {
        active = false
      }
-@@ -504,12 +482,6 @@ function RoundScreen() {
+@@ -504,12 +481,6 @@ function RoundScreen() {
        <LiveRoundSession
          roundId={id}
          initialHoleNumber={initialHole}
@@ -3908,7 +3910,7 @@ index 51fcdc4f..c7211a86 100644
          onHoleChange={syncHoleToUrl}
          onRoundCompleted={onRoundCompleted}
        />
-@@ -536,13 +508,19 @@ function RoundScreen() {
+@@ -536,13 +507,19 @@ function RoundScreen() {
    // Leaving a not-yet-finalized round (completed_at null) warns first and
    // points the player at where to resume it — a logged-but-unfinished past
    // round otherwise looks like a finished "0" round in the list (#514 QA).
@@ -3930,7 +3932,7 @@ index 51fcdc4f..c7211a86 100644
    }
  
    // Delete the whole round. Mirrors web RoundHeader's Delete (RLS-gated
-@@ -608,7 +586,6 @@ function RoundScreen() {
+@@ -608,7 +585,6 @@ function RoundScreen() {
        setSgStale(null)
        setSgUpdatedAt(Date.now())
        // A past round just ended (or was re-saved): same once-only review ask.
@@ -3938,7 +3940,7 @@ index 51fcdc4f..c7211a86 100644
        return true
      } catch (err) {
        Alert.alert('Could not update strokes gained', userMessage(err))
-@@ -688,7 +665,15 @@ function RoundScreen() {
+@@ -688,7 +664,15 @@ function RoundScreen() {
      if (prev.find((x) => x.id === hs.id)?.score !== hs.score) void writeRoundTotal(next)
    }
  
@@ -3955,7 +3957,7 @@ index 51fcdc4f..c7211a86 100644
    // null when no hole is scored: then there's nothing to share.
    const shareModel = shareCardModel({
      round,
-@@ -725,88 +710,74 @@ function RoundScreen() {
+@@ -725,88 +709,74 @@ function RoundScreen() {
          accessibilityElementsHidden={coach.steps != null}
          importantForAccessibility={coach.steps != null ? 'no-hide-descendants' : 'auto'}
        >
@@ -4105,7 +4107,7 @@ index 51fcdc4f..c7211a86 100644
            holes={sortedHoles}
            scoresByHoleId={scoresByHoleId}
            shotCountByHoleScoreId={holeScoreShotCount}
-@@ -814,14 +785,7 @@ function RoundScreen() {
+@@ -814,14 +784,7 @@ function RoundScreen() {
            shotsReady={shotsReady || holeScores.length === 0}
            shotsByHoleScoreId={shotsByHoleScoreId}
            resolvedHoleByNumber={resolvedHoleByNumber}
@@ -4120,7 +4122,15 @@ index 51fcdc4f..c7211a86 100644
            onOpenShots={(h) => {
              setShotsForHole(h)
              // The empty sheet points to the Map tab — open it on this hole (#918).
-@@ -872,6 +836,8 @@ function RoundScreen() {
+@@ -839,7 +802,6 @@ function RoundScreen() {
+               onChange={(tee) => setRound((r) => (r ? { ...r, course_tee_id: tee.id, tee_color: tee.color } : r))}
+             />
+           )}
+-          {user && <RoundCourseStimp roundId={round.id} userId={user.id} value={round.green_stimp} onSaved={(v) => setRound((r) => (r ? { ...r, green_stimp: v } : r))} />}
+ 
+           <UpdateSGKey busy={savingSG} stale={round.sg_total == null ? null : sgStale} updatedAt={sgUpdatedAt} onPress={handleSaveSG} />
+ 
+@@ -872,6 +834,8 @@ function RoundScreen() {
            unit={unit}
            courseCenter={courseCenter}
            holeNumber={mapHole}
@@ -4129,7 +4139,7 @@ index 51fcdc4f..c7211a86 100644
            handicap={handicap}
            onHoleChange={setMapHole}
            onEditShot={(shotId) => {
-@@ -894,6 +860,10 @@ function RoundScreen() {
+@@ -894,6 +858,10 @@ function RoundScreen() {
            onShotRemoved={(shotId) => setShots((prev) => withoutShot(prev, shotId))}
            onHoleScoreChanged={applyMapHoleScore}
            onGreenOpen={setGreenOpen}
@@ -4140,7 +4150,15 @@ index 51fcdc4f..c7211a86 100644
          />
          </TabBody>
        )}
-@@ -915,6 +885,7 @@ function RoundScreen() {
+@@ -902,7 +870,6 @@ function RoundScreen() {
+         holeNumber={shotsForHole?.number ?? null}
+         par={shotsForHole?.par ?? null}
+         shots={shotsForHole ? shotsByHoleScoreId.get(scoresByHoleId.get(shotsForHole.id)?.id ?? '') ?? [] : []}
+-        green={shotsForHole && scoresByHoleId.get(shotsForHole.id) ? { holeScore: scoresByHoleId.get(shotsForHole.id)!, courseStimp: round.green_stimp, onSaved: (v) => setHoleScores((p) => p.map((h) => (h.hole_id === shotsForHole.id ? { ...h, green_stimp: v } : h))) } : null}
+         unit={unit}
+         initialShotId={editShotId}
+         onClose={() => {
+@@ -915,6 +882,7 @@ function RoundScreen() {
          // onOpenShots already set mapHole to this hole (#1913).
          onPlaceOnMap={() => {
            setShotsForHole(null)
@@ -4149,10 +4167,10 @@ index 51fcdc4f..c7211a86 100644
            setView('map')
          }}
 diff --git a/apps/mobile/app/(app)/round/new.tsx b/apps/mobile/app/(app)/round/new.tsx
-index a3e3fabe..4c39396a 100644
+index a3e3fabe..d01897a3 100644
 --- a/apps/mobile/app/(app)/round/new.tsx
 +++ b/apps/mobile/app/(app)/round/new.tsx
-@@ -1,44 +1,39 @@
+@@ -1,44 +1,40 @@
 -import { useCallback, useEffect, useRef, useState } from 'react'
 +import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  import {
@@ -4199,11 +4217,12 @@ index a3e3fabe..4c39396a 100644
  import { useAuth } from '../../../hooks/useAuth'
  import { TYPE } from '../../../lib/typography'
 +import { ListedCourses, useListed } from '../../../components/round/new/ListedCourses'
++import { AddRoundHead } from '../../../components/round/new/AddRoundHead'
 +import { AddCourse } from '../../../components/round/new/AddCourse'
  import { ManualCourseForm } from '../../../components/round/new/ManualCourseForm'
  import { RoundSetupStep } from '../../../components/round/new/RoundSetupStep'
  import { CourseResultRow, NearYou } from '../../../components/round/new/CourseResultRow'
-@@ -73,15 +68,9 @@ export default function NewRound() {
+@@ -73,15 +69,9 @@ export default function NewRound() {
  function NewRoundScreen() {
    const { user } = useAuth()
    const router = useRouter()
@@ -4220,7 +4239,7 @@ index a3e3fabe..4c39396a 100644
    const [localResults, setLocalResults] = useState<CourseRow[]>([])
    const [facilityResults, setFacilityResults] = useState<FacilityRow[]>([])
    // Facility-first drill-down: tapping a facility card fetches its units and
-@@ -97,6 +86,8 @@ function NewRoundScreen() {
+@@ -97,6 +87,8 @@ function NewRoundScreen() {
    const [busy, setBusy] = useState(false)
    const [error, setError] = useState<string | null>(null)
    const [showManualForm, setShowManualForm] = useState(false)
@@ -4229,7 +4248,7 @@ index a3e3fabe..4c39396a 100644
    // Once a course is resolved we step to a lightweight setup view (tee pick)
    // before creating the round — mirrors web's NewRoundPage, where tee is an
    // up-front field. Null = still on the course-search screen.
-@@ -131,11 +122,9 @@ function NewRoundScreen() {
+@@ -131,11 +123,9 @@ function NewRoundScreen() {
      setFacilityError(false)
    }, [query])
  
@@ -4243,7 +4262,7 @@ index a3e3fabe..4c39396a 100644
      if (gps.status !== 'idle') return
      setGps({ status: 'pending' })
      ;(async () => {
-@@ -169,7 +158,7 @@ function NewRoundScreen() {
+@@ -169,7 +159,7 @@ function NewRoundScreen() {
          setGps({ status: 'denied' })
        }
      })()
@@ -4252,7 +4271,7 @@ index a3e3fabe..4c39396a 100644
  
    // Ranking only (#898): where the phone is, when location is already allowed —
    // this never asks. Mapbox's, as the live round uses (expo-location delivered
-@@ -207,6 +196,11 @@ function NewRoundScreen() {
+@@ -207,6 +197,11 @@ function NewRoundScreen() {
        giveUp = setTimeout(() => locationManager.removeListener(onFix), 10_000)
        const last = await locationManager.getLastKnownLocation().catch(() => null)
        if (!fresh && last?.timestamp != null && Date.now() - last.timestamp < 10 * 60_000) take(last)
@@ -4264,7 +4283,7 @@ index a3e3fabe..4c39396a 100644
      })()
      return () => {
        live = false
-@@ -224,6 +218,18 @@ function NewRoundScreen() {
+@@ -224,6 +219,18 @@ function NewRoundScreen() {
        .catch(() => {})
    }, [])
    const locating = locAllowed || gps.status === 'pending'
@@ -4283,7 +4302,7 @@ index a3e3fabe..4c39396a 100644
    // ~1 km of rounding, so a later or jittering fix doesn't re-run the search.
    const nearKey = near ? `${near.lat.toFixed(2)},${near.lng.toFixed(2)}` : null
  
-@@ -238,7 +244,6 @@ function NewRoundScreen() {
+@@ -238,7 +245,6 @@ function NewRoundScreen() {
      const term = debouncedQuery.trim()
      searchAbort.current?.abort()
      if (!term) {
@@ -4291,7 +4310,7 @@ index a3e3fabe..4c39396a 100644
        setLocalResults([])
        setFacilityResults([])
        setSearching(false)
-@@ -248,11 +253,6 @@ function NewRoundScreen() {
+@@ -248,11 +254,6 @@ function NewRoundScreen() {
      searchAbort.current = ctrl
      setSearching(true)
      ;(async () => {
@@ -4303,7 +4322,7 @@ index a3e3fabe..4c39396a 100644
        const [local, facilitySearch] = await Promise.allSettled([
          searchCourses(supabase, term, 10, ctrl.signal, near).then(({ data, error }) => {
            // Abort propagates here as a PostgrestError shape with code:'' and
-@@ -290,20 +290,9 @@ function NewRoundScreen() {
+@@ -290,20 +291,9 @@ function NewRoundScreen() {
          },
        )
        if (ctrl.signal.aborted) return
@@ -4324,7 +4343,7 @@ index a3e3fabe..4c39396a 100644
      })().finally(() => {
        if (!ctrl.signal.aborted) setSearching(false)
      })
-@@ -313,8 +302,10 @@ function NewRoundScreen() {
+@@ -313,8 +303,10 @@ function NewRoundScreen() {
    }, [debouncedQuery, nearKey])
  
    const gpsCoords = gps.status === 'ok' ? { lat: gps.lat!, lng: gps.lng! } : null
@@ -4337,7 +4356,7 @@ index a3e3fabe..4c39396a 100644
    // Courses that may be closed (#1508) list last, under every other result.
    const { open: openResults, mayBeClosed } = splitMayBeClosed(localResults)
    const courseRow = (c: CourseRow, first: boolean) => (
-@@ -327,11 +318,6 @@ function NewRoundScreen() {
+@@ -327,11 +319,6 @@ function NewRoundScreen() {
        onPress={() => setPendingCourse({ id: c.id, name: c.name })}
      />
    )
@@ -4349,15 +4368,17 @@ index a3e3fabe..4c39396a 100644
  
    async function openFacility(f: FacilityRow) {
      const reqId = ++facilityReqRef.current
-@@ -356,7 +342,6 @@ function NewRoundScreen() {
+@@ -356,9 +343,7 @@ function NewRoundScreen() {
    async function startWith(
      courseId: string,
      tee: { courseTeeId: string | null; teeColor: string | null },
 -    captureMode: CaptureMode,
      holeCount: number,
-     greenStimp: number | null,
+-    greenStimp: number | null,
      playedAt: string,
-@@ -382,19 +367,13 @@ function NewRoundScreen() {
+   ) {
+     if (!user) return
+@@ -382,21 +367,13 @@ function NewRoundScreen() {
          course_id: courseId,
          played_at: playedAt,
          hole_count: holeCount,
@@ -4374,12 +4395,14 @@ index a3e3fabe..4c39396a 100644
 -        // Capture mode steers the live flow only; past entry keeps the
 -        // 'track_patterns' column default.
 -        ...(mode === 'live' && captureMode ? { capture_mode: captureMode } : {}),
+-        // Course stimp is optional (#1873): untouched leaves the column null.
+-        ...(greenStimp != null ? { green_stimp: greenStimp } : {}),
 +        // Shots only, no aim: strokes gained doesn't need one.
 +        capture_mode: 'just_track',
-         // Course stimp is optional (#1873): untouched leaves the column null.
-         ...(greenStimp != null ? { green_stimp: greenStimp } : {}),
        })
-@@ -458,7 +437,7 @@ function NewRoundScreen() {
+       if (roundError || !round) throw roundError ?? new Error('Round insert failed')
+       createdRoundId = round.id
+@@ -458,7 +435,7 @@ function NewRoundScreen() {
        createdRoundId = null
        router.replace({
          pathname: '/(app)/round/[id]',
@@ -4388,7 +4411,7 @@ index a3e3fabe..4c39396a 100644
        })
      } catch (err) {
        // Roll back a partially-created round so a failed hole / hole_scores
-@@ -478,96 +457,33 @@ function NewRoundScreen() {
+@@ -478,96 +455,36 @@ function NewRoundScreen() {
      }
    }
  
@@ -4434,7 +4457,9 @@ index a3e3fabe..4c39396a 100644
 -        created_by: user.id,
 -      })
 -      if (courseErr || !course) throw courseErr ?? new Error('Course insert failed')
--
++  // Nothing is saved until Start, so leaving just goes home.
++  const leave = () => router.replace('/(app)')
+ 
 -      const holes: HoleInsert[] =
 -        detail.holes.length > 0
 -          ? detail.holes.map((h) => ({
@@ -4504,7 +4529,7 @@ index a3e3fabe..4c39396a 100644
            setBusy(true)
            setError(null)
            try {
-@@ -577,8 +493,8 @@ function NewRoundScreen() {
+@@ -577,8 +494,8 @@ function NewRoundScreen() {
                city: city.trim() || null,
                state: state.trim() || null,
                country: country.trim() || null,
@@ -4515,7 +4540,7 @@ index a3e3fabe..4c39396a 100644
                created_by: user.id,
              })
              if (courseErr || !course) {
-@@ -593,6 +509,7 @@ function NewRoundScreen() {
+@@ -593,6 +510,7 @@ function NewRoundScreen() {
              const { error: holeErr } = await createHoles(supabase, holes)
              if (holeErr) throw holeErr
              setShowManualForm(false)
@@ -4523,7 +4548,7 @@ index a3e3fabe..4c39396a 100644
              setPendingCourse({ id: course.id, name: name.trim() })
              setBusy(false)
            } catch (err) {
-@@ -609,12 +526,10 @@ function NewRoundScreen() {
+@@ -609,12 +527,11 @@ function NewRoundScreen() {
        <RoundSetupStep
          courseId={pendingCourse.id}
          courseName={pendingCourse.name}
@@ -4533,20 +4558,23 @@ index a3e3fabe..4c39396a 100644
          onBack={() => setPendingCourse(null)}
 -        onStart={(courseTeeId, teeColor, captureMode, holeCount, greenStimp, playedAt) =>
 -          startWith(pendingCourse.id, { courseTeeId, teeColor }, captureMode, holeCount, greenStimp, playedAt)
-+        onStart={(courseTeeId, teeColor, holeCount, greenStimp, playedAt) =>
-+          startWith(pendingCourse.id, { courseTeeId, teeColor }, holeCount, greenStimp, playedAt)
++        onCancel={leave}
++        onStart={(courseTeeId, teeColor, holeCount, playedAt) =>
++          startWith(pendingCourse.id, { courseTeeId, teeColor }, holeCount, playedAt)
          }
        />
      )
-@@ -623,7 +538,7 @@ function NewRoundScreen() {
+@@ -622,9 +539,7 @@ function NewRoundScreen() {
+ 
    return (
      <PaperSurface style={{ flex: 1, paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 18 }}>
-       <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
 -        {mode === 'past' ? 'Log past round' : 'Start live round'}
-+        Add a round
-       </Text>
+-      </Text>
++      <AddRoundHead onCancel={leave} disabled={busy} />
        <Text
          maxFontSizeMultiplier={FONT_CAP}
+         style={[TYPE.serif, {
 @@ -633,11 +548,11 @@ function NewRoundScreen() {
            marginBottom: 14,
          }]}
@@ -31702,7 +31730,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..cdc5c906 100644
+index 5f5b448c..5d31ce07 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,64 +1,56 @@
@@ -31795,7 +31823,7 @@ index 5f5b448c..cdc5c906 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +64,60 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +64,59 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -31829,7 +31857,7 @@ index 5f5b448c..cdc5c906 100644
    phase = 'PLACE_BALL',
 -  aimCommitted = false,
 -  putting = false,
-   ornamentsTop = false,
+-  ornamentsTop = false,
 -  tagClearBottom,
 -  plateClearBottom,
 -  tagClearDrawer,
@@ -31877,7 +31905,7 @@ index 5f5b448c..cdc5c906 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,102 +126,48 @@ export function HoleMap({
+@@ -130,102 +125,48 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -31994,7 +32022,7 @@ index 5f5b448c..cdc5c906 100644
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,162 +194,19 @@ export function HoleMap({
+@@ -252,162 +193,19 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -32160,7 +32188,7 @@ index 5f5b448c..cdc5c906 100644
      if (ordered.length < 2) return null
      return {
        type: 'Feature' as const,
-@@ -417,7 +216,7 @@ export function HoleMap({
+@@ -417,7 +215,7 @@ export function HoleMap({
          coordinates: ordered.map(toCoord),
        },
      }
@@ -32169,7 +32197,7 @@ index 5f5b448c..cdc5c906 100644
  
    // Per-segment midpoint + distance for the small labels rendered along
    // the breadcrumb. Only segments between fully-resolved waypoint pairs
-@@ -448,7 +247,7 @@ export function HoleMap({
+@@ -448,7 +246,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -32178,7 +32206,7 @@ index 5f5b448c..cdc5c906 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +260,38 @@ export function HoleMap({
+@@ -461,7 +259,38 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -32218,7 +32246,7 @@ index 5f5b448c..cdc5c906 100644
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,28 +350,26 @@ export function HoleMap({
+@@ -520,28 +349,26 @@ export function HoleMap({
        onPlacePin?.(c)
        return
      }
@@ -32253,7 +32281,7 @@ index 5f5b448c..cdc5c906 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,68 +378,45 @@ export function HoleMap({
+@@ -550,68 +377,45 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -32265,8 +32293,8 @@ index 5f5b448c..cdc5c906 100644
            scaleBarEnabled={false}
 -          logoPosition={ornamentsTop ? { top: 8, left: 8 } : undefined}
 -          attributionPosition={ornamentsTop ? { top: 8, right: 8 } : undefined}
-+          logoPosition={ornamentsTop ? { top: 8, left: 8 } : { bottom: 8, left: 8 }}
-+          attributionPosition={ornamentsTop ? { top: 8, right: 8 } : { bottom: 8, left: 96 }}
++          logoPosition={{ top: 8, left: 8 }}
++          attributionPosition={{ top: 8, left: 96 }}
            onPress={handleTap}
            onDidFinishLoadingStyle={() => setStyleLoaded(true)}
            onDidFinishLoadingMap={onMapLoaded}
@@ -32344,7 +32372,7 @@ index 5f5b448c..cdc5c906 100644
  
            {/* Bearing intentionally not enabled — drives the magnetometer
                continuously, which costs ~2-4 %/hr over a 4-hour round, and
-@@ -635,163 +440,73 @@ export function HoleMap({
+@@ -635,163 +439,73 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -32546,7 +32574,7 @@ index 5f5b448c..cdc5c906 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -825,16 +540,16 @@ export function HoleMap({
+@@ -825,16 +539,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -32567,7 +32595,7 @@ index 5f5b448c..cdc5c906 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,29 +557,38 @@ export function HoleMap({
+@@ -842,33 +556,40 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -32578,10 +32606,10 @@ index 5f5b448c..cdc5c906 100644
 +        {/* On the way to the next hole the map takes no touches: a tap would land on neither. */}
 +        {trails.length > 1 && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onStartShouldSetResponder={() => true} />}
 +        {imagery.credit && (
-+          // Both firms' terms: name them on the map. Beside the Mapbox logo.
++          // Both firms' terms: name them on the map. Under the Mapbox logo, clear of the flag.
 +          <Text
 +            pointerEvents="none"
-+            style={[{ position: 'absolute', fontSize: 10, color: '#fff', opacity: 0.8 }, ornamentsTop ? { top: 13, left: 104, right: 44 } : { bottom: 12, left: 132, right: 12 }]}
++            style={{ position: 'absolute', top: 35, left: 10, width: 130, fontSize: 10, color: '#fff', opacity: 0.8 }}
 +          >
 +            {imagery.credit}
 +          </Text>
@@ -32598,8 +32626,8 @@ index 5f5b448c..cdc5c906 100644
 +          hidden={isPinMode || trails.length > 1}
            avoid={wayfinderAvoid}
 -          plates={aimPlate ? [aimPlate] : []}
+-          ornamentsTop={ornamentsTop}
 +          plates={NO_PLATES}
-           ornamentsTop={ornamentsTop}
            unit={unit}
            tags={mapTags}
          />
@@ -32614,7 +32642,11 @@ index 5f5b448c..cdc5c906 100644
            size={mapSize}
            pin={roundPin ?? pin ?? null}
            lefty={lefty}
-@@ -912,7 +636,7 @@ function PaperPuck() {
+-          ornamentsTop={ornamentsTop}
+         />
+         <HoldBall ref={holdBall} />
+       </View>
+@@ -912,7 +633,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -32624,7 +32656,7 @@ index 5f5b448c..cdc5c906 100644
      </>
    )
 diff --git a/apps/mobile/components/round/HoleMap.types.ts b/apps/mobile/components/round/HoleMap.types.ts
-index e8f548ee..f21af8a5 100644
+index e8f548ee..84720cdd 100644
 --- a/apps/mobile/components/round/HoleMap.types.ts
 +++ b/apps/mobile/components/round/HoleMap.types.ts
 @@ -1,7 +1,6 @@
@@ -32678,7 +32710,7 @@ index e8f548ee..f21af8a5 100644
    /**
     * Previously-logged shot start positions, in shot order. Rendered as
     * small amber waypoints with a line connecting consecutive points
-@@ -76,47 +54,21 @@ export interface HoleMapProps {
+@@ -76,47 +54,18 @@ export interface HoleMapProps {
     * The map itself stays mounted across the whole round — see #264.
     */
    holeNumber: number
@@ -32693,9 +32725,9 @@ index e8f548ee..f21af8a5 100644
 -  /** Live round is in PUTTING. `phase` stays PLACE_BALL there, so the camera
 -   *  needs this to frame the putt when "On the green" moves the ball. */
 -  putting?: boolean
-   /** The map runs under the caller's bottom dock (live round): pin the Mapbox
-    *  logo + attribution to the top so they stay visible (Mapbox terms). */
-   ornamentsTop?: boolean
+-  /** The map runs under the caller's bottom dock (live round): pin the Mapbox
+-   *  logo + attribution to the top so they stay visible (Mapbox terms). */
+-  ornamentsTop?: boolean
 -  /** dp from the map bottom the caller's dock covers; leg tags stay above it. */
 -  tagClearBottom?: number
 -  /** dp from the map bottom the keys on the aim plate's side cover (#1468):
@@ -32728,7 +32760,7 @@ index e8f548ee..f21af8a5 100644
    /**
     * Whether to mount the Mapbox LocationPuck. The puck owns its own
     * native GPS subscription that bypasses expo-location, and setting
-@@ -134,9 +86,6 @@ export interface HoleMapProps {
+@@ -134,9 +83,6 @@ export interface HoleMapProps {
     * reposition, but stray taps while reviewing don't move it (#593).
     */
    tapToPlaceBall?: boolean
@@ -32738,7 +32770,7 @@ index e8f548ee..f21af8a5 100644
    /**
     * When set, the camera flies here whenever the point changes — independent
     * of `center`/GPS/phase, so it can't be fought by the auto-center-on-GPS
-@@ -151,24 +100,18 @@ export interface HoleMapProps {
+@@ -151,24 +97,18 @@ export interface HoleMapProps {
    /** Frame the whole hole, first point at the bottom (past round: tee →
     *  pin). Re-frames when the points change (hole change). */
    fitHole?: [LatLng, LatLng] | null
@@ -32769,7 +32801,7 @@ index e8f548ee..f21af8a5 100644
    /** Fires on every camera frame (screen-space overlays re-project). */
    onCameraChanged?: () => void
    /** The map's first full load (style and visible tiles). */
-@@ -191,7 +134,7 @@ export type { PlateSide }
+@@ -191,7 +131,7 @@ export type { PlateSide }
  
  export interface PastCrumbs {
    /** Every placed shot start except the selected one (that's `ball`). */
@@ -32792,7 +32824,7 @@ index 2e1076ba..12ef0761 100644
          }}
        >
 diff --git a/apps/mobile/components/round/HoleReviewSheet.tsx b/apps/mobile/components/round/HoleReviewSheet.tsx
-index 6529bdcb..a02a411c 100644
+index 6529bdcb..01e34bd9 100644
 --- a/apps/mobile/components/round/HoleReviewSheet.tsx
 +++ b/apps/mobile/components/round/HoleReviewSheet.tsx
 @@ -27,8 +27,9 @@ import {
@@ -32806,7 +32838,15 @@ index 6529bdcb..a02a411c 100644
    horizontalBreakFromAim,
    isPuttEntry,
    lieSlopeLabel,
-@@ -75,6 +76,7 @@ import {
+@@ -54,7 +55,6 @@ import {
+   type ReviewedShotRow,
+ } from '@oga/core'
+ import { GreenDiagram } from './GreenDiagram'
+-import { HoleGreenStimp } from './StimpField'
+ import { ConfirmDialog } from '../ui/ConfirmDialog'
+ import { useUnits } from '../../hooks/useUnits'
+ import { useUserBag } from '../../hooks/useUserBag'
+@@ -75,6 +75,7 @@ import {
  import { Icon } from '../paper/icons'
  import { GolfMark } from '../paper/GolfMark'
  import { FONT_CAP, GAP, P, R } from '../paper/tokens'
@@ -32814,7 +32854,20 @@ index 6529bdcb..a02a411c 100644
  
  export interface HoleReviewSheetProps {
    visible: boolean
-@@ -124,9 +126,9 @@ const BREAK_SLOPE_OPTIONS: Opt<BreakDirectionVertical>[] = [
+@@ -100,12 +101,6 @@ export interface HoleReviewSheetProps {
+   /** Live round: the last putt's "Made it" switched off means the hole isn't
+    *  done. Resolves false when it couldn't, and the switch stays a plain edit. */
+   onUnhole?: (shotId: string) => Promise<boolean>
+-  /** This green (#1873): the hole's own stimp, saved as it's typed. */
+-  green: {
+-    holeScore: { id: string; round_id: string; green_stimp: number | null }
+-    courseStimp: number | null
+-    onSaved: (v: number | null) => void
+-  } | null
+ }
+ 
+ type EditableRow = ReviewedShotRow & { _shotId: string | undefined }
+@@ -124,9 +119,9 @@ const BREAK_SLOPE_OPTIONS: Opt<BreakDirectionVertical>[] = [
  
  export function HoleReviewSheet({
    visible,
@@ -32826,25 +32879,32 @@ index 6529bdcb..a02a411c 100644
    initialRows,
    saving,
    onSave,
-@@ -137,6 +139,7 @@ export function HoleReviewSheet({
-   green,
+@@ -134,9 +129,9 @@ export function HoleReviewSheet({
+   shotIds,
+   onDeleteShot,
+   onUnhole,
+-  green,
  }: HoleReviewSheetProps): JSX.Element | null {
    const insets = useSafeAreaInsets()
 +  const units = useUnits()
    const [rows, setRows] = useState<EditableRow[]>([])
    // Score / putts / penalties are editable tickers. Score and putts pre-fill
    // from the placed shots (shot count, to be checked when the last isn't a
-@@ -155,6 +158,9 @@ export function HoleReviewSheet({
-   // bumps `greenRefusals` (shake, focus, read out: StimpInput, #1896).
-   const [greenBad, setGreenBad] = useState(false)
-   const [greenRefusals, setGreenRefusals] = useState(0)
+@@ -151,10 +146,9 @@ export function HoleReviewSheet({
+   const unchecked = reviewScoreUnchecked(rows, scoreSetByHand)
+   // A score that is unchecked or can't be saved is never named (#1897).
+   const named = reviewNamedScore(score, rows, scoreSetByHand)
+-  // This green holds a value that isn't a stimp; each Save refused over it
+-  // bumps `greenRefusals` (shake, focus, read out: StimpInput, #1896).
+-  const [greenBad, setGreenBad] = useState(false)
+-  const [greenRefusals, setGreenRefusals] = useState(0)
 +  // Opens short: the score, the shots and the way on. Edit shows the rest, as
 +  // does a score that needs checking.
 +  const [full, setFull] = useState(false)
    const win = useWindowDimensions()
    const stackTickers = tickersStack(win.width, win.fontScale)
    // Which putt row (by shotNumber) has the on-demand aimer open, if any. The
-@@ -189,11 +195,15 @@ export function HoleReviewSheet({
+@@ -189,19 +183,22 @@ export function HoleReviewSheet({
    // During render, not in an effect: the sheet's first frame shows the seeded
    // score, so the headline and numbers don't roll over from 0 as it opens.
    const [hydratedHole, setHydratedHole] = useState<number | null>(null)
@@ -32862,15 +32922,16 @@ index 6529bdcb..a02a411c 100644
      setRows(next.map((r, i) => ({ ...r, _shotId: ids[i] })))
      // The caller marks a live OB on its row (shotResult 'ob'), so the seed
      // counts its stroke; without it Save would persist the struck count back
-@@ -202,6 +212,7 @@ export function HoleReviewSheet({
+     // over the live chip's bump (#839).
+     setTally(seedReviewTally(next))
      setScoreSetByHand(false)
-     setGreenBad(false)
-     setGreenRefusals(0)
+-    setGreenBad(false)
+-    setGreenRefusals(0)
 +    setFull(next.length === 0 || reviewScoreUnchecked(next, false) || scoreBelowShots(seedReviewTally(next).score, next.length))
    }
    // A holed birdie or better is marked once, as the sheet opens; a par is not.
    // Only on a made putt: a last putt that missed still seeds the shot count.
-@@ -242,6 +253,15 @@ export function HoleReviewSheet({
+@@ -242,6 +239,15 @@ export function HoleReviewSheet({
  
    if (!visible && !mounted) return null
  
@@ -32886,7 +32947,7 @@ index 6529bdcb..a02a411c 100644
    const setRow = (idx: number, nextRow: ReviewedShotRow) => {
      // Transition-driven, so a hand-set ticker is kept (#839, #1039).
      const prevRow = rows[idx]
-@@ -304,13 +324,31 @@ export function HoleReviewSheet({
+@@ -304,13 +310,31 @@ export function HoleReviewSheet({
        <Animated.View
          accessibilityElementsHidden={aimingShot != null}
          importantForAccessibility={aimingShot != null ? 'no-hide-descendants' : 'auto'}
@@ -32920,7 +32981,7 @@ index 6529bdcb..a02a411c 100644
            borderTopLeftRadius: R,
            borderTopRightRadius: R,
            paddingBottom: insets.bottom,
-@@ -356,6 +394,7 @@ export function HoleReviewSheet({
+@@ -356,6 +380,7 @@ export function HoleReviewSheet({
          <View style={{ flexDirection: 'row', gap: GAP, paddingTop: 4, paddingHorizontal: 22, paddingBottom: 14 }}>
            <Ticker
              label="Score"
@@ -32928,8 +32989,25 @@ index 6529bdcb..a02a411c 100644
              value={score}
              onChange={(n) => {
                setScoreSetByHand(true)
-@@ -415,7 +454,7 @@ export function HoleReviewSheet({
+@@ -375,7 +400,7 @@ export function HoleReviewSheet({
+         </View>
+ 
+         <ScrollView
+-          // iOS: scroll a focused This green above the keyboard (Android pans).
++          // iOS: scroll a focused box above the keyboard (Android pans).
+           automaticallyAdjustKeyboardInsets
+           style={{ flex: 1, borderTopWidth: 1, borderColor: P.line }}
+           contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 14 }}
+@@ -407,15 +432,9 @@ export function HoleReviewSheet({
+               ))}
+             </>
            )}
+-          {green && (
+-            <View style={{ paddingTop: 18, gap: 8 }}>
+-              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 16 }]}>This green</Text>
+-              <HoleGreenStimp key={green.holeScore.id} {...green} refusals={greenRefusals} onBad={setGreenBad} />
+-            </View>
+-          )}
          </ScrollView>
  
 -        <View style={{ paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: 1, borderColor: P.ink }}>
@@ -32937,7 +33015,19 @@ index 6529bdcb..a02a411c 100644
            {/* The server refuses a score below the hole's shot rows (0065), and
                the queued save would drop it unseen (#1894): say so here. */}
            {(belowShots || unchecked) && (
-@@ -450,6 +489,7 @@ export function HoleReviewSheet({
+@@ -434,11 +453,6 @@ export function HoleReviewSheet({
+             disabled={saving || rows.length === 0 || belowShots}
+             pressHaptic={false}
+             onPress={() => {
+-              // This green outside 5–16 refuses the save, as the shot editor does.
+-              if (green && greenBad) {
+-                setGreenRefusals((n) => n + 1)
+-                return
+-              }
+               haptic('confirm')
+               onSave(rows, tally)
+             }}
+@@ -450,6 +464,7 @@ export function HoleReviewSheet({
            </Key>
          </View>
        </PaperSurface>
@@ -32945,7 +33035,7 @@ index 6529bdcb..a02a411c 100644
        </Animated.View>
  
        {aimingShot != null &&
-@@ -480,6 +520,44 @@ export function HoleReviewSheet({
+@@ -480,6 +495,44 @@ export function HoleReviewSheet({
    )
  }
  
@@ -32990,7 +33080,7 @@ index 6529bdcb..a02a411c 100644
  // Whether the three plates are too narrow for [− value +] on one line (#1898):
  // the sheet is full width with 22 dp sides and GAP between plates; each plate
  // loses 10 dp to border + padding. The value gets room for two digits
-@@ -500,8 +578,11 @@ function Ticker({
+@@ -500,8 +553,11 @@ function Ticker({
    warn,
    mark,
    stacked,
@@ -33002,7 +33092,7 @@ index 6529bdcb..a02a411c 100644
    value: number
    onChange: (n: number) => void
    warn?: boolean
-@@ -539,7 +620,7 @@ function Ticker({
+@@ -539,7 +595,7 @@ function Ticker({
        {mark && midW > 0 ? mark(stacked ? Math.min(midW, 44) : midW) : null}
        <Swap value={value} dist={lastDir.current * 8} duration={140}>
          {(v) => (
@@ -33011,7 +33101,7 @@ index 6529bdcb..a02a411c 100644
          )}
        </Swap>
      </View>
-@@ -547,7 +628,7 @@ function Ticker({
+@@ -547,7 +603,7 @@ function Ticker({
    return (
      <PaperSurface
        fill={P.raised}
@@ -33020,7 +33110,7 @@ index 6529bdcb..a02a411c 100644
      >
        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 12, textAlign: 'center', paddingHorizontal: 8 }]}>{label}</Text>
        {stacked ? (
-@@ -658,10 +739,11 @@ function ShotRow({
+@@ -658,10 +714,11 @@ function ShotRow({
      for (const c of source) typeCounts.set(c.club_type, (typeCounts.get(c.club_type) ?? 0) + 1)
      const base = source.map((c) => ({
        value: c.club_type,
@@ -33034,7 +33124,7 @@ index 6529bdcb..a02a411c 100644
      }
      return base
    }, [bag, row.club])
-@@ -669,8 +751,8 @@ function ShotRow({
+@@ -669,8 +726,8 @@ function ShotRow({
    const [open, setOpen] = useState<'club' | 'lie' | 'slope' | 'result' | 'break' | 'length' | null>(null)
    const lengthFt = reviewedPuttLengthFt(row)
    const toggle = (f: NonNullable<typeof open>) => setOpen((o) => (o === f ? null : f))
@@ -33045,7 +33135,7 @@ index 6529bdcb..a02a411c 100644
    const slopeSet = row.lieSlopeForward != null || row.lieSlopeSide != null
    const result: ResultValue = {
      contact: row.contact ?? null,
-@@ -729,7 +811,7 @@ function ShotRow({
+@@ -729,7 +786,7 @@ function ShotRow({
        {isPutt ? (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -33054,7 +33144,7 @@ index 6529bdcb..a02a411c 100644
              <Chip
                label={row.puttLengthFt != null ? `Length ${toDisplayFt(row.puttLengthFt)}` : '+ length'}
                state={row.puttLengthFt != null ? 'set' : 'empty'}
-@@ -757,7 +839,7 @@ function ShotRow({
+@@ -757,7 +814,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -33063,7 +33153,7 @@ index 6529bdcb..a02a411c 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -816,7 +898,7 @@ function ShotRow({
+@@ -816,7 +873,7 @@ function ShotRow({
        ) : (
          <>
            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -33072,7 +33162,7 @@ index 6529bdcb..a02a411c 100644
              <Chip label={LIE_TYPE_LABELS[row.lieType]} state="set" onPress={() => toggle('lie')} />
              <Chip label={slopeSet ? slopeText : '+ slope'} state={slopeSet ? 'set' : 'empty'} onPress={() => toggle('slope')} />
              <Chip
-@@ -829,7 +911,7 @@ function ShotRow({
+@@ -829,7 +886,7 @@ function ShotRow({
              expand(
                <ClubPicker
                  clubs={clubOptions}
@@ -33081,7 +33171,7 @@ index 6529bdcb..a02a411c 100644
                  onChange={(v) => {
                    if (v) onChange({ ...row, club: v as Club })
                    setOpen(null)
-@@ -906,7 +988,7 @@ function AimerOverlay({
+@@ -906,7 +963,7 @@ function AimerOverlay({
        accessibilityViewIsModal
        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, paddingTop: insets.top }}
      >
@@ -33090,7 +33180,7 @@ index 6529bdcb..a02a411c 100644
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 26, lineHeight: 30 }]}>Aim & break</Text>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 13, marginTop: 2 }]}>Shot {stroke} · read the green</Text>
        </View>
-@@ -937,7 +1019,7 @@ function AimerOverlay({
+@@ -937,7 +994,7 @@ function AimerOverlay({
            }
          />
        </ScrollView>
@@ -34203,7 +34293,7 @@ index 2db83900..654c3c79 100644
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..1b9753da 100644
+index 38ea6a7f..ac9b6eef 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
 @@ -1,411 +1,328 @@
@@ -35031,7 +35121,7 @@ index 38ea6a7f..1b9753da 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +398,200 @@ export default function LiveRoundSession({
+@@ -567,319 +398,201 @@ export default function LiveRoundSession({
      )
    }
  
@@ -35317,7 +35407,10 @@ index 38ea6a7f..1b9753da 100644
 +                  style={[{ position: 'absolute', left: MARGIN, right: MARGIN, bottom: KEYS_BOTTOM, flexDirection: lefty ? 'row-reverse' : 'row', alignItems: 'flex-end', justifyContent: 'space-between' }, keysFade]}
 +                >
 +                  <View pointerEvents="box-none" style={{ gap: GAP, alignItems: lefty ? 'flex-end' : 'flex-start' }}>
-+                    {putting ? (
++                    {/* The green's own picture stays while putting. With no outline its
++                        key is a plain Move pin, so one is enough. */}
++                    {!putting || green.ring ? green.key : null}
++                    {putting && (
 +                      <Key
 +                        accessibilityLabel={pinPlacementOpen ? 'Cancel pin placement' : 'Move the pin'}
 +                        onPress={() => setPinPlacementOpen((o) => !o)}
@@ -35328,8 +35421,6 @@ index 38ea6a7f..1b9753da 100644
 +                        <Icon.pin size={20} />
 +                        <KeyText size={14} bold>Move pin</KeyText>
 +                      </Key>
-+                    ) : (
-+                      green.key
 +                    )}
 +                    {spot && !putting && !editMode && (
 +                      <ClubWheel
@@ -35537,7 +35628,7 @@ index 38ea6a7f..1b9753da 100644
        </View>
  
        <HoleModals
-@@ -915,7 +627,7 @@ export default function LiveRoundSession({
+@@ -915,7 +628,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -35546,7 +35637,7 @@ index 38ea6a7f..1b9753da 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +641,6 @@ export default function LiveRoundSession({
+@@ -929,11 +642,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -35558,7 +35649,7 @@ index 38ea6a7f..1b9753da 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +653,31 @@ export default function LiveRoundSession({
+@@ -946,24 +654,30 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -35581,7 +35672,6 @@ index 38ea6a7f..1b9753da 100644
          onDeleteShot={actions.deleteShot}
 -        onUnhole={isPastMode || finalState.isRevisitingPlayedHole ? undefined : actions.unholeLastPutt}
 -        green={data.currentHoleScore && { holeScore: data.currentHoleScore, courseStimp: data.round?.green_stimp ?? null, onSaved: (v) => data.setHoleScores((p) => p.map((h) => (h.id === data.currentHoleScore?.id ? { ...h, green_stimp: v } : h))) }}
-+        green={{ holeScore: data.currentHoleScore, courseStimp: data.round.green_stimp ?? null, onSaved: (v) => data.setHoleScores((p) => p.map((h) => (h.id === data.currentHoleScore?.id ? { ...h, green_stimp: v } : h))) }}
        />
 -
        {menuOpen && (
@@ -35606,10 +35696,10 @@ index 38ea6a7f..1b9753da 100644
    )
  }
 diff --git a/apps/mobile/components/round/Magnifier.tsx b/apps/mobile/components/round/Magnifier.tsx
-index 44ef0643..e3206085 100644
+index 44ef0643..df287169 100644
 --- a/apps/mobile/components/round/Magnifier.tsx
 +++ b/apps/mobile/components/round/Magnifier.tsx
-@@ -50,6 +50,8 @@ export const Magnifier = forwardRef<
+@@ -50,15 +50,15 @@ export const Magnifier = forwardRef<
      /** The aim step: false unmounts the loupe's map. */
      live: boolean
      map: RefObject<Mapbox.MapView | null>
@@ -35618,16 +35708,31 @@ index 44ef0643..e3206085 100644
      /** The main camera's heading (the hole runs up the screen). */
      heading: () => number
      size: { w: number; h: number } | null
-@@ -58,7 +60,7 @@ export const Magnifier = forwardRef<
-     /** Logo and attribution at the map's top corners (else bottom-left). */
-     ornamentsTop: boolean
+     pin: LatLng | null
+     lefty: boolean
+-    /** Logo and attribution at the map's top corners (else bottom-left). */
+-    ornamentsTop: boolean
    }
 ->(function Magnifier({ live, map, heading, size, pin, lefty, ornamentsTop }, ref) {
-+>(function Magnifier({ live, map, mapStyle, heading, size, pin, lefty, ornamentsTop }, ref) {
++>(function Magnifier({ live, map, mapStyle, heading, size, pin, lefty }, ref) {
    const [start, setStart] = useState<{ center: [number, number]; zoom: number; heading: number } | null>(null)
    const [ready, setReady] = useState(false)
    const [dragging, setDragging] = useState(false)
-@@ -160,7 +162,7 @@ export const Magnifier = forwardRef<
+@@ -74,12 +74,7 @@ export const Magnifier = forwardRef<
+ 
+   const keepOut = (finger: ScreenPt): ScreenBox[] => {
+     if (!size) return []
+-    const boxes: ScreenBox[] = ornamentsTop
+-      ? [
+-          { left: 0, top: 0, right: ORNAMENT_W, bottom: ORNAMENT_H },
+-          { left: size.w - INFO_W, top: 0, right: size.w, bottom: ORNAMENT_H },
+-        ]
+-      : [{ left: 0, top: size.h - ORNAMENT_H, right: ORNAMENT_W + INFO_W, bottom: size.h }]
++    const boxes: ScreenBox[] = [{ left: 0, top: 0, right: ORNAMENT_W + INFO_W, bottom: ORNAMENT_H }]
+     const p = pinPt.current
+     if (p) {
+       // The tag sits at the aim→pin midpoint, right of the line (left for lefty).
+@@ -160,7 +155,7 @@ export const Magnifier = forwardRef<
          height: LOUPE,
          borderRadius: R,
          borderWidth: 2,
@@ -35636,7 +35741,7 @@ index 44ef0643..e3206085 100644
          backgroundColor: P.chrome,
          overflow: 'hidden',
          opacity: dragging && ready ? 1 : 0,
-@@ -168,7 +170,7 @@ export const Magnifier = forwardRef<
+@@ -168,7 +163,7 @@ export const Magnifier = forwardRef<
      >
        <Mapbox.MapView
          style={{ flex: 1 }}
@@ -35646,10 +35751,38 @@ index 44ef0643..e3206085 100644
          surfaceView={false}
          scrollEnabled={false}
 diff --git a/apps/mobile/components/round/PastHoleShotsSheet.tsx b/apps/mobile/components/round/PastHoleShotsSheet.tsx
-index 85731cd6..8312a40f 100644
+index 85731cd6..81cb9b77 100644
 --- a/apps/mobile/components/round/PastHoleShotsSheet.tsx
 +++ b/apps/mobile/components/round/PastHoleShotsSheet.tsx
-@@ -103,7 +103,7 @@ type HoleGreen = Parameters<typeof HoleGreenStimp>[0]
+@@ -37,9 +37,6 @@ import {
+   type DistanceUnit,
+   type DraftShot,
+   type LieType,
+-  STIMP_DEFAULT,
+-  THIS_GREEN_CAPTION,
+-  THIS_GREEN_LABEL,
+ } from '@oga/core'
+ import type { Database } from '@oga/supabase'
+ import { supabase, userMessage } from '../../lib/supabase'
+@@ -60,7 +57,6 @@ import {
+ } from '../paper/Pickers'
+ import { Icon } from '../paper/icons'
+ import { GreenDiagram } from './GreenDiagram'
+-import { HoleGreenStimp, StimpInput, writeHoleGreenStimp } from './StimpField'
+ import { FONT_CAP, GAP, P, R } from '../paper/tokens'
+ 
+ type ShotRow = Database['public']['Tables']['shots']['Row']
+@@ -93,17 +89,14 @@ interface PastHoleShotsSheetProps {
+   onShotUpdated?: (shot: ShotRow) => void
+   /** The empty list's way to the Map tab on this hole (#1913). */
+   onPlaceOnMap: () => void
+-  /** This green (#1873), shown with a putt: the hole's own stimp. */
+-  green: HoleGreen | null
+ }
+ 
+-type HoleGreen = Parameters<typeof HoleGreenStimp>[0]
+ 
+ // Paper sheet chrome (#611 §19.6): chrome + grain, square top corners, one
  // ink top border. The scrim sits behind it in the Modal.
  const SHEET = {
    borderTopWidth: 1,
@@ -35658,7 +35791,101 @@ index 85731cd6..8312a40f 100644
    borderTopLeftRadius: R,
    borderTopRightRadius: R,
  } as const
-@@ -551,7 +551,7 @@ function EditShotSheet({
+@@ -118,7 +111,6 @@ export function PastHoleShotsSheet({
+   onClose,
+   onShotUpdated,
+   onPlaceOnMap,
+-  green,
+ }: PastHoleShotsSheetProps) {
+   const { bag } = useUserBag({ seedIfEmpty: false })
+   const clubs = bag.length > 0 ? bag : DEFAULT_BAG
+@@ -150,21 +142,8 @@ export function PastHoleShotsSheet({
+     shotId: string,
+     updates: ShotUpdate,
+     next?: ShotRow | null,
+-    greenStimp?: number | null,
+   ) {
+     setSaving(true)
+-    // This green goes with the shot's Save (Cancel drops it). First, so a
+-    // failure leaves the shot's edits unwritten too; a shot failure after it
+-    // leaves the stimp written.
+-    if (greenStimp !== undefined && green) {
+-      const { error } = await writeHoleGreenStimp(green.holeScore, greenStimp)
+-      if (error) {
+-        setSaving(false)
+-        Alert.alert("Could not save this green's stimp", userMessage(error))
+-        return
+-      }
+-      green.onSaved?.(greenStimp)
+-    }
+     const { data, error } = await supabase
+       .from('shots')
+       .update(updates)
+@@ -199,10 +178,10 @@ export function PastHoleShotsSheet({
+       {/* GHRootView required for the swipe-to-dismiss pan: RN Modal is a
+           separate native window on Android the app-root can't reach (#496). */}
+       <GestureHandlerRootView style={{ flex: 1 }}>
+-      {/* Padding lifts the whole bottom sheet (putt Length, This green, the
++      {/* Padding lifts the whole bottom sheet (putt Length, the
+           Save footer) above the keyboard. Android too: a Modal is its own
+           window, which the activity's pan never moves (the keyboard covered
+-          This green). The modal fills the screen from y=0, so the KAV's frame
++          typed boxes). The modal fills the screen from y=0, so the KAV's frame
+           matches the keyboard's screen coords. The sheet's own bottom inset
+           goes under the keyboard rather than leaving a gap above it. */}
+       <KeyboardAvoidingView
+@@ -230,9 +209,8 @@ export function PastHoleShotsSheet({
+             unit={unit}
+             clubs={clubs}
+             saving={saving}
+-            onSave={(updates, next, greenStimp) => handleSave(editingShot.id, updates, next, greenStimp)}
++            onSave={(updates, next) => handleSave(editingShot.id, updates, next)}
+             onClose={closeEditor}
+-            green={green}
+           />
+         ) : (
+           <Animated.View style={[{ maxHeight: '80%' }, cardStyle]}>
+@@ -381,9 +359,8 @@ interface EditShotSheetProps {
+   unit: DistanceUnit
+   clubs: readonly { club_type: string; name?: string | null; loft?: number | null }[]
+   saving: boolean
+-  onSave: (updates: ShotUpdate, next?: ShotRow | null, greenStimp?: number | null) => void
++  onSave: (updates: ShotUpdate, next?: ShotRow | null) => void
+   onClose: () => void
+-  green: HoleGreen | null
+ }
+ 
+ // Edit-shot sheet (#611 §19.6 as amended by §19.9): P2 grouped rockers for
+@@ -399,14 +376,9 @@ function EditShotSheet({
+   saving,
+   onSave,
+   onClose,
+-  green,
+ }: EditShotSheetProps) {
+   const insets = useSafeAreaInsets()
+   const stacked = useStackedLabels()
+-  // This green as typed: undefined = untouched; 'bad' = outside 5–16, which
+-  // refuses Save (and ‹ ›) until fixed. Each refusal bumps `greenRefusals`.
+-  const [greenDraft, setGreenDraft] = useState<number | null | undefined | 'bad'>(undefined)
+-  const [greenRefusals, setGreenRefusals] = useState(0)
+   const [draft, setDraft] = useState<DraftShot>(() => shotRowToDraft(shot))
+   const edit = (patch: Partial<DraftShot>) => setDraft((d) => ({ ...d, ...patch }))
+   const result: ResultValue = {
+@@ -449,12 +421,7 @@ function EditShotSheet({
+   const subtitle = [holeNumber != null ? `Hole ${holeNumber}` : null, toPin].filter(Boolean).join(' · ')
+ 
+   const buildUpdates = () => draftToShotUpdate(draft)
+-  const save = (next?: ShotRow | null) => {
+-    if (greenDraft !== 'bad') return onSave(buildUpdates(), next, greenDraft)
+-    // Only while the field shows (a putt); otherwise the bad entry is dropped.
+-    if (isPutt) setGreenRefusals((n) => n + 1)
+-    else onSave(buildUpdates(), next)
+-  }
++  const save = (next?: ShotRow | null) => onSave(buildUpdates(), next)
+ 
+   const { pan, cardStyle } = useSwipeToDismiss(onClose)
+   const scrollRef = useRef<ScrollView>(null)
+@@ -551,7 +518,7 @@ function EditShotSheet({
                          color: P.ink,
                          backgroundColor: P.raised,
                          borderWidth: 1,
@@ -35667,7 +35894,27 @@ index 85731cd6..8312a40f 100644
                          borderRadius: R,
                        },
                      ]}
-@@ -637,7 +637,7 @@ function EditShotSheet({
+@@ -573,19 +540,6 @@ function EditShotSheet({
+                 </PickerField>
+               )}
+ 
+-              {green && (
+-                <PickerField title="This green">
+-                  <StimpInput
+-                    accessibilityLabel={THIS_GREEN_LABEL}
+-                    caption={THIS_GREEN_CAPTION}
+-                    stored={green.holeScore.green_stimp}
+-                    prefill={green.courseStimp ?? STIMP_DEFAULT}
+-                    // After a touch, undefined means "not a stimp".
+-                    onChange={(v) => setGreenDraft(v === undefined ? 'bad' : v)}
+-                    refusals={greenRefusals}
+-                  />
+-                </PickerField>
+-              )}
+               <PickerField title="Break">
+                 <RockerRows label="Line" options={BREAK_LINE_OPTIONS} value={draft.breakDirectionHorizontal ?? null} onChange={(v) => edit({ breakDirectionHorizontal: v ?? undefined })} stacked={stacked} />
+                 <RockerRows label="Slope" options={BREAK_SLOPE_OPTIONS} value={draft.breakDirectionVertical ?? null} onChange={(v) => edit({ breakDirectionVertical: v ?? undefined })} stacked={stacked} />
+@@ -637,7 +591,7 @@ function EditShotSheet({
              paddingTop: 10,
              paddingBottom: insets.bottom + 10,
              borderTopWidth: 1,
@@ -36318,7 +36565,7 @@ index b41bd943..da4b4cce 100644
              </Text>
 diff --git a/apps/mobile/components/round/ShotEntry.tsx b/apps/mobile/components/round/ShotEntry.tsx
 new file mode 100644
-index 00000000..fd1b0085
+index 00000000..16839359
 --- /dev/null
 +++ b/apps/mobile/components/round/ShotEntry.tsx
 @@ -0,0 +1,149 @@
@@ -36449,10 +36696,7 @@ index 00000000..fd1b0085
 +        <Key accessibilityLabel="One foot longer" onPress={() => p.step(1)} faceStyle={{ width: 52, height: 48 }}><KeyText size={20}>+</KeyText></Key>
 +      </View>
 +      <View style={{ flexDirection: 'row', gap: GAP, alignItems: 'stretch' }}>
-+        {/* Two halves: a miss is as likely as a holed putt. */}
-+        <Key accessibilityLabel="Missed" disabled={!ready} style={{ flex: 1 }} faceStyle={{ minHeight: 52 }} onPress={p.miss}>
-+          <KeyText size={16} bold disabled={!ready}>Missed</KeyText>
-+        </Key>
++        {/* Missed sits where On the green was: the first putt usually misses. */}
 +        <Key
 +          accessibilityLabel="Holed"
 +          tone={ready ? 'primary' : undefined}
@@ -36467,23 +36711,319 @@ index 00000000..fd1b0085
 +        >
 +          <KeyText tone={ready ? 'primary' : undefined} size={16} bold disabled={!ready}>{saving ? 'Saving…' : 'Holed'}</KeyText>
 +        </Key>
++        <Key accessibilityLabel="Missed" disabled={!ready} style={{ flex: 1 }} faceStyle={{ minHeight: 52 }} onPress={p.miss}>
++          <KeyText size={16} bold disabled={!ready}>Missed</KeyText>
++        </Key>
 +      </View>
 +    </View>
 +  )
 +}
 diff --git a/apps/mobile/components/round/StimpField.tsx b/apps/mobile/components/round/StimpField.tsx
-index f6be6a2e..ca9b5731 100644
+deleted file mode 100644
+index f6be6a2e..00000000
 --- a/apps/mobile/components/round/StimpField.tsx
-+++ b/apps/mobile/components/round/StimpField.tsx
-@@ -229,7 +229,7 @@ export function RoundCourseStimp({
-   onSaved: (v: number | null) => void
- }) {
-   return (
++++ /dev/null
+@@ -1,300 +0,0 @@
+-// Stimp (#1873): the course stimp at round setup (RoundSetupStep) and in the
+-// round's details (round/[id]), and "This green" in the hole review sheets.
+-// Never in the live round. Its own file for round/[id]'s 1,000-line cap.
+-// Same control as web's StimpField: a typed number in feet.
+-import { useCallback, useEffect, useRef, useState } from 'react'
+-import { AccessibilityInfo, Alert, Text, TextInput, View } from 'react-native'
+-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
+-import { useFocusEffect } from 'expo-router'
+-import {
+-  COURSE_STIMP_CAPTION,
+-  COURSE_STIMP_LABEL,
+-  STIMP_DEFAULT,
+-  STIMP_RANGE_MESSAGE,
+-  THIS_GREEN_CAPTION,
+-  THIS_GREEN_LABEL,
+-  formatStimp,
+-  parseStimp,
+-} from '@oga/core'
+-import { updateHoleScore, updateRound } from '@oga/supabase'
+-import { supabase, userMessage } from '../../lib/supabase'
+-import { enqueueHoleScorePatch } from '../../lib/db'
+-import { syncPendingShots } from '../../lib/sync'
+-import { TYPE } from '../../lib/typography'
+-import { FONT_CAP, P, R } from '../paper/tokens'
+-
+-
+-// A typed stimp, prefilled with `stored ?? prefill`. Nothing reaches
+-// `onChange` until the player edits it, so an untouched prefill stores
+-// nothing. Then: a number or null (cleared) when it reads, undefined while it
+-// doesn't (out of 5–16: the inline message shows and nothing is saved).
+-// Each new `refusals` count (a Save the caller refused over it) shakes the
+-// box (Reduce Motion: still), focuses it and reads the message out.
+-export function StimpInput({
+-  accessibilityLabel,
+-  caption,
+-  stored,
+-  prefill,
+-  onChange,
+-  editable = true,
+-  refusals = 0,
+-  onFocusStart,
+-  onFocusEnd,
+-}: {
+-  accessibilityLabel: string
+-  caption: string
+-  stored: number | null
+-  prefill: number
+-  onChange: (v: number | null | undefined) => void
+-  editable?: boolean
+-  refusals?: number
+-  /** A touch on the box (before it takes focus) or its focus: the caller can move it clear of the keyboard first. */
+-  onFocusStart?: () => void
+-  onFocusEnd?: () => void
+-}) {
+-  const [text, setText] = useState(() => formatStimp(stored ?? prefill))
+-  const [touched, setTouched] = useState(false)
+-  const [bad, setBad] = useState(false)
+-  // Untouched, it follows what it shows (a round loaded after the sheet opened).
+-  useEffect(() => {
+-    if (!touched) setText(formatStimp(stored ?? prefill))
+-  }, [stored, prefill, touched])
+-
+-  const inputRef = useRef<TextInput>(null)
+-  const reduce = useReducedMotion()
+-  const shakeX = useSharedValue(0)
+-  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }))
+-  useEffect(() => {
+-    if (refusals === 0) return
+-    // A head-shake: 6 dp each way, settling, ~300 ms.
+-    if (!reduce) {
+-      const t = (to: number) => withTiming(to, { duration: 50 })
+-      shakeX.value = withSequence(t(-6), t(6), t(-5), t(5), t(-2), t(0))
+-    }
+-    inputRef.current?.focus()
+-    AccessibilityInfo.announceForAccessibility(STIMP_RANGE_MESSAGE)
+-  }, [refusals, reduce, shakeX])
+-
+-  // The caption (or the 5–16 message) sits above the box: Android pans the
+-  // window only far enough to show the box (#1698), and iOS scrolls the
+-  // caret into view, so a line under it sat behind the keyboard.
+-  return (
+-    <View style={{ gap: 6 }}>
+-      {bad ? (
+-        <Text maxFontSizeMultiplier={FONT_CAP} accessibilityLiveRegion="polite" style={[TYPE.body, { color: P.neg, fontSize: 12 }]}>
+-          {STIMP_RANGE_MESSAGE}
+-        </Text>
+-      ) : (
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12 }]}>
+-          {caption}
+-        </Text>
+-      )}
+-      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, shakeStyle]}>
+-        <TextInput
+-          ref={inputRef}
+-          value={text}
+-          onChangeText={(t) => {
+-            setText(t)
+-            setTouched(true)
+-            const r = parseStimp(t)
+-            setBad(!r.ok)
+-            onChange(r.ok ? r.value : undefined)
+-          }}
+-          editable={editable}
+-          onPressIn={onFocusStart}
+-          onFocus={onFocusStart}
+-          onBlur={onFocusEnd}
+-          keyboardType="decimal-pad"
+-          accessibilityLabel={accessibilityLabel}
+-          accessibilityHint={bad ? STIMP_RANGE_MESSAGE : undefined}
+-          maxLength={5}
+-          maxFontSizeMultiplier={FONT_CAP}
+-          style={[
+-            TYPE.serif,
+-            {
+-              width: 80,
+-              minHeight: 44,
+-              paddingHorizontal: 12,
+-              // Vertical padding, not just minHeight: Android pans to the
+-              // caret's line plus the padding under it, so this brings the
+-              // whole box above the keyboard.
+-              paddingVertical: 9,
+-              fontSize: 18,
+-              color: P.ink,
+-              backgroundColor: P.raised,
+-              borderWidth: bad ? 2 : 1,
+-              borderColor: bad ? P.neg : P.ink,
+-              borderRadius: R,
+-            },
+-          ]}
+-        />
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 14, color: P.ink }]}>ft</Text>
+-      </Animated.View>
+-    </View>
+-  )
+-}
+-
+-// A stimp that saves itself once typing stops, so a run of keystrokes is one
+-// write and can't land out of order. A failed save says why. Leaving (the
+-// sheet, the screen or the tab) sends a pending value at once. `onBad` hears
+-// whether the box holds a value that isn't a stimp, so a caller's Save can
+-// refuse it (`refusals`, as StimpInput).
+-function SavedStimp({
+-  accessibilityLabel,
+-  caption,
+-  stored,
+-  prefill,
+-  save,
+-  onSaved,
+-  failTitle,
+-  refusals,
+-  onBad,
+-}: {
+-  accessibilityLabel: string
+-  caption: string
+-  stored: number | null
+-  prefill: number
+-  save: (v: number | null) => Promise<{ error: unknown }>
+-  onSaved: (v: number | null) => void
+-  failTitle: string
+-  refusals?: number
+-  onBad?: (bad: boolean) => void
+-}) {
+-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+-  const pending = useRef<{ v: number | null } | null>(null)
+-  // Unmounted with the screen still up (a tab, a closed sheet): it still hears of the save.
+-  const latest = useRef({ save, onSaved, onBad })
+-  latest.current = { save, onSaved, onBad }
+-  // Leaving the screen drops a typed value that isn't a stimp (it was never
+-  // saved): back on the screen, the box shows the stored one again.
+-  const invalid = useRef(false)
+-  const [resets, setResets] = useState(0)
+-  useFocusEffect(
+-    useCallback(
+-      () => () => {
+-        if (!invalid.current) return
+-        invalid.current = false
+-        latest.current.onBad?.(false)
+-        setResets((n) => n + 1)
+-      },
+-      [],
+-    ),
+-  )
+-  useEffect(() => () => {
+-    if (timer.current) clearTimeout(timer.current)
+-    const p = pending.current
+-    if (!p) return
+-    const { save: s, onSaved: done } = latest.current
+-    void s(p.v).then(({ error }) => {
+-      if (!error) done(p.v)
+-    })
+-  }, [])
+-
+-  function change(next: number | null | undefined) {
+-    if (timer.current) clearTimeout(timer.current)
+-    invalid.current = next === undefined
+-    latest.current.onBad?.(next === undefined)
+-    // Not a stimp yet: nothing is saved.
+-    if (next === undefined) {
+-      pending.current = null
+-      return
+-    }
+-    pending.current = { v: next }
+-    timer.current = setTimeout(async () => {
+-      pending.current = null
+-      const { error } = await latest.current.save(next)
+-      if (error) {
+-        Alert.alert(failTitle, userMessage(error))
+-        return
+-      }
+-      latest.current.onSaved(next)
+-    }, 600)
+-  }
+-
+-  return (
+-    <StimpInput key={resets} accessibilityLabel={accessibilityLabel} caption={caption} stored={stored} prefill={prefill} onChange={change} refusals={refusals} />
+-  )
+-}
+-
+-// The round's details: rounds.green_stimp.
+-export function RoundCourseStimp({
+-  roundId,
+-  userId,
+-  value,
+-  onSaved,
+-}: {
+-  roundId: string
+-  userId: string
+-  value: number | null
+-  onSaved: (v: number | null) => void
+-}) {
+-  return (
 -    <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: P.ink, paddingTop: 10 }}>
-+    <View style={{ marginTop: 18, borderTopWidth: 1, borderColor: P.line, paddingTop: 10 }}>
-       <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 20, lineHeight: 26, color: P.ink, marginBottom: 10 }]}>Course stimp</Text>
-       <SavedStimp
-         accessibilityLabel={COURSE_STIMP_LABEL}
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 20, lineHeight: 26, color: P.ink, marginBottom: 10 }]}>Course stimp</Text>
+-      <SavedStimp
+-        accessibilityLabel={COURSE_STIMP_LABEL}
+-        caption={COURSE_STIMP_CAPTION}
+-        stored={value}
+-        prefill={STIMP_DEFAULT}
+-        save={async (v) => updateRound(supabase, roundId, { green_stimp: v }, userId)}
+-        onSaved={onSaved}
+-        failTitle="Could not save the course stimp"
+-      />
+-    </View>
+-  )
+-}
+-
+-type HoleScoreStimp = { id: string; round_id: string; green_stimp: number | null }
+-
+-/** Queues this green's stimp (hole_scores.green_stimp) like the hole's other edits, then syncs. */
+-export async function saveHoleGreenStimp(holeScore: HoleScoreStimp, v: number | null): Promise<{ error: unknown }> {
+-  try {
+-    await enqueueHoleScorePatch(holeScore, { green_stimp: v })
+-  } catch (error) {
+-    return { error }
+-  }
+-  syncPendingShots().catch(() => undefined)
+-  return { error: null }
+-}
+-
+-/**
+- * Writes this green's stimp straight to the server: the past-round shot
+- * editor. Its rounds are finished, and the queue drops a finished round's
+- * hole patches unsent (drainHoleScorePatches), so it can't queue (#1900).
+- */
+-export async function writeHoleGreenStimp(holeScore: HoleScoreStimp, v: number | null): Promise<{ error: unknown }> {
+-  const { error } = await updateHoleScore(supabase, holeScore.id, { green_stimp: v }, holeScore.round_id)
+-  return { error }
+-}
+-
+-// This green, saved as it's typed (the live hole review; the past-round shot
+-// editor saves it with the shot instead). Prefilled with the course stimp,
+-// else 10. The caller heads it "This green"; its Save refuses a value that
+-// isn't a stimp (`onBad`, `refusals`), as the shot editor's does (#1896).
+-export function HoleGreenStimp({
+-  holeScore,
+-  courseStimp,
+-  onSaved,
+-  refusals,
+-  onBad,
+-}: {
+-  holeScore: HoleScoreStimp
+-  courseStimp: number | null
+-  onSaved?: (v: number | null) => void
+-  refusals?: number
+-  onBad?: (bad: boolean) => void
+-}) {
+-  return (
+-    <SavedStimp
+-        accessibilityLabel={THIS_GREEN_LABEL}
+-        caption={THIS_GREEN_CAPTION}
+-        stored={holeScore.green_stimp}
+-        prefill={courseStimp ?? STIMP_DEFAULT}
+-        save={(v) => saveHoleGreenStimp(holeScore, v)}
+-        onSaved={(v) => onSaved?.(v)}
+-        failTitle="Could not save this green's stimp"
+-        refusals={refusals}
+-        onBad={onBad}
+-      />
+-  )
+-}
 diff --git a/apps/mobile/components/round/WindKey.tsx b/apps/mobile/components/round/WindKey.tsx
 index c3af45dc..26e54ae6 100644
 --- a/apps/mobile/components/round/WindKey.tsx
@@ -36811,7 +37351,7 @@ index 144fbf57..ccd45c12 100644
              {items.length} green{items.length > 1 ? 's' : ''} to fix
            </Text>
 diff --git a/apps/mobile/components/round/green/GreenView.tsx b/apps/mobile/components/round/green/GreenView.tsx
-index 86644845..b09305f8 100644
+index 86644845..bf2f10cd 100644
 --- a/apps/mobile/components/round/green/GreenView.tsx
 +++ b/apps/mobile/components/round/green/GreenView.tsx
 @@ -1,5 +1,5 @@
@@ -36831,6 +37371,15 @@ index 86644845..b09305f8 100644
    endPictures,
    firstPictures,
    switchPictures,
+@@ -48,7 +45,7 @@ import { Key, KeyText, Rocker } from '../../paper/Paper'
+ import { RollSwap } from '../../paper/RollSwap'
+ import { Primary } from '../../paper/Dock'
+ import { Icon } from '../../paper/icons'
+-import { MAP_KEY, P } from '../../paper/tokens'
++import { MAP_KEY, P, R } from '../../paper/tokens'
+ import { fitGreen, fitGreenWithBars, GreenDrawing, screenFrame, type ScreenFrame, type GreenMode } from './GreenDrawing'
+ import { keyColor, sendGreenReport, SLOPE_FULL_PCT, useGreenMaps, type PreparedGreen } from './greenData'
+ import { GreenMapLayers } from './GreenMapLayers'
 @@ -101,6 +98,8 @@ export function useGreenView(i: GreenViewInput): {
    close: () => void
    /** The course has green maps (a past round's rocker drops its Pin then). */
@@ -36876,6 +37425,24 @@ index 86644845..b09305f8 100644
        onPress={() => {
          haptic('press')
          openFromHere()
+@@ -355,7 +354,7 @@ function GreenKey({
+       style={{ paddingBottom: 3, width: KEY_W }}
+     >
+       {/* Only the ledge strip under the face: the see-through face must not show a solid block. */}
+-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 3 - MAP_KEY.ledge, height: MAP_KEY.ledge, backgroundColor: MAP_KEY.edge, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
++      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 3 - MAP_KEY.ledge, height: MAP_KEY.ledge, backgroundColor: MAP_KEY.edge, borderBottomLeftRadius: R, borderBottomRightRadius: R }} />
+       <View
+         style={{
+           height: 100,
+@@ -364,7 +363,7 @@ function GreenKey({
+           paddingBottom: 4,
+           borderWidth: StyleSheet.hairlineWidth,
+           borderColor: MAP_KEY.edge,
+-          borderRadius: 3,
++          borderRadius: R,
+           overflow: 'hidden',
+           backgroundColor: down ? MAP_KEY.pressed : MAP_KEY.face,
+           transform: [{ translateY: down ? 3 : 0 }],
 @@ -388,7 +387,7 @@ function GreenKey({
            {/* The trailing space keeps Android from clipping the italic's last figure. */}
            {sheet ? `${Math.round(sheet.onPaces)} on · ${Math.round(sheet.sidePaces)} ${sheet.side === 'left' ? 'L' : 'R'} ` : 'Set pin '}
@@ -39650,6 +40217,51 @@ index afc480e3..3474d86a 100644
 -
 -  return cameraRef
  }
+diff --git a/apps/mobile/components/round/hooks/useWayfinder.ts b/apps/mobile/components/round/hooks/useWayfinder.ts
+index 0f4ed9ca..71af27f1 100644
+--- a/apps/mobile/components/round/hooks/useWayfinder.ts
++++ b/apps/mobile/components/round/hooks/useWayfinder.ts
+@@ -80,7 +80,6 @@ export function useWayfinder({
+   hidden,
+   avoid,
+   plates,
+-  ornamentsTop,
+   unit,
+   tags: tagStore,
+ }: {
+@@ -99,7 +98,6 @@ export function useWayfinder({
+    *  the arrow keeps off them while the map moves. */
+   plates: MapPlate[]
+   /** The Mapbox logo and attribution sit in the map's top corners. */
+-  ornamentsTop: boolean
+   unit: DistanceUnit
+   /** The bunker tags this places alongside the arrow (core greenOverlays). */
+   tags?: MapTags
+@@ -166,13 +164,8 @@ export function useWayfinder({
+     if (bottom == null || !cam || !mapSize) return null
+     const floor = mapSize.h - bottom.clear
+     const columns = (bottom.columns ?? []).map((c) => ({ left: c.left, top: floor - c.above, right: c.right, bottom: floor }))
+-    // The logo (about 92 × 24) and the attribution button, 8 in from the corners.
+-    const ornaments = ornamentsTop
+-      ? [
+-          { left: 8, top: 8, right: 100, bottom: 32 },
+-          { left: mapSize.w - 36, top: 8, right: mapSize.w - 8, bottom: 36 },
+-        ]
+-      : []
++    // The logo (about 92 × 24) and the attribution button beside it, top left.
++    const ornaments = [{ left: 8, top: 8, right: 124, bottom: 36 }]
+     // Each plate where it is drawn now and where it is springing to.
+     const pinned = plates.flatMap((t, i) => {
+       const [ax, ay] = viewPoint(t.at, cam)
+@@ -201,7 +194,7 @@ export function useWayfinder({
+       avoid: [...avoid, ...pinned, ...columns, ...ornaments],
+       unit,
+     }, tags.map((t) => tagBox(viewPoint(t.at, cam), t.side, t.size)))
+-  }, [bottom?.clear, bottom?.columns, cam, mapSize, hidden, ball?.lat, ball?.lng, pin?.lat, pin?.lng, avoidKey, platesKey, ornamentsTop, unit, tags, drawn])
++  }, [bottom?.clear, bottom?.columns, cam, mapSize, hidden, ball?.lat, ball?.lng, pin?.lat, pin?.lng, avoidKey, platesKey, unit, tags, drawn])
+   useEffect(() => {
+     // Remembered once committed: a render React throws away never moves it.
+     if (placed) from.current = placed.wayfinder?.theta
 diff --git a/apps/mobile/components/round/markers/AimGhost.tsx b/apps/mobile/components/round/markers/AimGhost.tsx
 deleted file mode 100644
 index 228dac15..00000000
@@ -41563,6 +42175,35 @@ index 00000000..9387424f
 +    </View>
 +  )
 +}
+diff --git a/apps/mobile/components/round/new/AddRoundHead.tsx b/apps/mobile/components/round/new/AddRoundHead.tsx
+new file mode 100644
+index 00000000..25ad72a5
+--- /dev/null
++++ b/apps/mobile/components/round/new/AddRoundHead.tsx
+@@ -0,0 +1,23 @@
++import { Text, View } from 'react-native'
++import { FONT_CAP, P } from '../../paper/tokens'
++import { PressableTouch } from '../../ui/PressableTouch'
++import { TYPE } from '../../../lib/typography'
++import { META } from './styles'
++
++/** "Add a round", with the way out of it at any point. */
++export function AddRoundHead({ onCancel, disabled }: { onCancel: () => void; disabled?: boolean }) {
++  return (
++    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: -12, marginBottom: 2 }}>
++      <Text maxFontSizeMultiplier={FONT_CAP} style={META}>Add a round</Text>
++      <PressableTouch
++        accessibilityRole="button"
++        accessibilityLabel="Cancel adding a round"
++        disabled={disabled}
++        onPress={onCancel}
++        style={{ minHeight: 44, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
++      >
++        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 17, color: P.forest }]}>Cancel</Text>
++      </PressableTouch>
++    </View>
++  )
++}
 diff --git a/apps/mobile/components/round/new/CourseResultRow.tsx b/apps/mobile/components/round/new/CourseResultRow.tsx
 index d223cdbd..259b7c02 100644
 --- a/apps/mobile/components/round/new/CourseResultRow.tsx
@@ -41817,22 +42458,27 @@ index b89ab328..2e404964 100644
              disabled={busy || !name.trim()}
              style={{ flex: 2 }}
 diff --git a/apps/mobile/components/round/new/RoundSetupStep.tsx b/apps/mobile/components/round/new/RoundSetupStep.tsx
-index f93be5b1..5943bb68 100644
+index f93be5b1..89c586a1 100644
 --- a/apps/mobile/components/round/new/RoundSetupStep.tsx
 +++ b/apps/mobile/components/round/new/RoundSetupStep.tsx
-@@ -4,23 +4,18 @@ import { PressableTouch } from '../../ui/PressableTouch'
+@@ -1,33 +1,23 @@
+-import { useEffect, useRef, useState } from 'react'
+-import { Keyboard, Platform, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native'
++import { useEffect, useState } from 'react'
++import { ScrollView, Text, View } from 'react-native'
+ import { PressableTouch } from '../../ui/PressableTouch'
  import { useSafeAreaInsets } from 'react-native-safe-area-context'
  import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
  import {
 -  CAPTURE_MODES,
 -  CAPTURE_MODE_LABELS,
-   HOLE_COUNT_KEYS,
-   MAX_ROUND_HOLES,
+-  HOLE_COUNT_KEYS,
+-  MAX_ROUND_HOLES,
    calendarMonthCells,
    formatPlayedDate,
    guessHoleCount,
 -  isFinishedRound,
-   isRoundHoleCount,
+-  isRoundHoleCount,
    parseLocalDate,
    todayLocalDate,
 -  type CaptureMode,
@@ -41842,9 +42488,17 @@ index f93be5b1..5943bb68 100644
  import { TYPE } from '../../../lib/typography'
 -import { getCached } from '../../../lib/screenCache'
  import { TeePicker } from '../RoundTeeSelector'
- import { COURSE_STIMP_CAPTION, COURSE_STIMP_LABEL, STIMP_DEFAULT } from '@oga/core'
- import { StimpInput } from '../StimpField'
-@@ -36,23 +31,17 @@ import { META, inputStyle } from './styles'
+-import { COURSE_STIMP_CAPTION, COURSE_STIMP_LABEL, STIMP_DEFAULT } from '@oga/core'
+-import { StimpInput } from '../StimpField'
+ import { Key, KeyText } from '../../paper/Paper'
+ import { SectionHead } from '../../paper/Section'
+ import { FONT_CAP, P } from '../../paper/tokens'
+-import { META, inputStyle } from './styles'
++import { AddRoundHead } from './AddRoundHead'
+ 
+ // Setup step shown after a course is resolved but before the round is
+ // created — mirrors web's NewRoundPage where the tee is an up-front field.
+@@ -36,69 +26,31 @@ import { META, inputStyle } from './styles'
  export function RoundSetupStep({
    courseId,
    courseName,
@@ -41852,6 +42506,7 @@ index f93be5b1..5943bb68 100644
 -  initialCapture,
    busy,
    onBack,
++  onCancel,
    onStart,
  }: {
    courseId: string
@@ -41861,26 +42516,40 @@ index f93be5b1..5943bb68 100644
 -  initialCapture?: CaptureMode
    busy: boolean
    onBack: () => void
++  /** Out of adding a round altogether, to Home. */
++  onCancel: () => void
    onStart: (
      courseTeeId: string | null,
      teeColor: string | null,
 -    captureMode: CaptureMode,
      holeCount: number,
-     greenStimp: number | null,
+-    greenStimp: number | null,
      playedAt: string,
-@@ -63,7 +52,7 @@ export function RoundSetupStep({
+   ) => void
+ }) {
+   const insets = useSafeAreaInsets()
+   const [teeId, setTeeId] = useState<string | null>(null)
    const [teeColor, setTeeColor] = useState<string | null>(null)
-   // Optional (#1873); null until the player changes the prefilled 10.
-   const [greenStimp, setGreenStimp] = useState<number | null>(null)
+-  // Optional (#1873); null until the player changes the prefilled 10.
+-  const [greenStimp, setGreenStimp] = useState<number | null>(null)
 -  // The day played (#1912); a live round is today.
 +  // The day played (#1912): today until it's changed.
    const [playedAt, setPlayedAt] = useState(todayLocalDate)
-   // Android pans the whole window to show a focused box the keyboard would
-   // cover, which pushed this header under the status bar (#1915). So the
-@@ -80,19 +69,6 @@ export function RoundSetupStep({
-     const f = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: stimpY.current, animated: false }))
-     return () => cancelAnimationFrame(f)
-   }, [lifts])
+-  // Android pans the whole window to show a focused box the keyboard would
+-  // cover, which pushed this header under the status bar (#1915). So the
+-  // stimp box is scrolled up clear of the keyboard as it's touched: the touch
+-  // comes before the focus, so the window has nothing left to pan. The bottom
+-  // room lets the scroll go that far; it goes when the box lets go of focus.
+-  const scrollRef = useRef<ScrollView>(null)
+-  const stimpY = useRef(0)
+-  const [lifts, setLifts] = useState(0)
+-  const [lifted, setLifted] = useState(false)
+-  const { height: windowHeight } = useWindowDimensions()
+-  useEffect(() => {
+-    if (lifts === 0) return
+-    const f = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: stimpY.current, animated: false }))
+-    return () => cancelAnimationFrame(f)
+-  }, [lifts])
 -  // #1054: a player's first live round opens on "Just track my round" (live
 -  // shot tracking was what made new players quit early), and the round after
 -  // their first finished one nudges toward shot patterns. Read from Home's
@@ -41894,22 +42563,46 @@ index f93be5b1..5943bb68 100644
 -    initialCapture ?? (finishedRounds === 0 ? 'just_track' : 'track_patterns'),
 -  )
 -
-   // The round stores how many holes it plays (#727), as on web: the row
-   // starts on a guess from the holes on file and the tee's par, and the
-   // player can change it. Other opens a field for any count from 1 to 18.
-@@ -135,7 +111,7 @@ export function RoundSetupStep({
+-  // The round stores how many holes it plays (#727), as on web: the row
+-  // starts on a guess from the holes on file and the tee's par, and the
+-  // player can change it. Other opens a field for any count from 1 to 18.
++  // The round stores how many holes it plays (#727): however many the course has.
+   const [course, setCourse] = useState<{ holeNumbers: number[]; tees: { id: string; par: number | null }[] } | null>(null)
+-  const [holeChoice, setHoleChoice] = useState<number | null>(null)
+-  const [otherHoles, setOtherHoles] = useState<string | null>(null)
+   useEffect(() => {
+     let active = true
+     ;(async () => {
+@@ -119,11 +71,8 @@ export function RoundSetupStep({
+     }
+   }, [courseId])
+   const teePar = course ? (course.tees.find((t) => t.id === teeId) ?? course.tees[0])?.par : null
+-  const guessedHoles = guessHoleCount(teePar, course?.holeNumbers ?? [])
+-  const holeCount = otherHoles != null ? Number(otherHoles) : (holeChoice ?? guessedHoles)
+-  const onKey = otherHoles == null && (HOLE_COUNT_KEYS as readonly number[]).includes(holeCount)
+-  const holesValid = otherHoles == null || (otherHoles !== '' && isRoundHoleCount(holeCount))
+-  const startDisabled = busy || !course || !holesValid
++  const holeCount = guessHoleCount(teePar, course?.holeNumbers ?? [])
++  const startDisabled = busy || !course
+ 
+   return (
+     <View
+@@ -134,9 +83,7 @@ export function RoundSetupStep({
+         paddingHorizontal: 18,
        }}
      >
-       <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={{ ...META, marginBottom: 6 }}>
 -        {mode === 'past' ? 'Log past round' : 'Start live round'}
-+        Add a round
-       </Text>
+-      </Text>
++      <AddRoundHead onCancel={onCancel} disabled={busy} />
        <Text
          maxFontSizeMultiplier={FONT_CAP}
-@@ -150,43 +126,7 @@ export function RoundSetupStep({
+         style={[TYPE.serif, {
+@@ -149,117 +96,8 @@ export function RoundSetupStep({
+       </Text>
  
        <View style={{ flex: 1 }}>
-       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: lifted ? windowHeight / 2 : 18 }}>
+-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: lifted ? windowHeight / 2 : 18 }}>
 -        {mode === 'live' && (
 -          <View style={{ marginBottom: 22 }}>
 -            <SectionHead title="How do you want to track it?" />
@@ -41947,11 +42640,85 @@ index f93be5b1..5943bb68 100644
 -        )}
 -
 -        {mode === 'past' && <PlayedDateField value={playedAt} onChange={setPlayedAt} disabled={busy} />}
+-
+-        <SectionHead title="Holes" />
+-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
+-          {HOLE_COUNT_KEYS.map((n) => (
+-            <Key
+-              key={n}
+-              accessibilityLabel={`${n} holes`}
+-              latched={onKey && holeCount === n}
+-              disabled={!course}
+-              onPress={() => {
+-                Keyboard.dismiss()
+-                setOtherHoles(null)
+-                setHoleChoice(n)
+-              }}
+-              faceStyle={{ minHeight: 44, minWidth: 48, paddingHorizontal: 12 }}
+-            >
+-              <KeyText size={14} bold={onKey && holeCount === n} disabled={!course}>
+-                {n}
+-              </KeyText>
+-            </Key>
+-          ))}
+-          <Key
+-            accessibilityLabel="Other number of holes"
+-            latched={!onKey}
+-            disabled={!course}
+-            onPress={() => setOtherHoles((t) => t ?? '')}
+-            faceStyle={{ minHeight: 44, paddingHorizontal: 14 }}
+-          >
+-            <KeyText size={14} bold={!onKey} disabled={!course}>
+-              Other
+-            </KeyText>
+-          </Key>
+-          {otherHoles != null && (
+-            <TextInput
+-              value={otherHoles}
+-              onChangeText={(t) => setOtherHoles(t.replace(/[^0-9]/g, '').slice(0, 2))}
+-              keyboardType="number-pad"
+-              autoFocus
+-              accessibilityLabel="Number of holes"
+-              placeholder={`1–${MAX_ROUND_HOLES}`}
+-              placeholderTextColor={P.inkDim}
+-              maxFontSizeMultiplier={FONT_CAP}
+-              style={[inputStyle, { width: 72, minHeight: 44, paddingVertical: 8, textAlign: 'center' }]}
+-            />
+-          )}
+-        </View>
+-        {!holesValid && (
+-          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12, marginTop: -14, marginBottom: 18 }]}>
+-            A whole number from 1 to {MAX_ROUND_HOLES}.
+-          </Text>
+-        )}
+-
+-        <View onLayout={(e) => (stimpY.current = e.nativeEvent.layout.y)}>
+-          <SectionHead title="Course stimp" />
+-        </View>
+-        <View style={{ marginBottom: 22 }}>
+-          {/* Untouched or out of range, the round starts without one. */}
+-          <StimpInput
+-            accessibilityLabel={COURSE_STIMP_LABEL}
+-            caption={COURSE_STIMP_CAPTION}
+-            stored={null}
+-            prefill={STIMP_DEFAULT}
+-            onChange={(v) => setGreenStimp(v ?? null)}
+-            editable={!busy}
+-            // Once per focus: a tap's touch already scrolled, so its focus doesn't again.
+-            onFocusStart={Platform.OS === 'android' ? () => {
+-              if (lifted) return
+-              setLifted(true)
+-              setLifts((n) => n + 1)
+-            } : undefined}
+-            onFocusEnd={() => setLifted(false)}
+-          />
+-        </View>
++      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 18 }}>
 +        <PlayedDateField value={playedAt} onChange={setPlayedAt} disabled={busy} />
  
-         <SectionHead title="Holes" />
-         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
-@@ -297,7 +237,7 @@ export function RoundSetupStep({
+         <SectionHead title="Tee played" style={{ marginBottom: 4 }} />
+         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12, marginBottom: 12 }]}>
+@@ -297,7 +135,7 @@ export function RoundSetupStep({
            paddingVertical: 14,
            paddingBottom: insets.bottom + 14,
            borderTopWidth: 1,
@@ -41960,14 +42727,14 @@ index f93be5b1..5943bb68 100644
            marginHorizontal: -18,
            paddingHorizontal: 18,
          }}
-@@ -307,14 +247,14 @@ export function RoundSetupStep({
+@@ -307,14 +145,14 @@ export function RoundSetupStep({
          </Key>
          <Key
            tone="primary"
 -          accessibilityLabel={busy ? 'Starting…' : mode === 'past' ? 'Log round →' : 'Start round →'}
 -          onPress={() => onStart(teeId, teeColor, captureMode, holeCount, greenStimp, mode === 'past' ? playedAt : todayLocalDate())}
 +          accessibilityLabel={busy ? 'Starting…' : 'Start →'}
-+          onPress={() => onStart(teeId, teeColor, holeCount, greenStimp, playedAt)}
++          onPress={() => onStart(teeId, teeColor, holeCount, playedAt)}
            disabled={startDisabled}
            style={{ flex: 2 }}
            faceStyle={{ minHeight: 48 }}
