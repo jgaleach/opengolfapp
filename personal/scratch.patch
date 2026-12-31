@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index b28a197e..a20985e9 100644
+index b28a197e..659ed77b 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -1,5 +1,5 @@
@@ -40,7 +40,7 @@ index b28a197e..a20985e9 100644
    },
    // `appVersion`, NOT `fingerprint`. The fingerprint policy makes EAS recompute
    // a native fingerprint on its build servers ("Configure expo-updates" phase),
-@@ -82,13 +92,13 @@ const config: ExpoConfig = {
+@@ -82,13 +92,15 @@ const config: ExpoConfig = {
    // Splash is configured via the expo-splash-screen plugin below (SDK 53
    // deprecates the top-level `splash` key). See the plugins array.
    ios: {
@@ -49,6 +49,8 @@ index b28a197e..a20985e9 100644
 -    bundleIdentifier: 'golf.oga.app',
 +    // This app's own, signed with a free Apple ID.
 +    bundleIdentifier: process.env.OGA_BUNDLE_ID ?? 'com.jgaleach.ogascratch',
++    // A new number for every build, so iOS sees that the app (and its icon) changed.
++    buildNumber: process.env.GITHUB_RUN_NUMBER ?? '1',
      // Sign in with Apple entitlement (#859). Requires BOTH this flag (injects
      // com.apple.developer.applesignin) AND the 'expo-apple-authentication'
      // plugin below — neither alone is sufficient.
@@ -58,7 +60,7 @@ index b28a197e..a20985e9 100644
      // iOS app-icon variants (#499). SDK 52+ accepts an object form; light is
      // the standard "o." mark, dark drops the paper background for iOS dark
      // appearance, tinted is the monochrome grayscale Apple recolors. All three
-@@ -112,7 +122,7 @@ const config: ExpoConfig = {
+@@ -112,7 +124,7 @@ const config: ExpoConfig = {
        // default usage strings can't re-add a permission we never use — Apple
        // rejects declaring permissions you don't request.
        NSLocationWhenInUseUsageDescription:
@@ -67,7 +69,7 @@ index b28a197e..a20985e9 100644
        // No proprietary encryption beyond standard TLS/Keychain. false skips
        // Apple's export-compliance prompt on every TestFlight upload.
        ITSAppUsesNonExemptEncryption: false,
-@@ -121,13 +131,13 @@ const config: ExpoConfig = {
+@@ -121,13 +133,13 @@ const config: ExpoConfig = {
        // imported, but declaring them upfront prevents an App Review
        // rejection if either is added without a config bump.
        NSCameraUsageDescription:
@@ -84,7 +86,7 @@ index b28a197e..a20985e9 100644
      },
      // App Privacy Manifest (required for App Store uploads since May 2024).
      // Hand-placing a PrivacyInfo.xcprivacy is futile here — CNG regenerates
-@@ -248,25 +258,24 @@ const config: ExpoConfig = {
+@@ -248,25 +260,24 @@ const config: ExpoConfig = {
      ],
      'expo-font',
      'expo-secure-store',
@@ -113,7 +115,7 @@ index b28a197e..a20985e9 100644
          // SDK 52+ Android renders the splash image as a centred icon (Android-12
          // SplashScreen API). Keep the prior full-screen `contain` rendering so
          // this migration is visually identical — adopting the centred-icon model
-@@ -288,4 +297,4 @@ const config: ExpoConfig = {
+@@ -288,4 +299,4 @@ const config: ExpoConfig = {
    },
  }
  
@@ -27696,7 +27698,7 @@ index 00000000..e582d732
 +  )
 +}
 diff --git a/apps/mobile/components/paper/Paper.tsx b/apps/mobile/components/paper/Paper.tsx
-index f12b20da..1008d50b 100644
+index f12b20da..6eba5f56 100644
 --- a/apps/mobile/components/paper/Paper.tsx
 +++ b/apps/mobile/components/paper/Paper.tsx
 @@ -1,7 +1,6 @@
@@ -27708,8 +27710,11 @@ index f12b20da..1008d50b 100644
    Pressable,
    StyleSheet,
    Text,
-@@ -16,8 +15,6 @@ import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion,
+@@ -14,10 +13,9 @@ import {
+ } from 'react-native'
+ import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
  import { TYPE } from '../../lib/typography'
++import { GLASS_TINT, Glass, HAS_GLASS } from '../ui/Glass'
  import { FONT_CAP, LEDGE, MAP_FONT_CAP, MAP_KEY, P, R, scaledLine } from './tokens'
  
 -const GRAIN = require('../../assets/grain.png')
@@ -27717,7 +27722,7 @@ index f12b20da..1008d50b 100644
  // Opaque paper (chrome / raised) with the 128 px grain tile. Never on glass:
  // over imagery the grain reads as dirt (§1).
  export function PaperSurface({
-@@ -28,11 +25,6 @@ export function PaperSurface({
+@@ -28,11 +26,6 @@ export function PaperSurface({
  }: ViewProps & { fill?: string }) {
    return (
      <View {...rest} style={[{ backgroundColor: fill }, style]}>
@@ -27729,7 +27734,13 @@ index f12b20da..1008d50b 100644
        {children}
      </View>
    )
-@@ -73,9 +65,9 @@ export function HardShadow({
+@@ -70,12 +63,15 @@ export function HardShadow({
+   )
+ }
+ 
++// A key's own colour over real glass: none, then a green wash while held.
++const GLASS_FACE = { up: 'rgba(30,123,60,0)', down: 'rgba(30,123,60,0.16)' } as const
++
  type Tone = 'raised' | 'primary' | 'danger'
  
  const TONES: Record<Tone, { face: string; pressed: string; edge: string; shade: string }> = {
@@ -27742,7 +27753,7 @@ index f12b20da..1008d50b 100644
  }
  
  export interface KeyProps {
-@@ -139,9 +131,7 @@ export function Key({
+@@ -139,12 +135,11 @@ export function Key({
    glass = false,
    children,
  }: KeyProps) {
@@ -27750,9 +27761,24 @@ index f12b20da..1008d50b 100644
    const t = TONES[tone]
 -  const down = pressed || latched || disabled
    const edgeColor = disabled ? P.ink35 : glass && !latched ? MAP_KEY.edge : edge ?? t.edge
-   const face = glass ? MAP_KEY.face : t.face
-   const facePressed = glass ? MAP_KEY.pressed : t.pressed
-@@ -190,12 +180,10 @@ export function Key({
+-  const face = glass ? MAP_KEY.face : t.face
+-  const facePressed = glass ? MAP_KEY.pressed : t.pressed
++  const real = glass && HAS_GLASS
++  const face = real ? GLASS_FACE.up : glass ? MAP_KEY.face : t.face
++  const facePressed = real ? GLASS_FACE.down : glass ? MAP_KEY.pressed : t.pressed
+   // Motion (§15): press-in sinks 3 dp in 40 ms (out-quad), release rises in
+   // 110 ms (out-cubic); the face colour swaps at once. A latch sinks in
+   // 120 ms (out-cubic) and darkens over 75 ms; unlatching rises in 90 ms.
+@@ -177,7 +172,7 @@ export function Key({
+   }, [latched, disabled, sink, tint, reduceMotion])
+   const faceMotion = useAnimatedStyle(() => ({
+     transform: [{ translateY: sink.value * LEDGE }],
+-    backgroundColor: disabled ? (glass ? MAP_KEY.face : P.chrome) : interpolateColor(tint.value, [0, 1], [face, facePressed]),
++    backgroundColor: disabled ? (glass ? face : P.chrome) : interpolateColor(tint.value, [0, 1], [face, facePressed]),
+   }))
+   return (
+     <Pressable
+@@ -190,12 +185,10 @@ export function Key({
        onLongPress={onLongPress}
        onPressIn={() => {
          if (pressHaptic) haptic('press')
@@ -27765,7 +27791,7 @@ index f12b20da..1008d50b 100644
          onRelease?.()
          if (latchedRef.current) return
          tint.value = 0
-@@ -205,39 +193,13 @@ export function Key({
+@@ -205,39 +198,13 @@ export function Key({
        pressRetentionOffset={pressRetentionOffset}
        style={[{ paddingBottom: LEDGE }, style]}
      >
@@ -27802,12 +27828,12 @@ index f12b20da..1008d50b 100644
              borderRadius: R,
 -            borderWidth: latched ? 2 : glass ? StyleSheet.hairlineWidth : borderWidth,
 -            borderColor: edgeColor,
-+            borderWidth: latched ? 2 : tone !== 'raised' ? 0 : glass ? StyleSheet.hairlineWidth : borderWidth,
++            borderWidth: latched ? 2 : tone !== 'raised' ? 0 : real ? 0 : glass ? StyleSheet.hairlineWidth : borderWidth,
 +            borderColor: latched ? P.forest : disabled ? P.line : edgeColor,
              alignItems: 'center',
              justifyContent: 'center',
              overflow: 'hidden',
-@@ -246,11 +208,6 @@ export function Key({
+@@ -246,11 +213,7 @@ export function Key({
            faceMotion,
          ]}
        >
@@ -27816,10 +27842,11 @@ index f12b20da..1008d50b 100644
 -            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: t.shade }}
 -          />
 -        )}
++        {real && <Glass radius={Number(StyleSheet.flatten(faceStyle)?.borderRadius ?? R)} tint={GLASS_TINT.map} />}
          {children}
        </Animated.View>
      </Pressable>
-@@ -291,7 +248,7 @@ export function KeyText({
+@@ -291,7 +254,7 @@ export function KeyText({
            fontSize: size,
            lineHeight: scaledLine(size, 1.15, fit ? MAP_FONT_CAP : FONT_CAP),
            textAlign: 'center',
@@ -27828,7 +27855,7 @@ index f12b20da..1008d50b 100644
          },
          style,
        ]}
-@@ -322,7 +279,7 @@ export function Rocker<T extends string>({
+@@ -322,7 +285,7 @@ export function Rocker<T extends string>({
    height = 44,
    fontSize = 14,
    iconBeside = false,
@@ -27837,7 +27864,7 @@ index f12b20da..1008d50b 100644
    style,
  }: {
    options: RockerOption<T>[]
-@@ -333,9 +290,8 @@ export function Rocker<T extends string>({
+@@ -333,9 +296,8 @@ export function Rocker<T extends string>({
    fontSize?: number
    /** Glyph left of the label instead of above it. */
    iconBeside?: boolean
@@ -27849,7 +27876,7 @@ index f12b20da..1008d50b 100644
    style?: StyleProp<ViewStyle>
  }) {
    return (
-@@ -343,11 +299,11 @@ export function Rocker<T extends string>({
+@@ -343,11 +305,11 @@ export function Rocker<T extends string>({
        style={[
          {
            flexDirection: 'row',
@@ -27865,7 +27892,7 @@ index f12b20da..1008d50b 100644
          },
          style,
        ]}
-@@ -374,34 +330,16 @@ export function Rocker<T extends string>({
+@@ -374,34 +336,16 @@ export function Rocker<T extends string>({
                alignItems: 'center',
                justifyContent: 'center',
                gap: iconBeside ? 5 : 1,
@@ -37025,10 +37052,10 @@ index f6be6a2e..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/round/WindKey.tsx b/apps/mobile/components/round/WindKey.tsx
-index c3af45dc..26e54ae6 100644
+index c3af45dc..20cb4c70 100644
 --- a/apps/mobile/components/round/WindKey.tsx
 +++ b/apps/mobile/components/round/WindKey.tsx
-@@ -5,7 +5,7 @@
+@@ -5,9 +5,10 @@
  // ("plays like" is not ours to say). Open-Meteo's terms ask for its credit.
  import { Text, View } from 'react-native'
  import { MaterialCommunityIcons } from '@expo/vector-icons'
@@ -37036,8 +37063,11 @@ index c3af45dc..26e54ae6 100644
 +import { weatherText, windArrowDeg, windGustText, windSpeedText, type DistanceUnit, type WindHour } from '@oga/core'
  import { TYPE } from '../../lib/typography'
  import { MAP_FONT_CAP, MAP_KEY, P, R } from '../paper/tokens'
++import { GLASS_TINT, Glass, HAS_GLASS } from '../ui/Glass'
  
-@@ -16,12 +16,13 @@ const BOX = RING + CHIP // room for the N to ride the rim inside the glass
+ const RING = 28
+ const CHIP = 11
+@@ -16,12 +17,13 @@ const BOX = RING + CHIP // room for the N to ride the rim inside the glass
  export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: number; unit: DistanceUnit }) {
    const speed = windSpeedText(wind.speedKmh, unit)
    const gust = windGustText(wind, unit)
@@ -37052,7 +37082,18 @@ index c3af45dc..26e54ae6 100644
        style={{ alignItems: 'flex-end' }}
      >
        <View
-@@ -40,6 +41,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
+@@ -32,14 +34,16 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
+           paddingLeft: 7,
+           paddingRight: 1,
+           borderRadius: R,
+-          backgroundColor: MAP_KEY.face,
+-          borderWidth: 0.75,
++          backgroundColor: HAS_GLASS ? 'transparent' : MAP_KEY.face,
++          borderWidth: HAS_GLASS ? 0 : 0.75,
+           borderColor: MAP_KEY.edge,
+         }}
+       >
++        <Glass radius={R} tint={GLASS_TINT.map} />
          <View>
            <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.bodyBold, { fontSize: 12, color: P.ink }]}>{speed}</Text>
            {gust && <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.body, { fontSize: 10, color: P.inkDim }]}>gusts {gust.split(' ')[0]}</Text>}
@@ -37060,7 +37101,7 @@ index c3af45dc..26e54ae6 100644
          </View>
          <View style={{ width: BOX, height: BOX, alignItems: 'center', justifyContent: 'center' }}>
            <View style={{ width: RING, height: RING, borderRadius: RING / 2, borderWidth: 0.75, borderColor: P.inkDim, alignItems: 'center', justifyContent: 'center' }}>
-@@ -65,7 +67,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
+@@ -65,7 +69,7 @@ export function WindKey({ wind, heading, unit }: { wind: WindHour; heading: numb
          </View>
        </View>
        {/* Open-Meteo's wording, folded to the chip's width */}
@@ -37351,7 +37392,7 @@ index 144fbf57..ccd45c12 100644
              {items.length} green{items.length > 1 ? 's' : ''} to fix
            </Text>
 diff --git a/apps/mobile/components/round/green/GreenView.tsx b/apps/mobile/components/round/green/GreenView.tsx
-index 86644845..bf2f10cd 100644
+index 86644845..423db295 100644
 --- a/apps/mobile/components/round/green/GreenView.tsx
 +++ b/apps/mobile/components/round/green/GreenView.tsx
 @@ -1,5 +1,5 @@
@@ -37371,16 +37412,17 @@ index 86644845..bf2f10cd 100644
    endPictures,
    firstPictures,
    switchPictures,
-@@ -48,7 +45,7 @@ import { Key, KeyText, Rocker } from '../../paper/Paper'
+@@ -48,7 +45,8 @@ import { Key, KeyText, Rocker } from '../../paper/Paper'
  import { RollSwap } from '../../paper/RollSwap'
  import { Primary } from '../../paper/Dock'
  import { Icon } from '../../paper/icons'
 -import { MAP_KEY, P } from '../../paper/tokens'
 +import { MAP_KEY, P, R } from '../../paper/tokens'
++import { GLASS_TINT, Glass, HAS_GLASS } from '../../ui/Glass'
  import { fitGreen, fitGreenWithBars, GreenDrawing, screenFrame, type ScreenFrame, type GreenMode } from './GreenDrawing'
  import { keyColor, sendGreenReport, SLOPE_FULL_PCT, useGreenMaps, type PreparedGreen } from './greenData'
  import { GreenMapLayers } from './GreenMapLayers'
-@@ -101,6 +98,8 @@ export function useGreenView(i: GreenViewInput): {
+@@ -101,6 +99,8 @@ export function useGreenView(i: GreenViewInput): {
    close: () => void
    /** The course has green maps (a past round's rocker drops its Pin then). */
    hasGreens: boolean
@@ -37389,7 +37431,7 @@ index 86644845..bf2f10cd 100644
  } {
    const { loaded, greens, saveMine } = useGreenMaps(i.courseId, i.holes, i.holeNumber, i.userId, i.offline)
    const greenId = i.hole ? i.hole.loop_of ?? i.hole.id : null
-@@ -278,7 +277,7 @@ export function useGreenView(i: GreenViewInput): {
+@@ -278,7 +278,7 @@ export function useGreenView(i: GreenViewInput): {
        </>
      ) : null
  
@@ -37398,7 +37440,7 @@ index 86644845..bf2f10cd 100644
  }
  
  // ---------- the key ----------
-@@ -315,7 +314,7 @@ function GreenKey({
+@@ -315,7 +315,7 @@ function GreenKey({
      return (
        <View ref={ref} collapsable={false}>
          <Key
@@ -37407,7 +37449,7 @@ index 86644845..bf2f10cd 100644
            onPress={() => {
              haptic(pinPlacementOpen ? 'toggleOff' : 'toggleOn')
              if (pinPlacementOpen) onCancelPinPlacement()
-@@ -329,7 +328,7 @@ function GreenKey({
+@@ -329,7 +329,7 @@ function GreenKey({
          >
            <Icon.pin size={20} />
            <KeyText size={11} bold={pinPlacementOpen}>
@@ -37416,7 +37458,7 @@ index 86644845..bf2f10cd 100644
            </KeyText>
          </Key>
        </View>
-@@ -345,7 +344,7 @@ function GreenKey({
+@@ -345,7 +345,7 @@ function GreenKey({
        ref={ref}
        collapsable={false}
        accessibilityRole="button"
@@ -37425,7 +37467,7 @@ index 86644845..bf2f10cd 100644
        onPress={() => {
          haptic('press')
          openFromHere()
-@@ -355,7 +354,7 @@ function GreenKey({
+@@ -355,21 +355,22 @@ function GreenKey({
        style={{ paddingBottom: 3, width: KEY_W }}
      >
        {/* Only the ledge strip under the face: the see-through face must not show a solid block. */}
@@ -37434,16 +37476,25 @@ index 86644845..bf2f10cd 100644
        <View
          style={{
            height: 100,
-@@ -364,7 +363,7 @@ function GreenKey({
+           alignItems: 'center',
+           justifyContent: 'flex-end',
            paddingBottom: 4,
-           borderWidth: StyleSheet.hairlineWidth,
+-          borderWidth: StyleSheet.hairlineWidth,
++          borderWidth: HAS_GLASS ? 0 : StyleSheet.hairlineWidth,
            borderColor: MAP_KEY.edge,
 -          borderRadius: 3,
 +          borderRadius: R,
            overflow: 'hidden',
-           backgroundColor: down ? MAP_KEY.pressed : MAP_KEY.face,
+-          backgroundColor: down ? MAP_KEY.pressed : MAP_KEY.face,
++          backgroundColor: HAS_GLASS ? (down ? 'rgba(30,123,60,0.16)' : 'transparent') : down ? MAP_KEY.pressed : MAP_KEY.face,
            transform: [{ translateY: down ? 3 : 0 }],
-@@ -388,7 +387,7 @@ function GreenKey({
+         }}
+       >
++        <Glass radius={R} tint={GLASS_TINT.map} />
+         <GreenDrawing
+           green={green}
+           frame={drawn}
+@@ -388,7 +389,7 @@ function GreenKey({
            {/* The trailing space keeps Android from clipping the italic's last figure. */}
            {sheet ? `${Math.round(sheet.onPaces)} on · ${Math.round(sheet.sidePaces)} ${sheet.side === 'left' ? 'L' : 'R'} ` : 'Set pin '}
          </Text>
@@ -37452,7 +37503,7 @@ index 86644845..bf2f10cd 100644
        </View>
      </Pressable>
    )
-@@ -508,7 +507,7 @@ function GreenDetail(p: {
+@@ -508,7 +509,7 @@ function GreenDetail(p: {
          <>
            <Animated.View style={[{ position: 'absolute', left: panel.x, top: panel.y, width: panel.w, height: panel.h }, panelStyle]}>
              <View style={{ position: 'absolute', left: 3, top: 3, right: -3, bottom: -3, backgroundColor: P.ink, borderRadius: 3 }} />
@@ -37461,7 +37512,7 @@ index 86644845..bf2f10cd 100644
            </Animated.View>
            {noOutline || !p.green || !p.frame ? (
              <NoOutline panel={panel} style={controlsStyle} loading={!p.loaded} onClose={p.onClose} onStartPinPlacement={p.onStartPinPlacement} />
-@@ -733,11 +732,6 @@ function Detail(
+@@ -733,11 +734,6 @@ function Detail(
          <>
            <Text style={[TYPE.body, { fontSize: 15, color: P.ink, marginTop: 8 }]}>{noMapHead}</Text>
            <Small style={{ marginTop: 3, fontSize: 13 }}>{noMapLine}</Small>
@@ -37473,7 +37524,7 @@ index 86644845..bf2f10cd 100644
            {/* Our check hid the heat map: the fix is one button here (#1504). */}
            {green.lidar === 'none' && green.gridNote && !green.mine && (
              <View style={{ flexDirection: 'row', marginTop: 10 }}>
-@@ -924,7 +918,7 @@ function Check({ label, on, onChange }: { label: string; on: boolean; onChange:
+@@ -924,7 +920,7 @@ function Check({ label, on, onChange }: { label: string; on: boolean; onChange:
        }}
        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30 }}
      >
@@ -37482,7 +37533,7 @@ index 86644845..bf2f10cd 100644
          {on && (
            <Svg width={14} height={14}>
              <Polyline points="2,7 6,11 12,3" fill="none" stroke={P.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-@@ -943,16 +937,16 @@ function PictureKey({ mode, reliefCm, unit }: { mode: GreenMode; reliefCm: numbe
+@@ -943,16 +939,16 @@ function PictureKey({ mode, reliefCm, unit }: { mode: GreenMode; reliefCm: numbe
    if (mode === 'slope') {
      return (
        <View
@@ -41777,10 +41828,10 @@ index a925439d..00000000
 -}
 diff --git a/apps/mobile/components/round/new/AddCourse.tsx b/apps/mobile/components/round/new/AddCourse.tsx
 new file mode 100644
-index 00000000..9387424f
+index 00000000..96abbfc2
 --- /dev/null
 +++ b/apps/mobile/components/round/new/AddCourse.tsx
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,405 @@
 +import { useEffect, useRef, useState } from 'react'
 +import { ActivityIndicator, Linking, ScrollView, Text, TextInput, View } from 'react-native'
 +import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -42077,6 +42128,17 @@ index 00000000..9387424f
 +      <Text maxFontSizeMultiplier={FONT_CAP} style={[SMALL, { marginBottom: 14, color: plan.guessed ? P.neg : P.inkDim }]}>
 +        {`Pars from ${plan.from}. ${plan.guessed ? 'Check every one against your card.' : 'Check them against your card.'} Tap a par to change it.`}
 +      </Text>
++      {/* Said first: under 18 rows of holes it was easy to miss. */}
++      {plan.tees.length === 0 ? (
++        <View style={[CARD, { paddingVertical: 12 }]}>
++          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.bodyBold, { color: P.ink, fontSize: 15, marginBottom: 2 }]}>No tees found</Text>
++          <Text maxFontSizeMultiplier={FONT_CAP} style={SMALL}>
++            {plan.notes.some((n) => /limit is used up/.test(n))
++              ? "Today's scorecard lookups are used up. Come back tomorrow for the tees, ratings and stroke indexes. If you add the course now, search for it again then and tap Update."
++              : 'There is no scorecard with tees for this course. You can add your tee on the next page.'}
++          </Text>
++        </View>
++      ) : null}
 +      <View style={CARD}>
 +        <View style={{ flexDirection: 'row', paddingVertical: 8 }}>
 +          {['Hole', 'Par', 'Index', 'Yards'].map((t) => (
@@ -44510,12 +44572,37 @@ index 2ac39157..4d0f4c7e 100644
          >
            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 24, lineHeight: 29 }]}>{title}</Text>
            {message ? (
+diff --git a/apps/mobile/components/ui/Glass.tsx b/apps/mobile/components/ui/Glass.tsx
+new file mode 100644
+index 00000000..4d5a9d4c
+--- /dev/null
++++ b/apps/mobile/components/ui/Glass.tsx
+@@ -0,0 +1,19 @@
++import { StyleSheet, type ViewProps } from 'react-native'
++import { requireNativeView, requireOptionalNativeModule } from 'expo'
++
++const native = requireOptionalNativeModule<{ available: boolean }>('OgaGlass')
++
++/** Whether this phone has Apple's Liquid Glass (iOS 26). Without it the
++ *  controls keep their plain white faces. */
++export const HAS_GLASS = native?.available === true
++
++const GlassView = HAS_GLASS ? requireNativeView<ViewProps & { radius: number; tint?: string }>('OgaGlass') : null
++
++/** White in the glass, so dark labels read on any background: more over the
++ *  map, where the phone is out in the sun. */
++export const GLASS_TINT = { bar: 'rgba(255,255,255,0.35)', map: 'rgba(255,255,255,0.55)' } as const
++
++/** The glass itself: put it first inside a see-through control. */
++export function Glass({ radius, tint = GLASS_TINT.bar }: { radius: number; tint?: string }) {
++  return GlassView ? <GlassView pointerEvents="none" style={StyleSheet.absoluteFill} radius={radius} tint={tint} /> : null
++}
 diff --git a/apps/mobile/components/ui/Menu.tsx b/apps/mobile/components/ui/Menu.tsx
 new file mode 100644
-index 00000000..c525746e
+index 00000000..83251d25
 --- /dev/null
 +++ b/apps/mobile/components/ui/Menu.tsx
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,83 @@
 +import { useRef, useState, type ReactNode } from 'react'
 +import { Modal, Pressable, Text, View, useWindowDimensions } from 'react-native'
 +import Svg, { Path } from 'react-native-svg'
@@ -44523,6 +44610,7 @@ index 00000000..c525746e
 +import { haptic } from '../../lib/haptics'
 +import { TYPE } from '../../lib/typography'
 +import { FONT_CAP, P } from '../paper/tokens'
++import { GLASS_TINT, Glass, HAS_GLASS } from './Glass'
 +
 +export interface MenuItem {
 +  label: string
@@ -44557,7 +44645,8 @@ index 00000000..c525746e
 +      <Modal visible={at != null} transparent animationType="none" onRequestClose={() => setAt(null)}>
 +        <Pressable accessibilityLabel="Close the menu" onPress={() => setAt(null)} style={{ flex: 1 }}>
 +          {at && (
-+            <View style={{ position: 'absolute', left: at.x, top: at.y, width: WIDTH, borderRadius: 16, backgroundColor: P.raised, boxShadow: '0 6px 30px rgba(0,0,0,0.20)' }}>
++            <View style={{ position: 'absolute', left: at.x, top: at.y, width: WIDTH, borderRadius: 22, ...(HAS_GLASS ? {} : { backgroundColor: P.raised, boxShadow: '0 6px 30px rgba(0,0,0,0.20)' }) }}>
++              <Glass radius={22} tint={GLASS_TINT.map} />
 +              {items.map((i, n) => (
 +                <Pressable
 +                  key={i.label}
@@ -44569,7 +44658,7 @@ index 00000000..c525746e
 +                    // A dialog can't open until this list has gone.
 +                    setTimeout(i.onPress, i.on == null ? 150 : 0)
 +                  }}
-+                  style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: n ? 1 : 0, borderColor: P.line, opacity: pressed ? 0.5 : 1 })}
++                  style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: n ? 1 : 0, borderColor: HAS_GLASS ? 'rgba(0,0,0,0.08)' : P.line, opacity: pressed ? 0.5 : 1 })}
 +                >
 +                  <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { flex: 1, fontSize: 17, color: i.danger ? P.neg : P.ink }]}>{i.label}</Text>
 +                  {i.on && <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12.500l4.500 4.500L19 7" fill="none" stroke={P.forest} strokeWidth={2.600} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
@@ -44768,10 +44857,10 @@ index 1213fe02..73792750 100644
  
 diff --git a/apps/mobile/components/ui/TabBar.tsx b/apps/mobile/components/ui/TabBar.tsx
 new file mode 100644
-index 00000000..105c37ff
+index 00000000..6c9a4b3b
 --- /dev/null
 +++ b/apps/mobile/components/ui/TabBar.tsx
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,111 @@
 +import { useEffect, useSyncExternalStore } from 'react'
 +import { Platform, Pressable, Text, View } from 'react-native'
 +import Svg, { Circle, Path } from 'react-native-svg'
@@ -44782,10 +44871,11 @@ index 00000000..105c37ff
 +import { haptic } from '../../lib/haptics'
 +import { TYPE } from '../../lib/typography'
 +import { P } from '../paper/tokens'
++import { Glass, HAS_GLASS } from './Glass'
 +
 +const H = 64
 +const RESUME = 58
-+const FLOAT = { backgroundColor: 'rgba(255,255,255,0.97)', boxShadow: '0 4px 24px rgba(0,0,0,0.15), 0 0 1px rgba(0,0,0,0.30)' } as const
++const FLOAT = HAS_GLASS ? {} : { backgroundColor: 'rgba(255,255,255,0.97)', boxShadow: '0 4px 24px rgba(0,0,0,0.15), 0 0 1px rgba(0,0,0,0.30)' }
 +
 +const TABS = [
 +  { name: 'index', label: 'Home', icon: (c: string) => <Path d="M12 2L2 10.5h3V20h5v-6h4v6h5v-9.5h3z" fill={c} /> },
@@ -44839,6 +44929,7 @@ index 00000000..105c37ff
 +          }}
 +          style={{ height: RESUME, borderRadius: RESUME / 2, paddingLeft: 9, paddingRight: 7, flexDirection: 'row', alignItems: 'center', gap: 12, ...FLOAT }}
 +        >
++          <Glass radius={RESUME / 2} />
 +          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: P.well, alignItems: 'center', justifyContent: 'center' }}>
 +            <Svg width={18} height={22} viewBox="0 0 18 22"><Path d="M5 20V2l10 4-10 4" fill={P.forest} stroke={P.forest} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /></Svg>
 +          </View>
@@ -44852,6 +44943,7 @@ index 00000000..105c37ff
 +        </Pressable>
 +      )}
 +      <View accessibilityRole="tablist" style={{ height: H, borderRadius: H / 2, padding: 5, flexDirection: 'row', ...FLOAT }}>
++        <Glass radius={H / 2} />
 +        {TABS.map((t, i) => {
 +          const on = lit === t.name
 +          const color = on ? P.forest : '#48484A'
@@ -44869,7 +44961,7 @@ index 00000000..105c37ff
 +                haptic('tick')
 +                navigation.navigate(t.name)
 +              }}
-+              style={{ flex: 1, borderRadius: 27, backgroundColor: on ? '#EDEDF0' : 'transparent', alignItems: 'center', justifyContent: 'center', gap: 3 }}
++              style={{ flex: 1, borderRadius: 27, backgroundColor: on ? (HAS_GLASS ? 'rgba(0,0,0,0.07)' : '#EDEDF0') : 'transparent', alignItems: 'center', justifyContent: 'center', gap: 3 }}
 +            >
 +              <Svg width={24} height={22} viewBox="0 0 24 22" fill="none">{t.icon(color)}</Svg>
 +              <Text allowFontScaling={false} style={[on ? TYPE.bodyBold : TYPE.kicker, { fontSize: 11, color }]}>{t.label}</Text>
@@ -46438,6 +46530,114 @@ index 038feaad..00000000
 -export function openWebImport() {
 -  return Linking.openURL(`${WEB_URL}/rounds/import`)
 -}
+diff --git a/apps/mobile/modules/oga-glass/expo-module.config.json b/apps/mobile/modules/oga-glass/expo-module.config.json
+new file mode 100644
+index 00000000..3bc81ab7
+--- /dev/null
++++ b/apps/mobile/modules/oga-glass/expo-module.config.json
+@@ -0,0 +1,6 @@
++{
++  "platforms": ["apple"],
++  "apple": {
++    "modules": ["OgaGlassModule"]
++  }
++}
+diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec b/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec
+new file mode 100644
+index 00000000..9b831cdf
+--- /dev/null
++++ b/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec
+@@ -0,0 +1,14 @@
++Pod::Spec.new do |s|
++  s.name           = 'OgaGlass'
++  s.version        = '1.0.0'
++  s.summary        = 'Liquid Glass behind the floating controls'
++  s.description    = 'Liquid Glass behind the floating controls'
++  s.license        = 'MIT'
++  s.author         = 'Strokes Gained'
++  s.homepage       = 'https://github.com/jgaleach/opengolfapp'
++  s.platforms      = { :ios => '15.1' }
++  s.source         = { git: '' }
++  s.static_framework = true
++  s.dependency 'ExpoModulesCore'
++  s.source_files = '**/*.{h,m,swift}'
++end
+diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
+new file mode 100644
+index 00000000..c68c913a
+--- /dev/null
++++ b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
+@@ -0,0 +1,70 @@
++import ExpoModulesCore
++import UIKit
++
++/// Early iOS 26 betas lack the initialiser, so ask at run time.
++private func glassReady() -> Bool {
++  #if compiler(>=6.2)
++  if #available(iOS 26.0, *) {
++    guard let c = NSClassFromString("UIGlassEffect") as? NSObject.Type else { return false }
++    return c.responds(to: Selector(("effectWithStyle:")))
++  }
++  #endif
++  return false
++}
++
++public final class OgaGlassModule: Module {
++  public func definition() -> ModuleDefinition {
++    Name("OgaGlass")
++
++    Constant("available") { glassReady() }
++
++    View(OgaGlassView.self) {
++      Prop("radius") { (view: OgaGlassView, radius: Double) in
++        view.radius = CGFloat(radius)
++      }
++      Prop("tint") { (view: OgaGlassView, tint: UIColor?) in
++        view.tint = tint
++      }
++    }
++  }
++}
++
++/// Apple's glass, drawn behind a control. It never takes a touch.
++public final class OgaGlassView: ExpoView {
++  private let glass = UIVisualEffectView()
++  private var laidOut = false
++  var radius: CGFloat = 0 { didSet { if radius != oldValue { draw() } } }
++  var tint: UIColor? { didSet { if tint != oldValue { draw() } } }
++
++  public required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    isUserInteractionEnabled = false
++    // The labels over it are always dark, so the glass stays light.
++    overrideUserInterfaceStyle = .light
++    glass.autoresizingMask = [.flexibleWidth, .flexibleHeight]
++    addSubview(glass)
++  }
++
++  override public func layoutSubviews() {
++    super.layoutSubviews()
++    glass.frame = bounds
++    // Set before the first layout, the effect sometimes never shows.
++    if !laidOut {
++      laidOut = true
++      draw()
++    }
++  }
++
++  private func draw() {
++    guard laidOut, glassReady() else { return }
++    #if compiler(>=6.2)
++    if #available(iOS 26.0, *) {
++      let effect = UIGlassEffect(style: .regular)
++      effect.tintColor = tint
++      glass.effect = effect
++      let r = UICornerRadius(floatLiteral: Double(radius))
++      glass.cornerConfiguration = .corners(topLeftRadius: r, topRightRadius: r, bottomLeftRadius: r, bottomRightRadius: r)
++    }
++    #endif
++  }
++}
 diff --git a/packages/core/src/__tests__/clubs.test.ts b/packages/core/src/__tests__/clubs.test.ts
 index dbc53608..fbfd941a 100644
 --- a/packages/core/src/__tests__/clubs.test.ts
