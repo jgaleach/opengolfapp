@@ -44756,10 +44756,10 @@ index 00000000..42fe801f
 +}
 diff --git a/apps/mobile/lib/findCourse.ts b/apps/mobile/lib/findCourse.ts
 new file mode 100644
-index 00000000..5da0cf79
+index 00000000..c5b40a2d
 --- /dev/null
 +++ b/apps/mobile/lib/findCourse.ts
-@@ -0,0 +1,505 @@
+@@ -0,0 +1,513 @@
 +import { clubQuery, courseCard as cc, osmGreenMap, type ListedCourse } from '@oga/core'
 +import { centroid, fetchOverpass, matchHoles, parseElements } from '@oga/supabase'
 +
@@ -45125,15 +45125,23 @@ index 00000000..5da0cf79
 +  const mid = (d: Drawn): LatLng => ({ lat: (d.tee.lat + d.pin.lat) / 2, lng: (d.tee.lng + d.pin.lng) / 2 })
 +  let own = rings ? drawn.filter((d) => inside(mid(d), rings)) : []
 +  // Some maps say which course a hole is on.
-+  const tagged = drawn.filter((d) => d.course && cc.words(d.course).length > 0 && cc.words(d.course).every((w) => cc.words(picked ?? place.name).includes(w)))
-+  if (tagged.length >= 9 && new Set(tagged.map((d) => d.ref)).size === tagged.length) own = tagged
++  const labelled = (name: string) => {
++    const ds = drawn.filter((d) => cc.words(d.course).length > 0 && cc.words(d.course).every((w) => cc.words(name).includes(w)))
++    return ds.length >= 9 && new Set(ds.map((d) => d.ref)).size === ds.length ? ds : null
++  }
++  const tagged = labelled(picked ?? place.name)
++  if (tagged) own = tagged
 +  else own = own.length >= 9 ? cc.fillGaps(own, drawn.filter((d) => !own.includes(d))) : []
 +  const once = (ds: Drawn[]) => ds.length >= 9 && new Set(ds.map((d) => d.ref)).size === ds.length
 +  const toMap = (ds: Drawn[]): cc.MapHole[] => ds.map((d) => ({ ref: d.ref, yards: d.yards, parTag: null }))
 +  const middleOf = (ds: Drawn[]): LatLng => ({ lat: ds.reduce((n, d) => n + mid(d).lat, 0) / ds.length, lng: ds.reduce((n, d) => n + mid(d).lng, 0) / ds.length })
 +
 +  // A club's courses, where the map says which each hole belongs to.
-+  const groups = rings ? cc.namedCourses(drawn, (d) => inside(mid(d), rings)) : []
++  // Not when the course asked for is itself one of them (the Eden), and with no
++  // outline only those that say the club's name.
++  const club = cc.words(place.name)
++  const here = (d: Drawn) => (rings ? inside(mid(d), rings) : cc.words(d.course).some((w) => club.includes(w)))
++  const groups = f.exact || labelled(place.name) ? [] : cc.namedCourses(drawn, here)
 +  const group = groups.find((g) => g.name === picked) ?? null
 +  if (group) own = group.holes
 +  const rest = groups.length ? own.filter((d) => !groups.some((g) => g.holes.includes(d))) : own
