@@ -1165,7 +1165,7 @@ index 4cb7d395..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/index.tsx b/apps/mobile/app/(app)/index.tsx
-index 1f2ce6a2..02b5e4e5 100644
+index 1f2ce6a2..a5891488 100644
 --- a/apps/mobile/app/(app)/index.tsx
 +++ b/apps/mobile/app/(app)/index.tsx
 @@ -1,10 +1,9 @@
@@ -1177,12 +1177,12 @@ index 1f2ce6a2..02b5e4e5 100644
  import NetInfo from '@react-native-community/netinfo'
 -import { bestRound, formatHandicapIndex, formatSG, homeSummary, isStaleEmptyRound, nineHoleAverageLine, pencilTick, pencilUnderline, sgCoversPhrase, wholeRoundsPhrase } from '@oga/core'
 -import Svg, { Path } from 'react-native-svg'
-+import { bestRound, formatHandicapIndex, formatPlayedDate, formatSG, homeSummary, isStaleEmptyRound, nineHoleAverageLine, partialRoundScore, pencilTick, sgByDistance, wholeRoundWindow } from '@oga/core'
++import { SG_BENCHMARK_VS, bestRound, formatHandicapIndex, formatPlayedDate, formatSG, homeSummary, isStaleEmptyRound, nineHoleAverageLine, partialRoundScore, pencilTick, sgByDistance, wholeRoundWindow, type SgBenchmark } from '@oga/core'
 +import Svg, { Circle, Polyline } from 'react-native-svg'
  import Animated, {
    cancelAnimation,
    runOnJS,
-@@ -31,34 +30,26 @@ import { SYNC_DONE_EVENT, syncPendingShots } from '../../lib/sync'
+@@ -31,34 +30,27 @@ import { SYNC_DONE_EVENT, syncPendingShots } from '../../lib/sync'
  import { pendingCount } from '../../lib/db'
  import { clearScreenCache, getCached, setCached } from '../../lib/screenCache'
  import { AppBar } from '../../components/ui/AppBar'
@@ -1211,6 +1211,7 @@ index 1f2ce6a2..02b5e4e5 100644
 +import { useTabBarSpace } from '../../components/ui/TabBar'
 +import { bandLabel } from '../../components/stats/DistanceBands'
 +import { useDetailedRounds } from '../../hooks/useDetailedRounds'
++import { useRoundsVs } from '../../hooks/useRoundsVs'
 +import { useUnits } from '../../hooks/useUnits'
  import { TYPE } from '../../lib/typography'
 -import { PaperTile, StatTile } from '../../components/paper/Section'
@@ -1229,7 +1230,7 @@ index 1f2ce6a2..02b5e4e5 100644
    created_at: string
    sg_off_tee: number | null
    sg_approach: number | null
-@@ -69,7 +60,6 @@ interface RecentRound extends RecentRoundRow {
+@@ -69,13 +61,12 @@ interface RecentRound extends RecentRoundRow {
  export default function Home() {
    const { user, offline: authOffline } = useAuth()
    const router = useRouter()
@@ -1237,7 +1238,14 @@ index 1f2ce6a2..02b5e4e5 100644
    // Seed from the screen cache so a revisit renders instantly; the focus
    // fetch below always re-runs and replaces this (#599).
    const [profile, setProfile] = useState<Profile | null>(
-@@ -96,33 +86,12 @@ export default function Home() {
+     () => getCached<Profile>('home:profile') ?? null,
+   )
+-  const [rounds, setRounds] = useState<RecentRound[]>(
++  const [saved, setRounds] = useState<RecentRound[]>(
+     () => getCached<RecentRound[]>('home:rounds') ?? [],
+   )
+   // A genuinely-new user has no cache → starts true (rounds not loaded yet);
+@@ -96,33 +87,12 @@ export default function Home() {
    // No signal and nothing saved on this phone yet.
    const [offline, setOffline] = useState(false)
    const activeRound = useActiveRound()
@@ -1271,7 +1279,7 @@ index 1f2ce6a2..02b5e4e5 100644
  
    const handleDelete = useCallback(
      async (id: string) => {
-@@ -255,53 +224,6 @@ export default function Home() {
+@@ -255,53 +225,6 @@ export default function Home() {
      }, [user?.id, authOffline, reconnects]),
    )
  
@@ -1325,8 +1333,11 @@ index 1f2ce6a2..02b5e4e5 100644
    useEffect(() => {
      if (user) syncPendingShots().catch(() => undefined)
    }, [user?.id])
-@@ -334,214 +256,92 @@ export default function Home() {
+@@ -332,216 +255,95 @@ export default function Home() {
+   // The newest 20 whole rounds' summary, shared with the web Dashboard
+   // (#1427): ended-early rounds stay out (#911), a missing SG category is not
    // counted, and a round with no SG is not a trend point.
++  const { rounds, who } = useRoundsVs(saved)
    const summary = useMemo(() => homeSummary(rounds), [rounds])
    const wholeRounds = summary.whole
 -  // "14 rounds and 2 nines": 9-hole rounds count, apart from 18s (#1926).
@@ -1351,9 +1362,9 @@ index 1f2ce6a2..02b5e4e5 100644
 +  // The distance costing most, from the shots themselves.
 +  const { rounds: detailed } = useDetailedRounds({ once: true })
 +  const next = useMemo(() => {
-+    const known = sgByDistance(wholeRoundWindow(detailed, 20), 'scratch').filter((b) => b.per18 != null && b.per18 <= -0.1)
++    const known = sgByDistance(wholeRoundWindow(detailed, 20), who).filter((b) => b.per18 != null && b.per18 <= -0.1)
 +    return known.length ? known.reduce((a, b) => (b.per18! < a.per18! ? b : a)) : null
-+  }, [detailed])
++  }, [detailed, who])
 +  const { unit } = useUnits()
 +  const space = useTabBarSpace()
 +  const max = Math.max(1, summary.maxAbs)
@@ -1485,7 +1496,7 @@ index 1f2ce6a2..02b5e4e5 100644
 -            )}
 +            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={COVER + 14} decelerationRate="fast" contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}>
 +              {recent.map((r) => (
-+                <Cover key={r.id} round={r} best={r.id === best?.id} fresh={r.id === freshId} onOpen={() => router.push(`/(app)/round/${r.id}`)} onDelete={() => setPendingDelete({ id: r.id, name: r.courses?.name ?? 'This round' })} />
++                <Cover key={r.id} round={r} who={who} best={r.id === best?.id} fresh={r.id === freshId} onOpen={() => router.push(`/(app)/round/${r.id}`)} onDelete={() => setPendingDelete({ id: r.id, name: r.courses?.name ?? 'This round' })} />
 +              ))}
 +            </ScrollView>
            </Entrance>
@@ -1514,7 +1525,7 @@ index 1f2ce6a2..02b5e4e5 100644
 +            <Entrance index={1}>
 +              <H2 top={30}>Your game</H2>
 +              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { marginTop: -6, fontSize: 15, lineHeight: 20, color: P.inkDim }]}>
-+                {wholeRounds.length === 1 ? 'One round' : `Last ${wholeRounds.length} rounds`} against scratch{profile?.handicap_index != null ? `. Handicap ${formatHandicapIndex(profile.handicap_index)}` : ''}
++                {wholeRounds.length === 1 ? 'One round' : `Last ${wholeRounds.length} rounds`} against {SG_BENCHMARK_VS[who]}{profile?.handicap_index != null ? `. Handicap ${formatHandicapIndex(profile.handicap_index)}` : ''}
                </Text>
 -            </PaperTile>
 -          )
@@ -1615,7 +1626,7 @@ index 1f2ce6a2..02b5e4e5 100644
        </ScrollView>
        <ConfirmDialog
          visible={!!pendingDelete}
-@@ -563,7 +363,56 @@ export default function Home() {
+@@ -563,7 +365,58 @@ export default function Home() {
    )
  }
  
@@ -1634,8 +1645,10 @@ index 1f2ce6a2..02b5e4e5 100644
 +  )
 +}
 +
++const WHO_SHORT: Record<SgBenchmark, string> = { five: '5 hcp', scratch: 'scratch', tour: 'PGA' }
++
 +/** A round as a cover: its score as written, then where and when. */
-+function Cover({ round: r, best, fresh, onOpen, onDelete }: { round: RecentRound; best: boolean; fresh: boolean; onOpen: () => void; onDelete: () => void }) {
++function Cover({ round: r, who, best, fresh, onOpen, onDelete }: { round: RecentRound; who: SgBenchmark; best: boolean; fresh: boolean; onOpen: () => void; onDelete: () => void }) {
 +  const partial = partialRoundScore(r)
 +  const name = r.courses?.name ?? 'Round'
 +  const date = `${formatPlayedDate(r.played_at)}${best ? ', your best' : ''}`
@@ -1652,7 +1665,7 @@ index 1f2ce6a2..02b5e4e5 100644
 +      <ScoreTile id={r.id} score={partial ? partial.strokes || null : r.total_score} sg={r.sg_total} size={COVER} best={best} draw={fresh} />
 +      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[TYPE.bodyBold, { marginTop: 9, fontSize: 15, lineHeight: 20, color: P.ink }]}>{name}</Text>
 +      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[TYPE.body, { fontSize: 13, lineHeight: 18, color: P.inkDim }]}>{date}</Text>
-+      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: 13, lineHeight: 18, color: partial ? (partial.ended ? P.inkDim : P.warn) : sgInk(r.sg_total) }]}>{partial ? partial.note.replace(/^./, (c) => c.toUpperCase()) : r.sg_total == null ? ' ' : `${formatSG(r.sg_total)} vs scratch`}</Text>
++      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: 13, lineHeight: 18, color: partial ? (partial.ended ? P.inkDim : P.warn) : sgInk(r.sg_total) }]}>{partial ? partial.note.replace(/^./, (c) => c.toUpperCase()) : r.sg_total == null ? ' ' : `${formatSG(r.sg_total)} vs ${WHO_SHORT[who]}`}</Text>
 +    </Pressable>
 +  )
 +}
@@ -1673,7 +1686,7 @@ index 1f2ce6a2..02b5e4e5 100644
  
  const TICK = pencilTick(5)
  
-@@ -618,7 +467,7 @@ function SyncLine({ pending }: { pending: number }) {
+@@ -618,7 +471,7 @@ function SyncLine({ pending }: { pending: number }) {
          onLayout={(e) => {
            measured.value = e.nativeEvent.layout.height
          }}
@@ -1682,7 +1695,7 @@ index 1f2ce6a2..02b5e4e5 100644
        >
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: synced ? P.inkDim : P.warn, fontSize: 13 }]}>
            {synced ? 'All shots synced' : `${pending} shot${pending === 1 ? '' : 's'} waiting to sync`}
-@@ -628,69 +477,3 @@ function SyncLine({ pending }: { pending: number }) {
+@@ -628,69 +481,3 @@ function SyncLine({ pending }: { pending: number }) {
      </Animated.View>
    )
  }
@@ -4681,10 +4694,10 @@ index a3e3fabe..d01897a3 100644
          {error && (
            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.neg, fontSize: 13, marginTop: 12 }]}>
 diff --git a/apps/mobile/app/(app)/rounds.tsx b/apps/mobile/app/(app)/rounds.tsx
-index 9f3e5b54..1014e467 100644
+index 9f3e5b54..7ee86cb6 100644
 --- a/apps/mobile/app/(app)/rounds.tsx
 +++ b/apps/mobile/app/(app)/rounds.tsx
-@@ -1,19 +1,15 @@
+@@ -1,19 +1,16 @@
 -import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { AccessibilityInfo, Alert, DeviceEventEmitter, SectionList, Text, useWindowDimensions, View } from 'react-native'
 -import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg'
@@ -4694,6 +4707,7 @@ index 9f3e5b54..1014e467 100644
  import { useFocusEffect, useRouter } from 'expo-router'
  import NetInfo from '@react-native-community/netinfo'
  import {
++  SG_BENCHMARK_VS,
    bestRound,
 -  formatHandicapIndex,
    isStaleEmptyRound,
@@ -4707,10 +4721,11 @@ index 9f3e5b54..1014e467 100644
  import { deleteRound, getRoundsList } from '@oga/supabase'
  import { supabase, userMessage } from '../../lib/supabase'
  import {
-@@ -32,12 +28,12 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+@@ -32,12 +29,13 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
  import { Entrance } from '../../components/ui/Entrance'
  import { TYPE } from '../../lib/typography'
  import { Key, KeyText, PaperSurface } from '../../components/paper/Paper'
++import { useRoundsVs } from '../../hooks/useRoundsVs'
 +import { RoundsTable } from '../../components/home/RoundsTable'
 +import { AddRoundButton, H2, Round44 } from '../../components/ui/Round44'
 +import { useTabBarSpace } from '../../components/ui/TabBar'
@@ -4723,7 +4738,24 @@ index 9f3e5b54..1014e467 100644
  
  interface ListedRound extends RoundRowData {
    created_at: string
-@@ -177,32 +173,9 @@ export default function RoundsList() {
+@@ -48,7 +46,7 @@ export default function RoundsList() {
+   const router = useRouter()
+   // Seed from the screen cache for an instant render on revisit; the
+   // focus fetch below re-runs every visit and replaces it (#599).
+-  const [rounds, setRounds] = useState<ListedRound[]>(
++  const [saved, setRounds] = useState<ListedRound[]>(
+     () => getCached<ListedRound[]>('roundsList') ?? [],
+   )
+   // The empty state waits for the first fetch, so a slow load doesn't flash
+@@ -169,6 +167,7 @@ export default function RoundsList() {
+     [user],
+   )
+ 
++  const { rounds, who } = useRoundsVs(saved)
+   // The best whole round of the newest 20 carries its pencil ring (#1723).
+   const best = useMemo(() => bestRound(rounds, 20), [rounds])
+ 
+@@ -177,32 +176,9 @@ export default function RoundsList() {
    const months = useMemo(() => roundsByMonth(rounds), [rounds])
    const firstMonth = months[0]?.key
  
@@ -4759,7 +4791,7 @@ index 9f3e5b54..1014e467 100644
  
    const renderRound = useCallback(
      ({ item: r, index, section }: { item: ListedRound; index: number; section: RoundMonth<ListedRound> }) => {
-@@ -211,45 +184,50 @@ export default function RoundsList() {
+@@ -211,45 +187,50 @@ export default function RoundsList() {
            round={r}
            onRequestDelete={(id, name) => setPendingDelete({ id, name })}
            bestOf={r.id === best?.id ? best.of : undefined}
@@ -4796,9 +4828,9 @@ index 9f3e5b54..1014e467 100644
          sections={months}
          ListHeaderComponent={
 -          trend ? <ScoreTrendHeader trend={trend} handicap={handicap} bestId={best?.id ?? null} onDot={showRound} /> : null
-+          average ? (
++          rounds.length > 0 ? (
 +            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 15, lineHeight: 20 }]}>
-+              Average {average.average.toFixed(1)} over your last {average.points.length}
++              {average ? `Average ${average.average.toFixed(1)} over your last ${average.points.length}. ` : ''}Strokes gained against {SG_BENCHMARK_VS[who]}.
 +            </Text>
 +          ) : null
          }
@@ -4828,7 +4860,7 @@ index 9f3e5b54..1014e467 100644
          }}
          ListEmptyComponent={
            !loaded ? (
-@@ -270,26 +248,29 @@ export default function RoundsList() {
+@@ -270,26 +251,29 @@ export default function RoundsList() {
                  No rounds yet.
                </Text>
                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 14, lineHeight: 20, marginTop: 8, marginBottom: 18 }]}>
@@ -4865,7 +4897,7 @@ index 9f3e5b54..1014e467 100644
        <ConfirmDialog
          visible={!!pendingDelete}
          title="Delete this round?"
-@@ -311,150 +292,13 @@ export default function RoundsList() {
+@@ -311,150 +295,13 @@ export default function RoundsList() {
    )
  }
  
@@ -35951,15 +35983,14 @@ index 85731cd6..81cb9b77 100644
          >
            <Key accessibilityLabel="Cancel" onPress={onClose} style={{ flex: 1 }} faceStyle={{ minHeight: 49 }}>
 diff --git a/apps/mobile/components/round/PastRoundMap.tsx b/apps/mobile/components/round/PastRoundMap.tsx
-index 430a027e..87ad8f70 100644
+index 430a027e..376e0d35 100644
 --- a/apps/mobile/components/round/PastRoundMap.tsx
 +++ b/apps/mobile/components/round/PastRoundMap.tsx
-@@ -1,11 +1,15 @@
+@@ -1,11 +1,14 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
  import { Alert, BackHandler, View } from 'react-native'
  import {
 -  DEFAULT_HANDICAP,
-+  SG_BENCHMARK_HANDICAP,
 +  SG_BENCHMARK_VS,
 +  type LieType,
 +  type SgBenchmark,
@@ -35971,7 +36002,7 @@ index 430a027e..87ad8f70 100644
    isPuttShot,
    isTeeLineShot,
    obCount,
-@@ -29,12 +33,13 @@ import { distanceYards } from '../../lib/maps'
+@@ -29,12 +32,13 @@ import { distanceYards } from '../../lib/maps'
  import { MARGIN, P } from '../paper/tokens'
  import { ConfirmDialog } from '../ui/ConfirmDialog'
  import { HoleMap, type LatLng } from './HoleMap'
@@ -35986,7 +36017,7 @@ index 430a027e..87ad8f70 100644
  import { ShotCallout, type Projector } from './past/ShotCallout'
  import { useGreenView } from './green/GreenView'
  import { useAuth } from '../../hooks/useAuth'
-@@ -45,11 +50,6 @@ type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
+@@ -45,11 +49,6 @@ type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
  type HoleTeeRow = Database['public']['Tables']['hole_tees']['Row']
  type ShotRow = Database['public']['Tables']['shots']['Row']
  
@@ -35998,7 +36029,7 @@ index 430a027e..87ad8f70 100644
  // One-line summary of the selected shot for the review stepper (§19.5), from
  // @oga/core's summarizeShotStep (shared with web's round map).
  function summarizeShot(
-@@ -79,13 +79,12 @@ interface PlacedShot {
+@@ -79,13 +78,12 @@ interface PlacedShot {
    id: string | null
    shotNumber: number
    start: LatLng | null
@@ -36013,7 +36044,7 @@ index 430a027e..87ad8f70 100644
  
  // Mode rocker's bottom over the map: 8 above the footer per §19.4, plus the
  // Mapbox logo's strip (bottom-left of the map, which ToS keeps visible).
-@@ -109,6 +108,10 @@ interface PastRoundMapProps {
+@@ -109,6 +107,10 @@ interface PastRoundMapProps {
    unit: DistanceUnit
    courseCenter: LatLng | null
    holeNumber: number
@@ -36024,7 +36055,7 @@ index 430a027e..87ad8f70 100644
    onHoleChange: (next: number) => void
    onEditShot: (shotId: string) => void
    onShotUpserted: (shot: ShotRow) => void
-@@ -116,6 +119,8 @@ interface PastRoundMapProps {
+@@ -116,6 +118,8 @@ interface PastRoundMapProps {
    onHoleScoreChanged: (holeScore: HoleScoreRow) => void
    /** The green view opened or closed (the round's tips wait while it's up). */
    onGreenOpen: (open: boolean) => void
@@ -36033,7 +36064,7 @@ index 430a027e..87ad8f70 100644
    /** Player handicap index for the hero's expected strokes; null = none set
     *  (or not loaded yet), so DEFAULT_HANDICAP. */
    handicap: number | null
-@@ -135,12 +140,16 @@ export function PastRoundMap({
+@@ -135,12 +139,16 @@ export function PastRoundMap({
    unit,
    courseCenter,
    holeNumber,
@@ -36050,7 +36081,7 @@ index 430a027e..87ad8f70 100644
    handicap,
  }: PastRoundMapProps) {
  
-@@ -245,15 +254,6 @@ export function PastRoundMap({
+@@ -245,15 +253,6 @@ export function PastRoundMap({
    // marks it a putt; No leaves it a chip/bunker. Putt DETAILS (made /
    // short-long / left-right / break) are edited on the scorecard sheet.
    const [greenPromptIdx, setGreenPromptIdx] = useState<number | null>(null)
@@ -36066,7 +36097,7 @@ index 430a027e..87ad8f70 100644
  
    // Re-seed the placement list whenever the hole changes (NOT on every
    // shots-prop change, which would clobber an in-progress placement). The
-@@ -273,13 +273,13 @@ export function PastRoundMap({
+@@ -273,13 +272,13 @@ export function PastRoundMap({
              id: s.id,
              shotNumber: s.shot_number,
              start: { lat: s.start_lat, lng: s.start_lng },
@@ -36084,7 +36115,7 @@ index 430a027e..87ad8f70 100644
      if (seededForRef.current === key) {
        // `shots` load AFTER `hole_scores` (parent's useFocusEffect), so the
        // first seed for a hole can land before the real shots arrive → an
-@@ -289,7 +289,7 @@ export function PastRoundMap({
+@@ -289,7 +288,7 @@ export function PastRoundMap({
        // Once adopted, `placed` has ids → this branch is a no-op (loop-safe).
        if (existing.length > 0 && placed.every((s) => s.id == null)) {
          setPlaced(existing)
@@ -36093,7 +36124,7 @@ index 430a027e..87ad8f70 100644
          setMode('PLACE_BALL')
          setAdding(false)
        }
-@@ -299,12 +299,12 @@ export function PastRoundMap({
+@@ -299,12 +298,12 @@ export function PastRoundMap({
      const seeded =
        existing.length > 0
          ? existing
@@ -36109,7 +36140,7 @@ index 430a027e..87ad8f70 100644
  
    const active = placed[activeIdx] ?? null
    const activeShotRow = useMemo(
-@@ -377,7 +377,7 @@ export function PastRoundMap({
+@@ -377,7 +376,7 @@ export function PastRoundMap({
  
    async function persistShotAt(
      idx: number,
@@ -36118,7 +36149,7 @@ index 430a027e..87ad8f70 100644
    ): Promise<boolean> {
      if (!currentHoleScore) return false
      const shot = placed[idx]
-@@ -385,7 +385,6 @@ export function PastRoundMap({
+@@ -385,7 +384,6 @@ export function PastRoundMap({
      // A removal still on its Undo slip is deleted (and the hole renumbered) first.
      await removal.flush()
      const start = next.start !== undefined ? next.start : shot.start
@@ -36126,7 +36157,7 @@ index 430a027e..87ad8f70 100644
      if (!start) return false
      // A shot only becomes a putt via handleGreenYes's own direct update (lie_type
      // + club) — this move/aim path never sets lie_type, so the existing server
-@@ -406,8 +405,6 @@ export function PastRoundMap({
+@@ -406,8 +404,6 @@ export function PastRoundMap({
        start_lat: proj.startLat,
        start_lng: proj.startLng,
        ...(startSource && { start_source: startSource }),
@@ -36135,7 +36166,7 @@ index 430a027e..87ad8f70 100644
        // #662 guard: undefined (pin-less non-putt) leaves distance_to_target
        // untouched instead of nulling a previously-valid value.
        ...(proj.distanceToTarget !== undefined
-@@ -505,9 +502,6 @@ export function PastRoundMap({
+@@ -505,9 +501,6 @@ export function PastRoundMap({
      } else if (completed) {
        // Review: the added shot is placed; details on the scorecard. No aim.
        setAdding(false)
@@ -36145,7 +36176,7 @@ index 430a027e..87ad8f70 100644
      }
      return true
    }
-@@ -556,28 +550,15 @@ export function PastRoundMap({
+@@ -556,28 +549,15 @@ export function PastRoundMap({
      }
    }
  
@@ -36176,7 +36207,7 @@ index 430a027e..87ad8f70 100644
    async function handleSetPin(loc: LatLng) {
      if (!currentHoleScore) return
      if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return
-@@ -599,11 +580,10 @@ export function PastRoundMap({
+@@ -599,11 +579,10 @@ export function PastRoundMap({
    // LOGGING "+ Shot": append a fresh draft and drop into placing it.
    function handleAddShot() {
      if (!active?.start) return // don't stack two empty drafts
@@ -36189,7 +36220,7 @@ index 430a027e..87ad8f70 100644
      ])
      setActiveIdx(placed.length)
      setMode('PLACE_BALL')
-@@ -627,7 +607,7 @@ export function PastRoundMap({
+@@ -627,7 +606,7 @@ export function PastRoundMap({
      } else {
        setPlaced((prev) => [
          ...prev,
@@ -36198,7 +36229,7 @@ index 430a027e..87ad8f70 100644
        ])
        setActiveIdx(placed.length)
      }
-@@ -651,7 +631,6 @@ export function PastRoundMap({
+@@ -651,7 +630,6 @@ export function PastRoundMap({
    // re-tally in one transaction) runs when the slip goes, never before.
    function handleRemoveShot() {
      if (!active) return
@@ -36206,7 +36237,7 @@ index 430a027e..87ad8f70 100644
      if (active.id && currentHoleScore) {
        haptic('penalty')
        removal.start({
-@@ -667,7 +646,7 @@ export function PastRoundMap({
+@@ -667,7 +645,7 @@ export function PastRoundMap({
      const ensured =
        nextPlaced.length > 0
          ? nextPlaced.map((s, i) => ({ ...s, shotNumber: i + 1 }))
@@ -36215,7 +36246,7 @@ index 430a027e..87ad8f70 100644
      setPlaced(ensured)
      setActiveIdx(Math.max(0, ensured.length - 1))
      setMode('PLACE_BALL')
-@@ -686,7 +665,6 @@ export function PastRoundMap({
+@@ -686,7 +664,6 @@ export function PastRoundMap({
  
    function goToHole(next: number) {
      if (next < 1 || next > holes.length) return
@@ -36223,17 +36254,17 @@ index 430a027e..87ad8f70 100644
      void removal.flush()
      onHoleChange(next)
    }
-@@ -709,7 +687,8 @@ export function PastRoundMap({
+@@ -709,7 +686,8 @@ export function PastRoundMap({
      putt: isPuttShot(heroRow?.lie_type ?? null),
      savedPuttFt: heroRow ? savedPuttFt(heroRow) : null,
      teeShot: heroTee,
 -    handicap: handicap ?? DEFAULT_HANDICAP,
-+    handicap: SG_BENCHMARK_HANDICAP,
++    handicap: who,
 +    lie: heroRow?.lie_type as LieType | null | undefined,
    })
    // PST-09: the hero ticks from the old value to the new one (260 ms); a step
    // between feet and yards shows the new value at once (snapKey).
-@@ -722,7 +701,6 @@ export function PastRoundMap({
+@@ -722,7 +700,6 @@ export function PastRoundMap({
      shownHero == null
        ? null
        : splitDisplay(heroInFeet ? formatPuttDistance(shownHero, unit) : formatDistance(shownHero, unit, 1))
@@ -36241,7 +36272,7 @@ index 430a027e..87ad8f70 100644
  
    // Corner (§19.9 A). While logging, the map keeps hole_scores.score equal
    // to the placed shots + penalties (syncScore), so that running tally reads
-@@ -731,22 +709,19 @@ export function PastRoundMap({
+@@ -731,22 +708,19 @@ export function PastRoundMap({
    const tally =
      startedCount +
      (currentHoleScore ? obCount(shots.filter((s) => s.hole_score_id === currentHoleScore.id)) : 0)
@@ -36271,7 +36302,7 @@ index 430a027e..87ad8f70 100644
    const selectCrumbs = completed && !adding
    // Plate sides from the callout's solve (#1208); it runs per camera frame, so keep the array while unchanged.
    const [plateSides, setPlateSides] = useState<PlateSide[]>([])
-@@ -755,8 +730,10 @@ export function PastRoundMap({
+@@ -755,8 +729,10 @@ export function PastRoundMap({
      const others = placedReal.filter((x) => x.i !== activeIdx)
      // Each plate names its club (#737); a shot with none shows its number only.
      const clubOf = (id: string | null) => {
@@ -36284,7 +36315,7 @@ index 430a027e..87ad8f70 100644
      }
      return {
        crumbs: others.map(({ s }, ci) => ({
-@@ -764,21 +741,22 @@ export function PastRoundMap({
+@@ -764,21 +740,22 @@ export function PastRoundMap({
          n: s.shotNumber,
          ob: s.ob === true,
          club: clubOf(s.id),
@@ -36312,7 +36343,7 @@ index 430a027e..87ad8f70 100644
    // A putt's leg to the pin is its putt length: saved first (core shotLegReadout).
    const leg = active?.start && legEnd
      ? shotLegReadout({
-@@ -791,7 +769,7 @@ export function PastRoundMap({
+@@ -791,7 +768,7 @@ export function PastRoundMap({
    const legText = leg ? (leg.puttFt != null ? formatPuttDistance(leg.puttFt, unit) : formatDistance(leg.yards, unit, 1)) : ''
    // The holing stroke (every stroke of the scored hole placed) shows the result,
    // not the hero's distance again (PST-11).
@@ -36321,7 +36352,7 @@ index 430a027e..87ad8f70 100644
    const callout = !leg
      ? null
      : holed
-@@ -799,12 +777,12 @@ export function PastRoundMap({
+@@ -799,12 +776,12 @@ export function PastRoundMap({
        : { ...splitDisplay(legText), sub: club ? `${club} · ${legTo}` : legTo }
    const calloutMarkers = useMemo(
      () =>
@@ -36337,7 +36368,7 @@ index 430a027e..87ad8f70 100644
    const projectRef = useRef<Projector['current']>(null)
    const cameraListenerRef = useRef<(() => void) | null>(null)
    const onCameraChanged = useCallback(() => cameraListenerRef.current?.(), [])
-@@ -858,36 +836,33 @@ export function PastRoundMap({
+@@ -858,36 +835,33 @@ export function PastRoundMap({
  
    return (
      <View style={{ flex: 1, backgroundColor: P.chrome }}>
@@ -36385,7 +36416,7 @@ index 430a027e..87ad8f70 100644
            ball={active?.start ?? null}
            pastCrumbs={pastCrumbs}
            projectRef={projectRef}
-@@ -900,22 +875,16 @@ export function PastRoundMap({
+@@ -900,22 +874,16 @@ export function PastRoundMap({
            // always tap-to-place.
            tapToPlaceBall={completed ? adding : true}
            // The rocker "sets what a map tap does" (§19.4): Aim mode taps aim.
@@ -36408,7 +36439,7 @@ index 430a027e..87ad8f70 100644
            greenLayers={green.mapLayers}
            onMapLoaded={() => setMapLoaded(true)}
          />
-@@ -935,13 +904,14 @@ export function PastRoundMap({
+@@ -935,13 +903,14 @@ export function PastRoundMap({
              value={callout.value}
              unit={callout.unit}
              sub={callout.sub}
@@ -36424,7 +36455,7 @@ index 430a027e..87ad8f70 100644
              </CoachTarget>
            </View>
          )}
-@@ -961,6 +931,7 @@ export function PastRoundMap({
+@@ -961,6 +930,7 @@ export function PastRoundMap({
          addingNumber={active?.shotNumber ?? placedReal.length + 1}
          count={placedReal.length}
          pos={activePos}
@@ -36432,7 +36463,7 @@ index 430a027e..87ad8f70 100644
          summary={summarizeShot(activeShotRow, activeShotNext, unit)}
          isLast={isLastSelected}
          canEdit={active?.id != null}
-@@ -976,6 +947,8 @@ export function PastRoundMap({
+@@ -976,6 +946,8 @@ export function PastRoundMap({
          }}
        />
        </View>
@@ -36441,7 +36472,7 @@ index 430a027e..87ad8f70 100644
  
        {/* "On the green?" — mirrors the live round prompt. Yes → it's a putt
            (no aim, details on the scorecard); No → aim as a chip/bunker shot
-@@ -989,7 +962,6 @@ export function PastRoundMap({
+@@ -989,7 +961,6 @@ export function PastRoundMap({
          onConfirm={handleGreenYes}
          onCancel={handleGreenNo}
        />
@@ -45309,6 +45340,47 @@ index b4a6a6ae..00000000
 -    submitFeedback,
 -  }
 -}
+diff --git a/apps/mobile/hooks/useRoundsVs.ts b/apps/mobile/hooks/useRoundsVs.ts
+new file mode 100644
+index 00000000..6285e87c
+--- /dev/null
++++ b/apps/mobile/hooks/useRoundsVs.ts
+@@ -0,0 +1,35 @@
++import { useMemo } from 'react'
++import { roundsVs, type SgBenchmark } from '@oga/core'
++import { useBenchmark } from '../lib/benchmark'
++import { useDetailedRounds } from './useDetailedRounds'
++
++interface ListedSg {
++  id: string
++  sg_total: number | null
++  sg_off_tee?: number | null
++  sg_approach?: number | null
++  sg_around_green?: number | null
++  sg_putting?: number | null
++}
++
++/** A list's rounds with their strokes gained against the chosen level. The
++ *  list holds the scratch figures; the other two come from the shots, so a
++ *  round whose shots aren't read yet shows none rather than scratch's. */
++export function useRoundsVs<T extends ListedSg>(rounds: T[]): { rounds: T[]; who: SgBenchmark } {
++  const [who] = useBenchmark()
++  const { rounds: detailed } = useDetailedRounds({ once: true })
++  const by = useMemo(() => (who === 'scratch' ? null : new Map(roundsVs(detailed, who).map((r) => [r.id, r]))), [detailed, who])
++  return {
++    who,
++    rounds: useMemo(
++      () =>
++        by == null
++          ? rounds
++          : rounds.map((r) => {
++              const v = r.sg_total == null ? null : by.get(r.id)
++              return { ...r, sg_total: v?.sg_total ?? null, sg_off_tee: v?.sg_off_tee ?? null, sg_approach: v?.sg_approach ?? null, sg_around_green: v?.sg_around_green ?? null, sg_putting: v?.sg_putting ?? null }
++            }),
++      [rounds, by],
++    ),
++  }
++}
 diff --git a/apps/mobile/hooks/useUserBag.ts b/apps/mobile/hooks/useUserBag.ts
 index 820d3457..467bf83b 100644
 --- a/apps/mobile/hooks/useUserBag.ts
@@ -48952,6 +49024,31 @@ index 318d56c2..d9c4ece4 100644
        'would average from the same spot. A positive number means you ' +
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
+diff --git a/packages/core/src/home-summary.ts b/packages/core/src/home-summary.ts
+index 7e09eca6..1eff6e40 100644
+--- a/packages/core/src/home-summary.ts
++++ b/packages/core/src/home-summary.ts
+@@ -1,4 +1,4 @@
+-import { isWholeRound, roundSGPer18, wholeRoundLength, type WholeRoundInput } from './whole-round'
++import { isWholeRound, roundSGPer18, sgPer18, wholeRoundLength, type WholeRoundInput } from './whole-round'
+ import { sgFinding } from './sg-finding'
+ import { sgBreakdown, type SGBreakdownKey, type SGRoundLike } from './stats'
+ import type { PlanCategory } from './practice-plan/types'
+@@ -65,11 +65,13 @@ export function homeSummary<T extends HomeSummaryRound>(rounds: readonly T[]): H
+     .filter((a): a is HomeSummaryArea & { value: number } => a.value != null)
+     .sort((a, b) => b.value - a.value)
+   const nines = averageScore(whole, 9)
++  const total = sgPer18(whole, (r) => r.sg_total)
+   return {
+     whole,
+     areas,
+     maxAbs: Math.max(0, ...counted.map((a) => Math.abs(a.value))),
+-    totalSG: counted.length > 0 ? counted.reduce((s, a) => s + a.value, 0) : null,
++    // The rounds' own totals, as Insights has it: the areas are already rounded.
++    totalSG: counted.length > 0 && total != null ? Number(total.toFixed(2)) : null,
+     avgScore: averageScore(whole, 18)?.avgScore ?? null,
+     nine: nines,
+     trend: [...whole].reverse().flatMap((r) => {
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
 index 14c9446e..cdd6bca4 100644
 --- a/packages/core/src/index.ts
@@ -49471,10 +49568,10 @@ index 00000000..3eb2f014
 +})
 diff --git a/packages/core/src/sg-benchmark.ts b/packages/core/src/sg-benchmark.ts
 new file mode 100644
-index 00000000..e828dcc7
+index 00000000..d2b891ed
 --- /dev/null
 +++ b/packages/core/src/sg-benchmark.ts
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,98 @@
 +// Strokes gained against a 5 handicap or the PGA TOUR (#personal). A round is
 +// saved against scratch, so the other two come from its shots each time.
 +import { roundSGPatch, type RoundSGPatch } from './finish-round'
@@ -49490,7 +49587,7 @@ index 00000000..e828dcc7
 +type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
 +type ShotRow = Database['public']['Tables']['shots']['Row']
 +
-+const asPlayed = (hole: HoleRow, hs: HoleScoreRow): HoleRow => (hs.par != null && hs.par !== hole.par ? { ...hole, par: hs.par } : hole)
++const asPlayed = <H extends { par: number }>(hole: H, hs: HoleScoreRow): H => (hs.par != null && hs.par !== hole.par ? { ...hole, par: hs.par } : hole)
 +
 +/** One round's strokes gained against each benchmark. */
 +export function roundSgByBenchmark(args: { holes: HoleRow[]; holeScores: HoleScoreRow[]; shots: ShotRow[] }): Record<SgBenchmark, RoundSGPatch> {
@@ -49507,9 +49604,10 @@ index 00000000..e828dcc7
 +  if (who === 'scratch') return rounds
 +  return rounds.map((r) => {
 +    if (r.sg_total == null) return r
-+    const rows = (r.hole_scores ?? []).filter((hs): hs is DetailedHoleScore & { holes: HoleRow } => hs.holes != null)
++    const rows = (r.hole_scores ?? []).filter((hs): hs is DetailedHoleScore & { holes: NonNullable<DetailedHoleScore['holes']> } => hs.holes != null)
 +    const result = computeRoundSG({
-+      holes: rows.map((hs) => asPlayed(hs.holes, hs)),
++      // The joined hole comes without its id, so it is matched by the score's.
++      holes: rows.map((hs) => ({ id: hs.hole_id, par: asPlayed(hs.holes, hs).par })),
 +      holeScores: rows,
 +      shots: rows.flatMap((hs) => hs.shots ?? []),
 +      handicap: who,
@@ -49728,6 +49826,105 @@ index 11005e86..f577cc27 100644
  ): SGBreakdown {
    const breakdown: SGBreakdown = { ...EMPTY_SG }
    for (const shot of perShotSG(shots, handicap)) {
+diff --git a/packages/core/src/sg-everywhere.test.ts b/packages/core/src/sg-everywhere.test.ts
+new file mode 100644
+index 00000000..dc442340
+--- /dev/null
++++ b/packages/core/src/sg-everywhere.test.ts
+@@ -0,0 +1,93 @@
++import { describe, expect, it } from 'vitest'
++import { clubTable, courseHistories, sgSoFar } from './club-stats'
++import { roundSgByBenchmark, roundsVs, sgByDistance } from './sg-benchmark'
++import { SG_BENCHMARKS, benchmarkOffGreen, benchmarkPutts } from './sg-scratch'
++import { roundShotValues } from './shot-sg'
++import type { DetailedRound } from './stats'
++
++// Forty made-up rounds, read as the app reads them: the joined hole has only
++// number, par and pin (getRoundsWithDetails), never its id.
++let seed = 7
++const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
++const pick = <T,>(x: readonly T[]) => x[Math.floor(rnd() * x.length)]!
++function play(id: string) {
++  const holes = Array.from({ length: 18 }, (_, i) => ({ id: `${id}h${i}`, number: i + 1, par: pick([3, 4, 4, 4, 5]), pin_lat: 55.9, pin_lng: -3.2 }))
++  const scores = holes.map((h) => {
++    const hs = `${id}s${h.number}`
++    const shots: Record<string, unknown>[] = []
++    const add = (o: object) => shots.push({ id: `${hs}-${shots.length}`, hole_score_id: hs, user_id: 'u', shot_number: shots.length + 1, club: null, putt_distance_ft: null, putt_result: null, penalty: false, ob: false, ...o })
++    let d = h.par === 3 ? 120 + rnd() * 100 : h.par === 4 ? 280 + rnd() * 180 : 460 + rnd() * 110
++    while (d > 12) {
++      const lie = shots.length ? pick(['fairway', 'rough', 'sand', 'fringe', 'recovery']) : 'tee'
++      const penalty = rnd() < 0.05
++      add({ lie_type: lie, distance_to_target: Math.round(d), club: pick(['driver', '7i', 'pw']), penalty })
++      if (!penalty) d = d > 280 ? d - 180 - rnd() * 80 : d * rnd() * 0.25
++    }
++    let ft = 1 + d * 3
++    for (let made = false; !made; ft = Math.max(1, ft * rnd() * 0.3)) {
++      made = ft < 3 || rnd() < 0.4
++      add({ lie_type: 'green', distance_to_target: ft / 3, putt_distance_ft: ft, club: 'putter', putt_result: made ? 'made' : null })
++    }
++    return { id: hs, hole_id: h.id, par: h.par, score: shots.length + shots.filter((s) => s.penalty).length, finished_at: 'x', shots }
++  })
++  const by = roundSgByBenchmark({ holes, holeScores: scores, shots: scores.flatMap((s) => s.shots) } as never)
++  const read = { id, course_id: 'c', hole_count: 18, completed_at: 'x', ...by.scratch, hole_scores: scores.map((s, i) => ({ ...s, holes: { number: holes[i]!.number, par: holes[i]!.par, pin_lat: 55.9, pin_lng: -3.2 } })) } as unknown as DetailedRound
++  return { holes, scores, by, read }
++}
++const rounds = Array.from({ length: 40 }, (_, i) => play(`r${i}`))
++
++describe.each(SG_BENCHMARKS)('strokes gained against %s, everywhere it shows', (who) => {
++  const read = rounds.map((r) => r.read)
++  const versus = roundsVs(read, who)
++
++  it('is the same on Insights and the rounds table as on the round', () => {
++    versus.forEach((r, i) => {
++      expect(r.sg_total).not.toBeNull()
++      expect(r).toMatchObject(rounds[i]!.by[who])
++    })
++  })
++
++  it('is what you get by hand: expected from the tee, less the strokes taken', () => {
++    for (const r of rounds) {
++      const byHand = r.scores.reduce((n, s) => {
++        const first = s.shots[0] as { distance_to_target: number }
++        // A penalty here is played again from the same spot, so it telescopes.
++        return n + benchmarkOffGreen(who, first.distance_to_target, 'tee')! - s.score
++      }, 0)
++      expect(Math.abs(r.by[who].sg_total! - byHand)).toBeLessThan(0.011)
++    }
++  })
++
++  it('adds up shot by shot, by hole, by part and by distance', () => {
++    const one = rounds[0]!
++    const total = one.by[who].sg_total!
++    const holes = roundShotValues({ holes: one.holes, holeScores: one.scores, shots: one.scores.flatMap((s) => s.shots) } as never, who)
++    expect(holes.reduce((n, h) => n + h.sg!, 0)).toBeCloseTo(total, 1)
++    const soFar = sgSoFar([one.read], who)
++    expect(soFar.total).toBeCloseTo(total, 1)
++    expect(soFar.parts.tee).toBeCloseTo(one.by[who].sg_off_tee ?? 0, 1)
++    expect(soFar.parts.short).toBeCloseTo(one.by[who].sg_around_green ?? 0, 1)
++    expect(courseHistories([one.read], who)[0]!.holes.reduce((n, h) => n + h.sg!, 0)).toBeCloseTo(total, 1)
++    const bands = sgByDistance([one.read], who)
++    const sum = (g: string) => bands.filter((b) => b.group === g).reduce((n, b) => n + (b.per18 ?? 0), 0)
++    expect(sum('approach')).toBeCloseTo(one.by[who].sg_approach ?? 0, 1)
++    expect(sum('putting')).toBeCloseTo(one.by[who].sg_putting ?? 0, 1)
++    expect([...clubTable(read, who).long].every((c) => c.sg != null)).toBe(true)
++  })
++})
++
++describe('the three levels', () => {
++  it('always rank 5 handicap, scratch, PGA Tour', () => {
++    for (const { by } of rounds) {
++      expect(by.five.sg_total!).toBeGreaterThan(by.scratch.sg_total!)
++      expect(by.scratch.sg_total!).toBeGreaterThan(by.tour.sg_total!)
++    }
++  })
++
++  it('the TOUR column is the published one', () => {
++    expect(benchmarkOffGreen('tour', 400, 'tee')).toBeCloseTo(3.99, 2)
++    expect(benchmarkOffGreen('tour', 100, 'fairway')).toBeCloseTo(2.8, 2)
++    expect(benchmarkOffGreen('tour', 20, 'sand')).toBeCloseTo(2.53, 2)
++    expect(benchmarkPutts('tour', 8)).toBeCloseTo(1.5, 2)
++  })
++})
 diff --git a/packages/core/src/sg-scratch.test.ts b/packages/core/src/sg-scratch.test.ts
 new file mode 100644
 index 00000000..8c27bc77
@@ -49932,7 +50129,7 @@ index 00000000..1dee6f96
 +export const scratchExpectedOffGreen = (yards: number, lie: LieType | null | undefined) => benchmarkOffGreen('scratch', yards, lie)
 +export const scratchExpectedPutts = (feet: number) => benchmarkPutts('scratch', feet)
 diff --git a/packages/core/src/sg.ts b/packages/core/src/sg.ts
-index e7fd83ac..efb29b6e 100644
+index e7fd83ac..1e129343 100644
 --- a/packages/core/src/sg.ts
 +++ b/packages/core/src/sg.ts
 @@ -2,6 +2,7 @@ import { calculateRoundSG, perShotSG } from './sg-calculator'
@@ -49943,8 +50140,12 @@ index e7fd83ac..efb29b6e 100644
  import type { Database } from '@oga/supabase'
  
  type HoleRow = Database['public']['Tables']['holes']['Row']
-@@ -86,7 +87,7 @@ export function computeRoundSG(args: {
-   holes: HoleRow[]
+@@ -83,10 +84,10 @@ export function shotsCoverScore(
+ }
+ 
+ export function computeRoundSG(args: {
+-  holes: HoleRow[]
++  holes: Pick<HoleRow, 'id' | 'par'>[]
    holeScores: HoleScoreRow[]
    shots: ShotRow[]
 -  handicap: number
@@ -50191,7 +50392,7 @@ index 2c19be1b..4e93996c 100644
  
  /** A shot count as a list caption: '1 shot', '13 shots'. */
 diff --git a/packages/core/src/stats.ts b/packages/core/src/stats.ts
-index fabb4cd4..70c36775 100644
+index fabb4cd4..563c36d4 100644
 --- a/packages/core/src/stats.ts
 +++ b/packages/core/src/stats.ts
 @@ -1,5 +1,6 @@
@@ -50201,7 +50402,26 @@ index fabb4cd4..70c36775 100644
  import { NEAR_GREEN_YARDS } from './constants'
  import type { LieSlopeForward, LieSlopeSide, LieType, ShotCategory, ShotResult } from './constants'
  import { isFinishedRound, isPuttShot } from './round'
-@@ -187,6 +188,7 @@ export interface SGTrendPoint {
+@@ -17,7 +18,8 @@ type HoleScoreRow = Database['public']['Tables']['hole_scores']['Row']
+ type ShotRow = Database['public']['Tables']['shots']['Row']
+ 
+ export interface DetailedHoleScore extends HoleScoreRow {
+-  holes?: HoleRow | null
++  /** Only what getRoundsWithDetails reads: no id (the hole's id is hole_id). */
++  holes?: Pick<HoleRow, 'number' | 'par' | 'pin_lat' | 'pin_lng'> | null
+   shots?: ShotRow[] | null
+ }
+ 
+@@ -72,7 +74,7 @@ function lateralMissYards(shot: {
+ 
+ interface FlatHoleScore {
+   hs: HoleScoreRow
+-  hole: HoleRow
++  hole: NonNullable<DetailedHoleScore['holes']>
+   shots: ShotRow[]
+ }
+ 
+@@ -187,6 +189,7 @@ export interface SGTrendPoint {
    /** The round, so a chart reading can open it. */
    id: string
    date: string
@@ -50209,7 +50429,7 @@ index fabb4cd4..70c36775 100644
    offTee: number | null
    approach: number | null
    aroundGreen: number | null
-@@ -202,6 +204,7 @@ export function sgTrend(rounds: DetailedRound[]): SGTrendPoint[] {
+@@ -202,6 +205,7 @@ export function sgTrend(rounds: DetailedRound[]): SGTrendPoint[] {
      .map((r) => ({
        id: r.id,
        date: r.played_at,
@@ -50217,7 +50437,7 @@ index fabb4cd4..70c36775 100644
        offTee: roundSGPer18(r, r.sg_off_tee),
        approach: roundSGPer18(r, r.sg_approach),
        aroundGreen: roundSGPer18(r, r.sg_around_green),
-@@ -251,7 +254,7 @@ export function formatBandLabel(
+@@ -251,7 +255,7 @@ export function formatBandLabel(
  // Falls back to expected-strokes interpolation using the user's handicap.
  export function approachByDistance(
    rounds: DetailedRound[],
@@ -50226,7 +50446,7 @@ index fabb4cd4..70c36775 100644
  ): ApproachBandStat[] {
    const buckets: Record<string, { sgSum: number; n: number }> = {}
    for (const band of APPROACH_BANDS) buckets[band.key] = { sgSum: 0, n: 0 }
-@@ -546,9 +549,10 @@ export interface ClubDistanceShot {
+@@ -546,9 +550,10 @@ export interface ClubDistanceShot {
  }
  
  /** One shot's start→finish yards under the Club distances rule (no putts or
@@ -50239,7 +50459,7 @@ index fabb4cd4..70c36775 100644
    if (s.start_lat == null || s.start_lng == null || s.end_lat == null || s.end_lng == null) return null
    const d = haversineYards(s.start_lat, s.start_lng, s.end_lat, s.end_lng)
    return d < CLUB_DISTANCE_MIN_YARDS || d > CLUB_DISTANCE_MAX_YARDS ? null : d
-@@ -955,7 +959,7 @@ export interface DetailedStats {
+@@ -955,7 +960,7 @@ export interface DetailedStats {
  
  export function computeDetailedStats(
    rounds: DetailedRound[],
