@@ -31138,10 +31138,10 @@ index 2db83900..654c3c79 100644
            <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
          </View>
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..8aa6486b 100644
+index 38ea6a7f..1b9753da 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,326 @@
+@@ -1,411 +1,328 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -31207,6 +31207,7 @@ index 38ea6a7f..8aa6486b 100644
 +import { HoleModals } from './hole/HoleModals'
  import { FALLBACK_CENTER, type ActiveDialog } from './hole/types'
 +import { useClubDistances } from './hole/useClubDistances'
++import { useLastTeeClubs } from './hole/useLastTeeClubs'
 +import { useClubWheel } from './hole/useClubWheel'
  import { useHoleData } from './hole/useHoleData'
 -import { useHeroReadout } from './hooks/useHeroReadout'
@@ -31628,7 +31629,8 @@ index 38ea6a7f..8aa6486b 100644
 +  const wheel = useClubWheel({ bag, byClub, shotKey: `${holeNumber}:${data.shots.length}:${saved ? 's' : 'u'}` })
 +  // A shot starts on its likeliest club, as it does on its likeliest lie. It's
 +  // saved once the shot is finished, so it follows the pin and the lie till then.
-+  const guess = said.club ? null : guessClub({ clubs: wheel.rows, toPinYards, lie, par })
++  const lastTee = useLastTeeClubs(user?.id, data.round?.course_id, roundId).get(holeNumber) ?? null
++  const guess = said.club ? null : guessClub({ clubs: wheel.rows, toPinYards, lie, par, lastTee })
 +  const club = said.club ?? guess
 +  const unsaved: UnsavedShot | null = state.ball ? { at: state.ball, club, lie } : null
 +  // A spot tapped on the green is the first putt, not a shot to the green.
@@ -31793,7 +31795,7 @@ index 38ea6a7f..8aa6486b 100644
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +328,8 @@ export default function LiveRoundSession({
+@@ -413,8 +330,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -31804,7 +31806,7 @@ index 38ea6a7f..8aa6486b 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +341,45 @@ export default function LiveRoundSession({
+@@ -426,131 +343,45 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -31964,7 +31966,7 @@ index 38ea6a7f..8aa6486b 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +396,200 @@ export default function LiveRoundSession({
+@@ -567,319 +398,200 @@ export default function LiveRoundSession({
      )
    }
  
@@ -32470,7 +32472,7 @@ index 38ea6a7f..8aa6486b 100644
        </View>
  
        <HoleModals
-@@ -915,7 +625,7 @@ export default function LiveRoundSession({
+@@ -915,7 +627,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -32479,7 +32481,7 @@ index 38ea6a7f..8aa6486b 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +639,6 @@ export default function LiveRoundSession({
+@@ -929,11 +641,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -32491,7 +32493,7 @@ index 38ea6a7f..8aa6486b 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +651,31 @@ export default function LiveRoundSession({
+@@ -946,24 +653,31 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -32528,7 +32530,7 @@ index 38ea6a7f..8aa6486b 100644
            onEndRound={() => {
              setMenuOpen(false)
              setActiveDialog('end')
-@@ -974,9 +686,7 @@ export default function LiveRoundSession({
+@@ -974,9 +688,7 @@ export default function LiveRoundSession({
            }}
          />
        )}
@@ -34783,6 +34785,56 @@ index 6e98c33a..f9f6cbf3 100644
 -  }, [on, allowed, dispatchBall])
 +  return { ball, dispatchBall, roundState, setRoundState, gpsPosition, gpsFixAtRef, ballDraggingRef, lastSavedShotLocalIdRef }
  }
+diff --git a/apps/mobile/components/round/hole/useLastTeeClubs.ts b/apps/mobile/components/round/hole/useLastTeeClubs.ts
+new file mode 100644
+index 00000000..28433262
+--- /dev/null
++++ b/apps/mobile/components/round/hole/useLastTeeClubs.ts
+@@ -0,0 +1,44 @@
++import { useEffect, useMemo, useState } from 'react'
++import { lastTeeClubs, type TeeShot } from '@oga/core'
++import { getTeeShotsAtCourse } from '@oga/supabase'
++import { useAuth } from '../../../hooks/useAuth'
++import { logReadError, offlineKeys, readCache, writeCache } from '../../../lib/offlineCache'
++import { supabase } from '../../../lib/supabase'
++
++/** The club hit off each tee of this course last time, by hole number. The last
++ *  read is kept on the phone, so it's there at once and with no signal. */
++export function useLastTeeClubs(userId: string | undefined, courseId: string | undefined, roundId: string | undefined): Map<number, string> {
++  const { offline } = useAuth()
++  const [shots, setShots] = useState<TeeShot[]>([])
++
++  useEffect(() => {
++    setShots([])
++    if (!userId || !courseId) return
++    const key = offlineKeys.teeShots(userId, courseId)
++    let active = true
++    let read = false
++    void readCache<TeeShot[]>(key).then((saved) => {
++      if (active && !read && saved) setShots(saved)
++    })
++    if (!offline) {
++      void getTeeShotsAtCourse(supabase, userId, courseId).then(({ data, error, status }) => {
++        if (error) return logReadError('[useLastTeeClubs]', error, status)
++        const rows = data.map((r) => ({
++          hole: r.hole_scores.holes.number,
++          club: r.club!,
++          roundId: r.hole_scores.rounds.id,
++          playedAt: r.hole_scores.rounds.played_at,
++        }))
++        void writeCache(key, rows)
++        if (!active) return
++        read = true
++        setShots(rows)
++      })
++    }
++    return () => {
++      active = false
++    }
++  }, [userId, courseId, offline])
++
++  return useMemo(() => lastTeeClubs(shots, roundId), [shots, roundId])
++}
 diff --git a/apps/mobile/components/round/hole/usePutting.ts b/apps/mobile/components/round/hole/usePutting.ts
 new file mode 100644
 index 00000000..29f23a03
@@ -41133,6 +41185,19 @@ index ea76e75d..00000000
 -export async function markIntroTourSeen(userId: string): Promise<void> {
 -  await markSeenFlags(userId, [KEY])
 -}
+diff --git a/apps/mobile/lib/offlineCache.ts b/apps/mobile/lib/offlineCache.ts
+index c986fa9a..c88238ac 100644
+--- a/apps/mobile/lib/offlineCache.ts
++++ b/apps/mobile/lib/offlineCache.ts
+@@ -18,6 +18,8 @@ export const offlineKeys = {
+   round: (userId: string, roundId: string) => `oga.roundData.${userId}.${roundId}`,
+   holeShots: (userId: string, roundId: string, holeScoreId: string) =>
+     `oga.holeShots.${userId}.${roundId}.${holeScoreId}`,
++  /** Past tee shots on a course: the club a hole was started with. */
++  teeShots: (userId: string, courseId: string) => `oga.teeShots.${userId}.${courseId}`,
+   /** The last course's green_maps rows (#1381): outlines + bytea grids, ~50 KB. */
+   greenMaps: (userId: string) => `oga.greenMaps.${userId}`,
+   /** Home's last recent-rounds read, shown when a cold start has no signal. */
 diff --git a/apps/mobile/lib/satellite.ts b/apps/mobile/lib/satellite.ts
 new file mode 100644
 index 00000000..12254d5c
@@ -42309,12 +42374,12 @@ index 00000000..caa64eba
 +export const easeInOut = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 diff --git a/packages/core/src/club-guess.test.ts b/packages/core/src/club-guess.test.ts
 new file mode 100644
-index 00000000..f0ea2e2a
+index 00000000..882667fb
 --- /dev/null
 +++ b/packages/core/src/club-guess.test.ts
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,92 @@
 +import { describe, expect, it } from 'vitest'
-+import { chipClub, clubDistanceFields, guessClub, guessRange, type GuessClub } from './club-guess'
++import { chipClub, clubDistanceFields, guessClub, guessRange, lastTeeClubs, type GuessClub } from './club-guess'
 +
 +const c = (club: string, low: number | null, high: number | null): GuessClub => ({ club, low, high })
 +const clubs = [c('driver', 240, 265), c('3w', 215, 235), c('5w', 195, 212), c('6i', 166, 178), c('7i', 150, 165), c('8i', 138, 150), c('pw', 112, 124), c('lw', 70, 88)]
@@ -42389,15 +42454,31 @@ index 00000000..f0ea2e2a
 +    expect(guessRange({}, 148)).toEqual({ low: 148, high: 148 })
 +  })
 +})
++
++describe('the club off the tee last time', () => {
++  const shot = (hole: number, club: string, roundId: string, playedAt: string) => ({ hole, club, roundId, playedAt })
++  it('is the newest round’s, whatever order they were entered in, without the round in hand', () => {
++    const m = lastTeeClubs([shot(1, '7i', 'b', '2026-12-20'), shot(1, 'driver', 'a', '2026-12-01'), shot(3, '3w', 'a', '2026-12-01'), shot(1, '5w', 'now', '2026-12-31')], 'now')
++    expect([...m]).toEqual([[1, '7i'], [3, '3w']])
++  })
++  it('comes before the driver and the distance, only off the tee and only if still in the bag', () => {
++    const g = (lie: 'tee' | 'fairway', lastTee: string | null, par = 4) => guessClub({ clubs, toPinYards: 300, lie, par, lastTee })
++    expect(g('tee', '7i')).toBe('7i')
++    expect(g('tee', 'lw', 3)).toBe('lw')
++    expect(g('tee', '2i')).toBe('driver')
++    expect(g('tee', null)).toBe('driver')
++    expect(g('fairway', '7i')).toBe('3w')
++  })
++})
 diff --git a/packages/core/src/club-guess.ts b/packages/core/src/club-guess.ts
 new file mode 100644
-index 00000000..7ffc2caa
+index 00000000..a6cea946
 --- /dev/null
 +++ b/packages/core/src/club-guess.ts
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,87 @@
 +// The club a shot was most likely hit with (#personal), so entering a shot
-+// starts from a good guess: the driver off the tee on par 4s and 5s, else the
-+// club whose distance fits what's left to the pin. The player's own pick wins.
++// starts from a good guess: off a tee, the club hit there last time, or the
++// driver on par 4s and 5s; else the club whose distance fits what's left to the pin. The player's own pick wins.
 +import type { LieType } from './constants'
 +
 +export interface GuessClub {
@@ -42427,10 +42508,32 @@ index 00000000..7ffc2caa
 +  return low != null && high != null ? { low, high } : { low: typicalYards, high: typicalYards }
 +}
 +
-+/** `clubs` in bag order, without the putter. Null = nothing worth guessing. */
-+export function guessClub({ clubs, toPinYards, lie, par }: { clubs: readonly GuessClub[]; toPinYards: number | null; lie: LieType; par: number | null }): string | null {
++/** One past tee shot: which hole, with what, and in which round. */
++export interface TeeShot {
++  hole: number
++  club: string
++  roundId: string
++  playedAt: string
++}
++
++/** The club last hit off each hole's tee, by hole number, the round being
++ *  entered left out: its own shots are already on the hole. */
++export function lastTeeClubs(shots: readonly TeeShot[], roundId: string | undefined): Map<number, string> {
++  const last = new Map<number, TeeShot>()
++  for (const s of shots) {
++    if (s.roundId === roundId) continue
++    const was = last.get(s.hole)
++    if (!was || s.playedAt > was.playedAt) last.set(s.hole, s)
++  }
++  return new Map([...last].map(([hole, s]) => [hole, s.club]))
++}
++
++/** `clubs` in bag order, without the putter. `lastTee` is the club hit off this tee last time. Null = nothing worth guessing. */
++export function guessClub({ clubs, toPinYards, lie, par, lastTee = null }: { clubs: readonly GuessClub[]; toPinYards: number | null; lie: LieType; par: number | null; lastTee?: string | null }): string | null {
 +  // A recovery is whatever gets it out.
 +  if (lie === 'recovery' || lie === 'green') return null
++  // What was hit here last time, as long as it's still in the bag.
++  if (lie === 'tee' && lastTee && clubs.some((c) => c.club === lastTee)) return lastTee
 +  const driver = clubs.find((c) => c.club === 'driver')
 +  if (lie === 'tee' && par != null && par >= 4 && driver) return driver.club
 +  if (toPinYards == null) return null
@@ -45066,7 +45169,7 @@ index ea147e72..5ea52a97 100644
  // Belt-and-suspenders: every read/mutation filters on userId in addition
  // to RLS so a missing/misconfigured policy can't silently expose other
 diff --git a/packages/supabase/src/queries/shots.ts b/packages/supabase/src/queries/shots.ts
-index 4e583431..0e98dd4a 100644
+index 4e583431..125a86d2 100644
 --- a/packages/supabase/src/queries/shots.ts
 +++ b/packages/supabase/src/queries/shots.ts
 @@ -25,7 +25,7 @@ export const PATTERN_SHOT_COLUMNS = 'id, hole_score_id, user_id, shot_number, st
@@ -45078,6 +45181,27 @@ index 4e583431..0e98dd4a 100644
  
  export function getShotsForRound(
    client: OgaSupabaseClient,
+@@ -128,6 +128,20 @@ export async function getClubHistoryShots(client: OgaSupabaseClient, userId: str
+   }
+ }
+ 
++// The player's tee shots on one course, newest entered first: which club each
++// hole was started with. 1000 rows is over fifty rounds.
++export function getTeeShotsAtCourse(client: OgaSupabaseClient, userId: string, courseId: string) {
++  return client
++    .from('shots')
++    .select('club, hole_scores!inner(holes!inner(number), rounds!inner(id, played_at, course_id))')
++    .eq('user_id', userId)
++    .eq('shot_number', 1)
++    .eq('hole_scores.rounds.course_id', courseId)
++    .not('club', 'is', null)
++    .order('created_at', { ascending: false })
++    .limit(1000)
++}
++
+ export function createShot(client: OgaSupabaseClient, shot: ShotInsert) {
+   return client.from('shots').insert(shot).select().single()
+ }
 diff --git a/packages/supabase/src/types.ts b/packages/supabase/src/types.ts
 index ba5bba48..1b0db803 100644
 --- a/packages/supabase/src/types.ts
