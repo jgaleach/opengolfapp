@@ -41165,10 +41165,10 @@ index a925439d..00000000
 -}
 diff --git a/apps/mobile/components/round/new/AddCourse.tsx b/apps/mobile/components/round/new/AddCourse.tsx
 new file mode 100644
-index 00000000..41ea6115
+index 00000000..9387424f
 --- /dev/null
 +++ b/apps/mobile/components/round/new/AddCourse.tsx
-@@ -0,0 +1,371 @@
+@@ -0,0 +1,394 @@
 +import { useEffect, useRef, useState } from 'react'
 +import { ActivityIndicator, Linking, ScrollView, Text, TextInput, View } from 'react-native'
 +import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -41281,10 +41281,12 @@ index 00000000..41ea6115
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [])
 +
++  // Saved before its name was known: updating it puts the name right.
++  const renames = !!existing && !!plan && plan.part != null && / Course \d$/.test(existing.name)
 +  const save = (into: string | null) =>
 +    void run('Saving…', async (mine) => {
 +      const id = await saveCourse(plan!, into)
-+      if (mine()) onAdded({ id, name: into && existing ? existing.name : plan!.name })
++      if (mine()) onAdded({ id, name: into && existing && !renames ? existing.name : plan!.name })
 +    })
 +
 +  const back = () => {
@@ -41316,6 +41318,7 @@ index 00000000..41ea6115
 +          {plan ? plan.name : choices ? choices.club : course ? course.name : 'Search online'}
 +        </Text>
 +
++        {plan && / Course \d$/.test(plan.name) ? <Unnamed onName={(n) => setPlan((p) => p && { ...p, name: n })} /> : null}
 +        {plan ? (
 +          <PlanCard plan={plan} onPar={cyclePar} />
 +        ) : course ? null : (
@@ -41399,9 +41402,9 @@ index 00000000..41ea6115
 +
 +        {plan ? (
 +          <View style={{ gap: 10 }}>
-+            {existing ? <Text maxFontSizeMultiplier={FONT_CAP} style={SMALL}>{`You already have ${existing.name} here. Updating it keeps your rounds, and any pars and greens you've corrected.`}</Text> : null}
++            {existing ? <Text maxFontSizeMultiplier={FONT_CAP} style={SMALL}>{renames ? `You already have this one as ${existing.name}. Updating it gives it its proper name and keeps your rounds.` : `You already have ${existing.name} here. Updating it keeps your rounds, and any pars and greens you've corrected.`}</Text> : null}
 +            <Key tone="primary" accessibilityLabel={existing ? 'Update course' : 'Add course'} onPress={() => save(existing?.id ?? null)} disabled={!!busy} faceStyle={BIG_KEY}>
-+              <KeyText tone="primary" bold size={16}>{existing ? `Update ${existing.name}` : 'Add this course'}</KeyText>
++              <KeyText tone="primary" bold size={16}>{renames ? `Rename to ${plan.name}` : existing ? `Update ${existing.name}` : 'Add this course'}</KeyText>
 +            </Key>
 +            {existing ? (
 +              <Key accessibilityLabel="Add as a separate course" onPress={() => save(null)} disabled={!!busy} faceStyle={BIG_KEY}>
@@ -41427,6 +41430,26 @@ index 00000000..41ea6115
 +        </Text>
 +      </ScrollView>
 +    </PaperSurface>
++  )
++}
++
++/** The map doesn't say which of the club's courses this is: the player can. */
++function Unnamed({ onName }: { onName: (name: string) => void }) {
++  const [typed, setTyped] = useState('')
++  return (
++    <TextInput
++      value={typed}
++      onChangeText={setTyped}
++      onEndEditing={() => typed.trim() && onName(typed.trim())}
++      returnKeyType="done"
++      autoCapitalize="words"
++      autoCorrect={false}
++      maxLength={100}
++      placeholder="Know its proper name? Type it here"
++      placeholderTextColor={P.inkDim}
++      accessibilityLabel="The course's name"
++      style={[inputStyle, { borderColor: P.line, marginBottom: 14 }]}
++    />
 +  )
 +}
 +
@@ -44499,13 +44522,13 @@ index 820d3457..467bf83b 100644
    return { bag, isLoading, error, refetch }
 diff --git a/apps/mobile/lib/addCourse.ts b/apps/mobile/lib/addCourse.ts
 new file mode 100644
-index 00000000..0ea9724c
+index 00000000..479286ea
 --- /dev/null
 +++ b/apps/mobile/lib/addCourse.ts
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,88 @@
 +import { useSyncExternalStore } from 'react'
 +import * as SecureStore from 'expo-secure-store'
-+import { sameCourse } from '@oga/core'
++import { samePart, sameCourse, sameUnnamed } from '@oga/core'
 +import { checkCardKey, type CoursePlan } from './findCourse'
 +import { supabase } from './supabase'
 +
@@ -44570,7 +44593,11 @@ index 00000000..0ea9724c
 +    .gte('lng', plan.at.lng - 2 * d)
 +    .lte('lng', plan.at.lng + 2 * d)
 +  if (error) throw new Error("Couldn't check your courses. Check your signal and try again.")
-+  const hit = (data ?? []).find((c) => c.lat != null && c.lng != null && sameCourse({ name: c.name, at: { lat: c.lat, lng: c.lng } }, plan))
++  const saved = (data ?? []).flatMap((c) => (c.lat != null && c.lng != null ? [{ id: c.id, name: c.name, at: { lat: c.lat, lng: c.lng } }] : []))
++  // One of a club's several courses must match by its own name: the Queen's is
++  // not an update of the King's.
++  const part = plan.part
++  const hit = part ? (saved.find((c) => samePart(c, plan, part)) ?? saved.find((c) => sameUnnamed(c, plan))) : saved.find((c) => sameCourse(c, plan))
 +  return hit ? { id: hit.id, name: hit.name } : null
 +}
 +
@@ -44729,10 +44756,10 @@ index 00000000..42fe801f
 +}
 diff --git a/apps/mobile/lib/findCourse.ts b/apps/mobile/lib/findCourse.ts
 new file mode 100644
-index 00000000..e6e8be92
+index 00000000..5da0cf79
 --- /dev/null
 +++ b/apps/mobile/lib/findCourse.ts
-@@ -0,0 +1,496 @@
+@@ -0,0 +1,505 @@
 +import { clubQuery, courseCard as cc, osmGreenMap, type ListedCourse } from '@oga/core'
 +import { centroid, fetchOverpass, matchHoles, parseElements } from '@oga/supabase'
 +
@@ -44766,6 +44793,8 @@ index 00000000..e6e8be92
 +
 +export interface CoursePlan {
 +  name: string
++  /** Which of a club's courses this is ("King's"), when it has several. */
++  part: string | null
 +  at: LatLng
 +  openId: string | null
 +  holes: PlanHole[]
@@ -44801,7 +44830,7 @@ index 00000000..e6e8be92
 +  ]).finally(() => clearTimeout(timer))
 +}
 +
-+const courseTag = (t: Raw | undefined): string => String(t?.['golf:course:name'] ?? t?.course ?? t?.['golf:course'] ?? '')
++const courseTag = (t: Raw | undefined): string => String(t?.['golf:course:name'] ?? t?.['course:name'] ?? t?.course ?? t?.['golf:course'] ?? '')
 +
 +class Refused extends Error {}
 +
@@ -45103,18 +45132,24 @@ index 00000000..e6e8be92
 +  const toMap = (ds: Drawn[]): cc.MapHole[] => ds.map((d) => ({ ref: d.ref, yards: d.yards, parTag: null }))
 +  const middleOf = (ds: Drawn[]): LatLng => ({ lat: ds.reduce((n, d) => n + mid(d).lat, 0) / ds.length, lng: ds.reduce((n, d) => n + mid(d).lng, 0) / ds.length })
 +
++  // A club's courses, where the map says which each hole belongs to.
++  const groups = rings ? cc.namedCourses(drawn, (d) => inside(mid(d), rings)) : []
++  const group = groups.find((g) => g.name === picked) ?? null
++  if (group) own = group.holes
++  const rest = groups.length ? own.filter((d) => !groups.some((g) => g.holes.includes(d))) : own
++
 +  const named = f.cards.filter((c) => picked && c.name === picked)
 +  const cards = (named.length ? named : f.cards).map((c) => c.card)
-+  const routes = own.length && !once(own) ? cc.routesHere(own) : []
++  const routes = group || !rest.length || (!groups.length && once(own)) ? [] : cc.routesHere(rest)
 +
 +  // Several courses in one club, and none asked for by name: say which there are.
-+  if (!f.exact && !picked && routes.length > 1) {
++  if (!f.exact && !picked && groups.length + routes.length > 1) {
 +    const byCard = f.cards.flatMap((c) => {
 +      const m = cc.matchCard(own, [c.card])
 +      return m ? [{ label: c.name, holes: m.holes }] : []
 +    })
-+    const options: { label: string; holes: Drawn[] }[] = []
-+    for (const o of byCard) if (!options.some((x) => x.holes.filter((h) => o.holes.includes(h)).length > 9)) options.push(o)
++    const options: { label: string; holes: Drawn[] }[] = groups.map((g) => ({ label: g.name, holes: g.holes }))
++    for (const o of byCard) if (!options.some((x) => x.holes.filter((h) => o.holes.includes(h)).length >= o.holes.length / 2)) options.push(o)
 +    routes.filter((rt) => rt.length >= 9).forEach((rt, i) => {
 +      if (!options.some((x) => x.holes.filter((h) => rt.includes(h)).length >= rt.length / 2)) options.push({ label: `Course ${i + 1}`, holes: rt })
 +    })
@@ -45134,7 +45169,7 @@ index 00000000..e6e8be92
 +  let pick: { card: cc.Card; fit: cc.Fit } | null = null
 +  const nth = /^Course (\d)$/.exec(picked ?? '')
 +  if (nth) mine = routes.filter((x) => x.length >= 9)[Number(nth[1]) - 1] ?? []
-+  for (const set of nth ? [] : [own, drawn]) {
++  for (const set of nth ? [] : group ? [own] : [own, drawn]) {
 +    if (pick || !set.length) continue
 +    const simple = once(set) ? cc.pickCard(cards, toMap(set)) : null
 +    const routed = simple ? null : cc.matchCard(set, cards)
@@ -45219,7 +45254,8 @@ index 00000000..e6e8be92
 +  })
 +  const middle = matched.length ? centroid(matched.flatMap((h) => [h.tee, h.pin])) : null
 +  return {
-+    name: !picked ? place.name : /^Course \d$/.test(picked) ? `${place.name} ${picked}` : picked,
++    name: !picked ? place.name : group ? cc.clubCourse(place.name, group.name) : /^Course \d$/.test(picked) ? `${place.name} ${picked}` : picked,
++    part: group?.name ?? null,
 +    at: middle ? { lat: middle.lat, lng: middle.lon } : place.at,
 +    openId: place.openId,
 +    holes,
@@ -47248,10 +47284,10 @@ index 00000000..c00db15c
 +})
 diff --git a/packages/core/src/course-card.ts b/packages/core/src/course-card.ts
 new file mode 100644
-index 00000000..ae8b5766
+index 00000000..f09f8769
 --- /dev/null
 +++ b/packages/core/src/course-card.ts
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,253 @@
 +// Adding a course: choosing the right place and the right scorecard. No network,
 +// no database. Kept the same as personal/courses/card.ts.
 +export interface LatLng { lat: number; lng: number }
@@ -47379,8 +47415,8 @@ index 00000000..ae8b5766
 +
 +/** The men's tees; the longest gives the course's own pars and stroke indexes. */
 +export function golfCourseApiCard(raw: Raw): Card | null {
-+  const tees: CardTee[] = (raw.tees?.male ?? []).flatMap((t: Raw) => {
-+    const holes: CardHole[] = (t.holes ?? []).map((h: Raw, i: number) => ({ number: i + 1, par: num(h.par) ?? 0, yards: num(h.yardage), si: num(h.handicap) }))
++  const tees: CardTee[] = (Array.isArray(raw.tees?.male) ? raw.tees.male : []).flatMap((t: Raw) => {
++    const holes: CardHole[] = (Array.isArray(t.holes) ? t.holes : []).map((h: Raw, i: number) => ({ number: i + 1, par: num(h.par) ?? 0, yards: num(h.yardage), si: num(h.handicap) }))
 +    if (holes.length < 9 || holes.some((h) => h.par < 3 || h.par > 6)) return []
 +    const si = holes.map((h) => h.si)
 +    // Stroke indexes are used only when they are a complete set.
@@ -47478,6 +47514,32 @@ index 00000000..ae8b5766
 +    if (fit && fit.conflicts.length <= 2) return { card, holes: r.holes, fit: { ...fit, yardsOff: r.off } }
 +  }
 +  return null
++}
++
++/** The courses the map names hole by hole ("The King's", "West Course"), each
++ *  with its holes. `here` says whether a hole is on this club's land: a
++ *  neighbour's course is left out. Holes with no name fill a course's gaps. */
++export function namedCourses<T extends DrawnHole & { course: string }>(all: T[], here: (h: T) => boolean): { name: string; holes: T[] }[] {
++  const by = new Map<string, T[]>()
++  for (const h of all) {
++    const key = words(h.course).join(' ')
++    if (key) by.set(key, [...(by.get(key) ?? []), h])
++  }
++  const spare = all.filter((h) => !words(h.course).length && here(h))
++  return [...by.values()].flatMap((hs) => {
++    if (hs.filter(here).length <= hs.length / 2) return []
++    const once = new Set(hs.map((h) => h.ref)).size === hs.length ? hs : (routesHere(hs)[0] ?? [])
++    const holes = once.length >= 7 ? fillGaps(once, spare) : once
++    return holes.length >= 9 ? [{ name: hs[0]!.course.trim().replace(/^the\s+/i, ''), holes: holes.sort((a, b) => a.ref - b.ref) }] : []
++  })
++}
++
++/** "Gleneagles Golf Resort" + "King's" is "Gleneagles King's"; a course name
++ *  that already says the club stays as it is. */
++export function clubCourse(club: string, course: string): string {
++  const short = club.replace(/(\s+(golf|club|resort|courses?|links|hotel|spa|country|and|&|international|complex|centre))+$/i, '').trim() || club
++  const own = words(short)
++  return own.length && own.every((w) => words(course).includes(w)) ? course : `${short} ${course}`
 +}
 diff --git a/packages/core/src/course-search.test.ts b/packages/core/src/course-search.test.ts
 new file mode 100644
@@ -47581,10 +47643,10 @@ index 00000000..7cc4b7d3
 +})
 diff --git a/packages/core/src/course-search.ts b/packages/core/src/course-search.ts
 new file mode 100644
-index 00000000..ffe0a9b2
+index 00000000..3a147a41
 --- /dev/null
 +++ b/packages/core/src/course-search.ts
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,128 @@
 +// Searching the course list the app carries: as you type, forgiving a slip,
 +// nearest first. No network.
 +import { km, words, type LatLng } from './course-card'
@@ -47692,9 +47754,25 @@ index 00000000..ffe0a9b2
 +  return ca.some((x) => cb.includes(x)) || (!ca.length && !cb.length)
 +}
 +
++/** Whether a saved course is this one of a club's several: near, of the same
++ *  club, and with the course's own name in it. */
++export function samePart(saved: { name: string; at: LatLng }, plan: { name: string; at: LatLng }, part: string): boolean {
++  const s = words(saved.name)
++  const p = words(part)
++  const club = words(plan.name).filter((w) => !p.includes(w))
++  return km(saved.at, plan.at) <= 1.5 && p.every((w) => s.includes(w)) && (!club.length || club.some((w) => s.includes(w)))
++}
++
++/** Saved as "Course 2" before its name was known, over the same ground. */
++export function sameUnnamed(saved: { name: string; at: LatLng }, plan: { at: LatLng }): boolean {
++  return / Course \d$/.test(saved.name) && km(saved.at, plan.at) <= 0.12
++}
++
++const PLACE = new Set(['resort', 'hotel', 'spa', 'international', 'complex', 'centre', 'society', 'golfing', 'no'])
++
 +/** What to ask a scorecard list for: the club, without "golf", numbers or "East". */
 +export function clubQuery(name: string): string {
-+  const w = words(name).filter((x) => !TELLS.has(x) && x !== 'no' && x !== 'society' && x !== 'golfing')
++  const w = words(name).filter((x) => !TELLS.has(x) && !PLACE.has(x))
 +  return (w.length ? w : words(name)).slice(0, 2).join(' ')
 +}
 diff --git a/packages/core/src/finish-round.ts b/packages/core/src/finish-round.ts
@@ -47985,6 +48063,120 @@ index 7c5b66b6..c6b783d0 100644
    })
  }
  
+diff --git a/packages/core/src/named-courses.test.ts b/packages/core/src/named-courses.test.ts
+new file mode 100644
+index 00000000..b5ac464e
+--- /dev/null
++++ b/packages/core/src/named-courses.test.ts
+@@ -0,0 +1,108 @@
++import { describe, expect, it } from 'vitest'
++import { clubCourse, namedCourses, type LatLng } from './course-card'
++import { clubQuery, samePart, sameUnnamed } from './course-search'
++
++// Gleneagles as OpenStreetMap has it: three named courses side by side, hole 7
++// of the Centenary with no name, and a few holes of Auchterarder next door.
++const HOLES = `PGA Centenary|10|56.27783,-3.73738|56.27831,-3.73451
++PGA Centenary|11|56.27913,-3.73496|56.28152,-3.73643
++PGA Centenary|12|56.28245,-3.73441|56.28523,-3.73855
++PGA Centenary|13|56.28576,-3.73830|56.28415,-3.73199
++PGA Centenary|14|56.28480,-3.73341|56.28677,-3.73628
++PGA Centenary|15|56.28733,-3.73584|56.28487,-3.73085
++PGA Centenary|16|56.28440,-3.73062|56.28068,-3.73463
++PGA Centenary|17|56.28068,-3.73339|56.27915,-3.73396
++PGA Centenary|18|56.27868,-3.73526|56.28010,-3.74194
++PGA Centenary|1|56.28075,-3.74474|56.27798,-3.74097
++PGA Centenary|2|56.27808,-3.73963|56.27405,-3.73917
++PGA Centenary|3|56.27244,-3.74119|56.27360,-3.74629
++PGA Centenary|4|56.27397,-3.74672|56.27380,-3.75007
++PGA Centenary|5|56.27370,-3.75112|56.27519,-3.75733
++PGA Centenary|6|56.27507,-3.75449|56.27464,-3.75159
++|7|56.27416,-3.75198|56.27413,-3.74528
++PGA Centenary|8|56.27523,-3.74638|56.27365,-3.74113
++PGA Centenary|9|56.27256,-3.73817|56.27741,-3.73713
++The King's|1|56.28054,-3.74755|56.27761,-3.74819
++The King's|2|56.27758,-3.74938|56.27693,-3.74324
++The King's|3|56.27659,-3.74296|56.27496,-3.74767
++The King's|4|56.27528,-3.74818|56.27583,-3.75446
++The King's|5|56.27627,-3.75488|56.27607,-3.75742
++The King's|6|56.27552,-3.75781|56.27567,-3.76451
++The King's|7|56.27627,-3.76413|56.27803,-3.76947
++The King's|8|56.27779,-3.76956|56.27756,-3.77220
++The King's|9|56.27702,-3.77300|56.27564,-3.76724
++The King's|10|56.27539,-3.76675|56.27678,-3.77355
++The King's|11|56.27689,-3.77428|56.27850,-3.77266
++The King's|12|56.27897,-3.77280|56.27877,-3.76628
++The King's|13|56.27843,-3.76651|56.27731,-3.76010
++The King's|14|56.27765,-3.76020|56.27738,-3.75550
++The King's|15|56.27710,-3.75575|56.27591,-3.74926
++The King's|16|56.27564,-3.74780|56.27677,-3.74914
++The King's|17|56.27688,-3.74969|56.27773,-3.75496
++The King's|18|56.27800,-3.75567|56.28027,-3.74843
++The Queen's|1|56.28036,-3.75085|56.28061,-3.75644
++The Queen's|2|56.28012,-3.75601|56.28028,-3.75800
++The Queen's|3|56.28077,-3.75754|56.28065,-3.76339
++The Queen's|4|56.28114,-3.76322|56.28125,-3.76842
++The Queen's|5|56.28116,-3.77033|56.28036,-3.77207
++The Queen's|6|56.28086,-3.77254|56.28002,-3.77832
++The Queen's|7|56.28015,-3.77925|56.27644,-3.78183
++The Queen's|8|56.27628,-3.78105|56.27634,-3.77659
++The Queen's|9|56.27679,-3.77689|56.27935,-3.77902
++The Queen's|10|56.27960,-3.77826|56.27724,-3.77456
++The Queen's|11|56.27756,-3.77444|56.27953,-3.77727
++The Queen's|12|56.27976,-3.77680|56.27960,-3.77080
++The Queen's|13|56.27988,-3.77053|56.28090,-3.77010
++The Queen's|14|56.28105,-3.76976|56.28060,-3.76702
++The Queen's|15|56.28069,-3.76634|56.27976,-3.76321
++The Queen's|16|56.27941,-3.76344|56.27997,-3.75814
++The Queen's|17|56.27969,-3.75856|56.27960,-3.75566
++The Queen's|18|56.27949,-3.75496|56.28030,-3.74932
++|1|56.29044,-3.72260|56.28754,-3.72493
++|2|56.28737,-3.72499|56.28931,-3.72804
++|7|56.28725,-3.73523|56.28885,-3.73060`
++  .split('\n')
++  .map((l) => {
++    const [course, ref, tee, pin] = l.split('|') as [string, string, string, string]
++    const at = (s: string): LatLng => ({ lat: Number(s.split(',')[0]), lng: Number(s.split(',')[1]) })
++    return { course, ref: Number(ref), tee: at(tee), pin: at(pin), yards: null }
++  })
++const resort = (h: { tee: LatLng }) => h.tee.lng < -3.7300 && h.tee.lat < 56.2875 && !(h.tee.lat > 56.287 && h.tee.lng > -3.7355)
++
++describe('a club with several courses', () => {
++  const got = namedCourses(HOLES, resort)
++
++  it('takes the names from the map', () => {
++    expect(got.map((g) => g.name)).toEqual(['PGA Centenary', "King's", "Queen's"])
++  })
++
++  it('gives each all 18, the unnamed hole going where it joins on', () => {
++    for (const g of got) expect(g.holes.map((h) => h.ref)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
++    expect(got[0]!.holes[6]!.tee.lat).toBeCloseTo(56.27416, 5)
++  })
++
++  it('leaves out a named course next door', () => {
++    const next = HOLES.map((h) => ({ ...h, course: h.course === "The Queen's" ? "The Queen's" : '' }))
++    expect(namedCourses(next, () => false)).toEqual([])
++  })
++
++  it('names them after the club', () => {
++    expect(clubCourse('Gleneagles Golf Resort', "King's")).toBe("Gleneagles King's")
++    expect(clubCourse('Wentworth Club', 'West Course')).toBe('Wentworth West Course')
++    expect(clubCourse('Sunningdale Golf Club', 'Sunningdale New Course')).toBe('Sunningdale New Course')
++    expect(clubCourse('The Belfry', 'Brabazon')).toBe('The Belfry Brabazon')
++  })
++
++  it('never takes one for another', () => {
++    const at = { lat: 56.278, lng: -3.76 }
++    const queens = { name: "Gleneagles Queen's", at }
++    expect(samePart({ name: "Gleneagles King's", at }, queens, "Queen's")).toBe(false)
++    expect(samePart({ name: "Gleneagles Resort (Queen's)", at }, queens, "Queen's")).toBe(true)
++    expect(sameUnnamed({ name: 'Gleneagles Golf Resort Course 2', at }, queens)).toBe(true)
++    expect(sameUnnamed({ name: 'Gleneagles Golf Resort Course 2', at: { lat: 56.28, lng: -3.77 } }, queens)).toBe(false)
++  })
++
++  it('asks for the club, not the resort', () => {
++    expect(clubQuery('Gleneagles Golf Resort')).toBe('gleneagles')
++  })
++})
 diff --git a/packages/core/src/putt-entry.test.ts b/packages/core/src/putt-entry.test.ts
 new file mode 100644
 index 00000000..1c0ddff4

@@ -60,7 +60,8 @@ begin
     v_new := true;
   else
     update public.courses c
-       set lat = coalesce((p->>'lat')::float8, c.lat),
+       set name = case when c.name ~ ' Course [0-9]$' then btrim(p->>'name') else c.name end, -- its proper name, once known
+           lat = coalesce((p->>'lat')::float8, c.lat),
            lng = coalesce((p->>'lng')::float8, c.lng),
            external_id = coalesce(c.external_id, p->>'external_id'),
            approved_at = coalesce(c.approved_at, now())
