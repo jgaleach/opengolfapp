@@ -28860,12 +28860,12 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..4a562841 100644
+index 5f5b448c..cdc5c906 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
-@@ -1,64 +1,54 @@
+@@ -1,64 +1,56 @@
 -import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
++import { forwardRef, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
  import { haptic } from '../../lib/haptics'
 -import { View } from 'react-native'
 +import { Text, View } from 'react-native'
@@ -28878,7 +28878,6 @@ index 5f5b448c..4a562841 100644
 -  RING_MIN_SHOTS,
 -  ringSpread,
 -  NEAR_GREEN_YARDS,
-+  type CameraSpot,
    type ScreenBox,
 -  FEET_PER_YARD,
  } from '@oga/core'
@@ -28916,6 +28915,9 @@ index 5f5b448c..4a562841 100644
  export type { HoleMapPhase, LatLng }
  
 +const NO_PLATES: [] = []
++// A flicked map glides a moment, not a second or more: a glide still running
++// pulled against the next zoom.
++const GESTURES = { panDecelerationFactor: 0.994 }
 +const NO_SHOTS: LatLng[] = []
 +
 +/** What a hole has on the map: its flag and the path of its shots. */
@@ -28951,7 +28953,7 @@ index 5f5b448c..4a562841 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +62,51 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +64,60 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -28963,6 +28965,15 @@ index 5f5b448c..4a562841 100644
 +  if (!imagery) return <View style={{ flex: 1, backgroundColor: '#1f2a1f' }} />
 +  return <HoleMapView {...props} imagery={imagery} />
 +}
++
++// Its own component so it renders once a hole, not on every render of the map:
++// each one had iOS reset the camera's limits, even in the middle of a pinch.
++const HoleCamera = memo(forwardRef<Mapbox.Camera, { lat: number; lng: number }>(function HoleCamera({ lat, lng }, ref) {
++  const settings = useMemo(() => ({ centerCoordinate: [lng, lat] as [number, number], zoomLevel: 17, pitch: 0 }), [lat, lng])
++  // Past 20 there's no satellite imagery, just the style's plain background — a
++  // fit over points a few yards apart zoomed there and blanked the map.
++  return <Mapbox.Camera ref={ref} defaultSettings={settings} maxZoomLevel={20} />
++}))
 +
 +function HoleMapView({
 +  imagery,
@@ -29024,7 +29035,7 @@ index 5f5b448c..4a562841 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,79 +115,25 @@ export function HoleMap({
+@@ -130,102 +126,48 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -29044,7 +29055,9 @@ index 5f5b448c..4a562841 100644
 -  // When onMapIdle does fire, both bump the tick; the re-measure is idempotent.
 +  const [ballKey, setBallKey] = useState(0)
 +  // Camera heading as of the last settle, for the magnifier.
-+  const settledCamRef = useRef<CameraSpot | null>(null)
++  const headingRef = useRef(0)
++  const cameraRef = useRef<Mapbox.Camera>(null)
++  const flight = useCameraFlight(cameraRef, mapSize)
    const camStillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
    useEffect(() => () => clearTimeout(camStillTimer.current ?? undefined), [])
 -  // Aim tag keeps clear of the dock's stacks (it slid under the ruler at
@@ -29110,7 +29123,15 @@ index 5f5b448c..4a562841 100644
      const last = lastHeadingRef.current
      if (last != null && Math.abs(((deg - last + 540) % 360) - 180) < 1) return
      lastHeadingRef.current = deg
-@@ -215,17 +146,14 @@ export function HoleMap({
+     onHeading?.(deg)
+   }
+-  const cameraRef = useHoleCamera({
++  useHoleCamera({
++    cameraRef,
++    flight,
+     center,
+     ball,
+     pin,
      roundPin,
      phase,
      styleLoaded,
@@ -29127,12 +29148,11 @@ index 5f5b448c..4a562841 100644
    })
  
 -  const recenterOnGps = useCameraMoves({ cameraRef, styleLoaded, fitHole, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase, onRecenterBall })
-+  const flight = useCameraFlight(cameraRef, settledCamRef)
-+  const recenterOnGps = useCameraMoves({ cameraRef, flight, onFramed: () => setLeaving(null), styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin, isPlaceBallPhase })
++  const recenterOnGps = useCameraMoves({ cameraRef, flight, onFramed: () => setLeaving(null), holeNumber, styleLoaded, fitHole, closeUp, mapSize, focusOn, gpsPosition, roundPin, pin })
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,162 +180,19 @@ export function HoleMap({
+@@ -252,162 +194,19 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -29298,7 +29318,7 @@ index 5f5b448c..4a562841 100644
      if (ordered.length < 2) return null
      return {
        type: 'Feature' as const,
-@@ -417,7 +202,7 @@ export function HoleMap({
+@@ -417,7 +216,7 @@ export function HoleMap({
          coordinates: ordered.map(toCoord),
        },
      }
@@ -29307,7 +29327,7 @@ index 5f5b448c..4a562841 100644
  
    // Per-segment midpoint + distance for the small labels rendered along
    // the breadcrumb. Only segments between fully-resolved waypoint pairs
-@@ -448,7 +233,7 @@ export function HoleMap({
+@@ -448,7 +247,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -29316,7 +29336,7 @@ index 5f5b448c..4a562841 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +246,32 @@ export function HoleMap({
+@@ -461,7 +260,38 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -29346,11 +29366,17 @@ index 5f5b448c..4a562841 100644
 +  useEffect(() => {
 +    shown.current = { ...here, ball }
 +  })
++  // A flight always ends, but the shield below must never outlive one.
++  useEffect(() => {
++    if (!leaving) return
++    const t = setTimeout(() => setLeaving(null), 3000)
++    return () => clearTimeout(t)
++  }, [leaving])
 +  const trails = leaving && leaving.hole !== holeNumber ? [leaving, here] : [here]
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,28 +330,25 @@ export function HoleMap({
+@@ -520,28 +350,26 @@ export function HoleMap({
        onPlacePin?.(c)
        return
      }
@@ -29365,8 +29391,9 @@ index 5f5b448c..4a562841 100644
 -    if (isAimPhase && tapToSetAim) onSetAim(c)
    }
  
-   const hold = useHoldToMark({ enabled: holdLive, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
+-  const hold = useHoldToMark({ enabled: holdLive, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
 -  const mapGestures = useMemo(() => Gesture.Race(longPress, hold), [longPress, hold])
++  const hold = useHoldToMark({ enabled: holdLive && trails.length === 1, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
 +  const mapGestures = useMemo(() => Gesture.Race(hold), [hold])
  
    return (
@@ -29374,7 +29401,8 @@ index 5f5b448c..4a562841 100644
        <View
          style={{ flex: 1, position: 'relative' }}
          onTouchStart={(e) => {
-+          flight.land()
++          if (trails.length > 1) return
++          flight.touch()
            // Over a GL marker the touch target is the MapView, which fills this view.
            lastTouchRef.current = [e.nativeEvent.locationX, e.nativeEvent.locationY]
 -          const warmAt = isAimPhase ? aim : ball ?? center
@@ -29383,7 +29411,7 @@ index 5f5b448c..4a562841 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,49 +357,35 @@ export function HoleMap({
+@@ -550,68 +378,45 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -29405,7 +29433,7 @@ index 5f5b448c..4a562841 100644
              const [lng, lat] = state.properties.center
              if (lng != null && lat != null) {
 -              settledCamRef.current = { lng, lat, heading: state.properties.heading }
-+              settledCamRef.current = { at: { lat, lng }, zoom: state.properties.zoom, heading: state.properties.heading }
++              headingRef.current = state.properties.heading
                feedHeading(state.properties.heading)
              }
 -            void measureLastShot()
@@ -29417,15 +29445,13 @@ index 5f5b448c..4a562841 100644
 -          // round's callout, the aim view's gesture latch, the wayfinder, and
 -          // the wind key's live heading (passed on only when it turns a degree),
 -          // and the OB pill's on-screen check (#1964).
-+          // Subscribed only while needed (it fires every frame).
-           onCameraChanged={
+-          onCameraChanged={
 -            onCameraChanged || isAimPhase || wayfinderBottom != null || obCallout
-+            onCameraChanged || wayfinderBottom != null
-               ? (state) => {
-                   feedHeading(state.properties.heading)
+-              ? (state) => {
+-                  feedHeading(state.properties.heading)
 -                  if (state.gestures.isGestureActive) userGesturedRef.current = true
-                   wayfinderFeed.current?.move(state)
-                   clearTimeout(camStillTimer.current ?? undefined)
+-                  wayfinderFeed.current?.move(state)
+-                  clearTimeout(camStillTimer.current ?? undefined)
 -                  camStillTimer.current = setTimeout(() => {
 -                    if (isAimPhase) setIdleTick((t) => t + 1)
 -                    wayfinderFeed.current?.settle()
@@ -29437,11 +29463,46 @@ index 5f5b448c..4a562841 100644
 -                      void measureLastShot()
 -                    }
 -                  }, 200)
-+                  camStillTimer.current = setTimeout(() => wayfinderFeed.current?.settle(), 200)
-                   onCameraChanged?.()
-                 }
-               : onHeading
-@@ -635,163 +428,73 @@ export function HoleMap({
+-                  onCameraChanged?.()
+-                }
+-              : onHeading
+-                ? (state) => feedHeading(state.properties.heading)
+-                : undefined
+-          }
++          // Up the hole and straight down, always: a pinch only ever zooms and
++          // pans. It used to turn and tilt the map too.
++          rotateEnabled={false}
++          pitchEnabled={false}
++          gestureSettings={GESTURES}
++          onCameraChanged={(state) => {
++            const { center: at, zoom, heading } = state.properties
++            if (at[0] != null && at[1] != null) flight.saw({ at: { lat: at[1], lng: at[0] }, zoom, heading })
++            feedHeading(heading)
++            if (wayfinderBottom != null) {
++              wayfinderFeed.current?.move(state)
++              clearTimeout(camStillTimer.current ?? undefined)
++              camStillTimer.current = setTimeout(() => wayfinderFeed.current?.settle(), 200)
++            }
++            onCameraChanged?.()
++          }}
+         >
+-          <Mapbox.Camera
+-            ref={cameraRef}
+-            defaultSettings={{
+-              centerCoordinate: toCoord(center),
+-              zoomLevel: 17,
+-              pitch: 0,
+-            }}
+-            // Past 20 there's no satellite imagery, just the style's plain
+-            // background — a fit over points a few yards apart (first shot
+-            // logged at the pin) zoomed there and blanked the map.
+-            maxZoomLevel={20}
+-          />
++          <HoleCamera ref={cameraRef} lat={center.lat} lng={center.lng} />
+ 
+           {/* Bearing intentionally not enabled — drives the magnetometer
+               continuously, which costs ~2-4 %/hr over a 4-hour round, and
+@@ -635,163 +440,73 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -29463,24 +29524,8 @@ index 5f5b448c..4a562841 100644
 -              plates={livePlates}
 -              belowLayerID={effectivePin ? BELOW : undefined}
 -            />
-+            trails.map((t) => (
-+              <BreadcrumbLayers
-+                key={`trail-${t.hole}`}
-+                idPrefix={`h${t.hole}-`}
-+                previousShots={t.shots}
-+                previousShotsLine={t.line}
-+                segments={t.segments}
-+                styleLoaded={styleLoaded}
-+                isPinMode={isPinMode}
-+                toDisplay={toDisplay}
-+                obs={t.obs}
-+                numbers={t.shots.map((_, i) => i + 1)}
-+                plates={t.plates}
-+                belowLayerID={trails.some((x) => x.pin) ? BELOW : undefined}
-+              />
-+            ))
-           )}
- 
+-          )}
+-
 -          {/* Mounted for the whole live hole so the map has it before a Mark; see MarkStamp. */}
 -          {markStamp && !pastCrumbs && (markStamp.hole === holeNumber || ball) && (
 -            <MarkStamp
@@ -29508,8 +29553,24 @@ index 5f5b448c..4a562841 100644
 -              live={overlayLive}
 -              dimArc={patternRing}
 -            />
--          )}
--
++            trails.map((t) => (
++              <BreadcrumbLayers
++                key={`trail-${t.hole}`}
++                idPrefix={`h${t.hole}-`}
++                previousShots={t.shots}
++                previousShotsLine={t.line}
++                segments={t.segments}
++                styleLoaded={styleLoaded}
++                isPinMode={isPinMode}
++                toDisplay={toDisplay}
++                obs={t.obs}
++                numbers={t.shots.map((_, i) => i + 1)}
++                plates={t.plates}
++                belowLayerID={trails.some((x) => x.pin) ? BELOW : undefined}
++              />
++            ))
+           )}
+ 
 -          {styleLoaded && !isPinMode && showAim && ball && aim && pattern && (
 -            <DispersionLayers ball={ball} aim={aim} pattern={pattern} />
 +          {/* The putt's length, on the trail from ball to flag. */}
@@ -29560,11 +29621,9 @@ index 5f5b448c..4a562841 100644
                }}
              >
 -              <FlagMarker tone={flagTone} hole={holeNumber} k={cupK} />
-+              <FlagMarker tone={flagTone} hole={t.hole} k={cupK} />
-             </Mapbox.PointAnnotation>
+-            </Mapbox.PointAnnotation>
 -          )}
-+          ))}
- 
+-
 -          {/* Render whenever an aim exists — NOT gated on showAim — so the
 -              annotation never unmounts when the player dips into PIN
 -              placement. @rnmapbox PointAnnotation loses its native drag
@@ -29599,7 +29658,8 @@ index 5f5b448c..4a562841 100644
 -              }}
 -            >
 -              {pattern ? smallAimHandle : aimHandle}
--            </Mapbox.PointAnnotation>
++              <FlagMarker tone={flagTone} hole={t.hole} k={cupK} />
+             </Mapbox.PointAnnotation>
 -          )}
 -
 -          {/* The past round's flag callout carries the leg distance instead
@@ -29619,7 +29679,8 @@ index 5f5b448c..4a562841 100644
 -              onBox={setAimPlate}
 -            />
 -          )}
--
++          ))}
+ 
 -          {/* Remaining (aim→pin) — subordinate to the hero aim pill. Inside
 -              the green-radius it reads in feet (greens are a feet game). */}
 -          {!pastCrumbs &&
@@ -29643,7 +29704,7 @@ index 5f5b448c..4a562841 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -825,16 +528,16 @@ export function HoleMap({
+@@ -825,16 +540,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -29664,7 +29725,7 @@ index 5f5b448c..4a562841 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,27 +545,34 @@ export function HoleMap({
+@@ -842,29 +557,38 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -29672,6 +29733,8 @@ index 5f5b448c..4a562841 100644
 -            <ObCallout at={lastShot} onPress={obCallout.onPress} busy={obCallout.busy} onWidth={setObPillWidth} />
 -          )}
          </Mapbox.MapView>
++        {/* On the way to the next hole the map takes no touches: a tap would land on neither. */}
++        {trails.length > 1 && <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onStartShouldSetResponder={() => true} />}
 +        {imagery.credit && (
 +          // Both firms' terms: name them on the map. Beside the Mapbox logo.
 +          <Text
@@ -29704,9 +29767,12 @@ index 5f5b448c..4a562841 100644
 +          mapStyle={imagery.style}
 +          live={holdLive}
            map={mapViewRef}
-           heading={() => settledCamRef.current?.heading ?? 0}
+-          heading={() => settledCamRef.current?.heading ?? 0}
++          heading={() => headingRef.current}
            size={mapSize}
-@@ -912,7 +622,7 @@ function PaperPuck() {
+           pin={roundPin ?? pin ?? null}
+           lefty={lefty}
+@@ -912,7 +636,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -35790,80 +35856,114 @@ index 53e34f76..328ff159 100644
      data.resolvedHole?.par,
 diff --git a/apps/mobile/components/round/hooks/useCameraFlight.ts b/apps/mobile/components/round/hooks/useCameraFlight.ts
 new file mode 100644
-index 00000000..ab8a2fa9
+index 00000000..22800e8f
 --- /dev/null
 +++ b/apps/mobile/components/round/hooks/useCameraFlight.ts
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,99 @@
 +import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
 +import type Mapbox from '@rnmapbox/maps'
 +import { useReducedMotion } from 'react-native-reanimated'
 +import { cameraFlight, easeInOut, type CameraSpot } from '@oga/core'
 +
++/** Where to go. No heading = the map keeps the one it has. */
++export type CameraTarget = Omit<CameraSpot, 'heading'> & { heading?: number }
++
 +export interface CameraFlight {
 +  /** Goes to `to`: at once with nowhere known to come from, else over `ms`. */
-+  fly: (to: CameraSpot, opts: { ms: number; delay?: number; points: number; onDone?: () => void }) => void
-+  /** Jumps to where the flight was going: a finger on the map ends it. */
-+  land: () => void
++  fly: (to: CameraTarget, opts: { ms: number; delay?: number; onDone?: () => void }) => void
++  /** A finger on the map: it stops where it is, for the finger to take over. */
++  touch: () => void
++  /** Touched since the view was last framed for the player? Then the view is theirs. */
++  touched: RefObject<boolean>
++  /** The camera as the map last drew it. */
++  saw: (c: CameraSpot) => void
 +  flying: RefObject<boolean>
 +}
 +
-+// Moves the map frame by frame. The map's own animated move was dropped on iOS
-+// when a hole was finished (owner, 2026-12-30); a plain one never is.
-+export function useCameraFlight(cameraRef: RefObject<Mapbox.Camera | null>, settled: RefObject<CameraSpot | null>): CameraFlight {
-+  const reduce = useReducedMotion()
-+  const flying = useRef(false)
-+  const frame = useRef<number | null>(null)
-+  const landing = useRef<(() => void) | null>(null)
++const DEFAULT_POINTS = 700
 +
-+  const stop = () => {
++// The one thing that moves the hole map, frame by frame. The map's own animated
++// move was dropped on iOS when a hole was finished (owner, 2026-12-30), and two
++// kinds of move at once fought each other; a plain "be here" does neither.
++export function useCameraFlight(cameraRef: RefObject<Mapbox.Camera | null>, size: { w: number; h: number } | null): CameraFlight {
++  const reduce = useReducedMotion()
++  // Every camera change is fed in, not just the settled ones: a settle waits for
++  // the satellite pictures, and a flight begun before it started from the old zoom.
++  const now = useRef<CameraSpot | null>(null)
++  const flying = useRef(false)
++  const touched = useRef(false)
++  const frame = useRef<number | null>(null)
++  const done = useRef<(() => void) | undefined>(undefined)
++  const points = useRef(DEFAULT_POINTS)
++  points.current = size ? Math.max(size.w, size.h) : DEFAULT_POINTS
++
++  const stop = useCallback(() => {
 +    if (frame.current != null) cancelAnimationFrame(frame.current)
 +    frame.current = null
-+    landing.current = null
 +    flying.current = false
-+  }
-+  useEffect(() => stop, [])
++  }, [])
++  const end = useCallback(() => {
++    stop()
++    const then = done.current
++    done.current = undefined
++    then?.()
++  }, [stop])
++  useEffect(() => stop, [stop])
 +
 +  const put = useCallback((c: CameraSpot) => {
-+    settled.current = c
++    now.current = c
 +    try {
 +      cameraRef.current?.setCamera({ centerCoordinate: [c.at.lng, c.at.lat], zoomLevel: c.zoom, heading: c.heading, pitch: 0, animationDuration: 0, animationMode: 'none' })
 +    } catch {
 +      // native camera released — the next hole frames itself
 +    }
-+  }, [cameraRef, settled])
++  }, [cameraRef])
 +
-+  const fly = useCallback<CameraFlight['fly']>((to, { ms, delay = 0, points, onDone }) => {
++  const fly = useCallback<CameraFlight['fly']>((target, { ms, delay = 0, onDone }) => {
 +    stop()
-+    const from = settled.current
-+    const land = () => {
-+      stop()
-+      put(to)
++    // A flight that takes over from another still owes that one's ending.
++    const owed = done.current
++    done.current = () => {
++      owed?.()
 +      onDone?.()
 +    }
-+    if (!from || reduce) return land()
-+    const path = cameraFlight(from, to, points)
++    const from = now.current
++    const to: CameraSpot = { ...target, heading: target.heading ?? from?.heading ?? 0 }
++    if (!from || reduce) {
++      put(to)
++      return end()
++    }
++    const path = cameraFlight(from, to, points.current)
 +    flying.current = true
-+    landing.current = land
 +    // The clock starts on the first frame, so a slow render before it costs nothing.
 +    let start: number | null = null
-+    const step = (now: number) => {
-+      start ??= now + delay
-+      const t = (now - start) / ms
-+      if (t >= 1) return land()
++    const step = (time: number) => {
++      start ??= time + delay
++      const t = (time - start) / ms
++      if (t >= 1) {
++        put(to)
++        return end()
++      }
 +      if (t > 0) put(path(easeInOut(t)))
 +      frame.current = requestAnimationFrame(step)
 +    }
 +    frame.current = requestAnimationFrame(step)
-+  }, [put, reduce, settled])
++  }, [put, end, stop, reduce])
 +
-+  const land = useCallback(() => landing.current?.(), [])
-+  return useMemo(() => ({ fly, land, flying }), [fly, land])
++  const touch = useCallback(() => {
++    touched.current = true
++    if (flying.current) end()
++  }, [end])
++  const saw = useCallback((c: CameraSpot) => {
++    if (!flying.current) now.current = c
++  }, [])
++  return useMemo(() => ({ fly, touch, touched, saw, flying }), [fly, touch, saw])
 +}
 diff --git a/apps/mobile/components/round/hooks/useCameraMoves.ts b/apps/mobile/components/round/hooks/useCameraMoves.ts
-index 81cd9d7a..9a6e3e36 100644
+index 81cd9d7a..6715ce9c 100644
 --- a/apps/mobile/components/round/hooks/useCameraMoves.ts
 +++ b/apps/mobile/components/round/hooks/useCameraMoves.ts
-@@ -1,6 +1,7 @@
+@@ -1,80 +1,73 @@
 -import { useCallback, useEffect, type RefObject } from 'react'
 +import { useCallback, useEffect, useRef, type RefObject } from 'react'
  import Mapbox from '@rnmapbox/maps'
@@ -35873,12 +35973,17 @@ index 81cd9d7a..9a6e3e36 100644
  import { headingUpTheHole } from './useHoleCamera'
  import type { LatLng } from '../HoleMap.types'
  
-@@ -12,50 +13,55 @@ function toCoord(l: LatLng): [number, number] {
+-function toCoord(l: LatLng): [number, number] {
+-  return [l.lng, l.lat]
+-}
+-
+ // The camera moves HoleMap asks for on top of useHoleCamera: frame the whole
  // hole (past round), snap to a shot (focusOn), and the recenter key's action.
  export function useCameraMoves({
    cameraRef,
 +  flight,
 +  onFramed,
++  holeNumber,
    styleLoaded,
    fitHole,
 +  closeUp,
@@ -35887,13 +35992,14 @@ index 81cd9d7a..9a6e3e36 100644
    gpsPosition,
    roundPin,
    pin,
-   isPlaceBallPhase,
+-  isPlaceBallPhase,
 -  onRecenterBall,
  }: {
    cameraRef: RefObject<Mapbox.Camera | null>
 +  flight: CameraFlight
 +  /** A flight has landed. */
 +  onFramed: () => void
++  holeNumber: number
    styleLoaded: boolean
    fitHole: [LatLng, LatLng] | null | undefined
 +  closeUp: { at: LatLng; yards: number; heading: number } | null | undefined
@@ -35902,17 +36008,19 @@ index 81cd9d7a..9a6e3e36 100644
    gpsPosition: LatLng | null | undefined
    roundPin: LatLng | null | undefined
    pin: LatLng | null | undefined
-   isPlaceBallPhase: boolean
+-  isPlaceBallPhase: boolean
 -  onRecenterBall: ((loc: LatLng) => void) | undefined
  }): () => Promise<void> {
 -  // Whole-hole framing for the past-round map (#611 §19.2: "fit tee→pin"):
 -  // up the hole, both ends inside the map, once per hole. Runs after
 -  // useHoleCamera's own first frame, so it's the one that sticks.
 +  // The whole hole, tee to flag, once per hole and again when the green's
-+  // close-up ends.
++  // close-up ends. The tee, the flag or the green's outline can load late, or
++  // the flag be moved: the view follows them only until the player has touched it.
    const fitKey = fitHole ? `${fitHole[0].lat},${fitHole[0].lng},${fitHole[1].lat},${fitHole[1].lng}` : null
-+  const lastFit = useRef(fitKey)
++  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
 +  const ready = mapSize != null
++  const framed = useRef<{ hole: number; close: boolean } | null>(null)
    useEffect(() => {
 -    if (!fitHole || !styleLoaded || !cameraRef.current) return
 -    const [a, b] = fitHole
@@ -35932,37 +36040,75 @@ index 81cd9d7a..9a6e3e36 100644
 -      })
 -    } catch {
 -      // native camera released — the next hole change re-frames
--    }
--  }, [fitKey, styleLoaded])
-+    if (!fitHole || closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
-+    const newHole = lastFit.current !== fitKey
-+    lastFit.current = fitKey
-+    // A moment first on a new hole, for the hole check to slide away.
-+    flight.fly(holeFrame(fitHole[0], fitHole[1], mapSize, 48, 100), { ms: newHole ? 1200 : 600, delay: newHole ? 120 : 0, points: Math.max(mapSize.w, mapSize.h), onDone: onFramed })
-+  }, [fitKey, styleLoaded, !closeUp, ready])
-+
-+  // The green fills the map while its putts go in: near enough that a finger is
-+  // about a foot. Once each time it opens, so the player's own pinch stands.
-+  const closeKey = closeUp ? `${closeUp.at.lat},${closeUp.at.lng}` : null
-+  useEffect(() => {
-+    if (!closeUp || !mapSize || !styleLoaded || !cameraRef.current) return
-+    flight.fly(
-+      { at: closeUp.at, zoom: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat), heading: closeUp.heading },
-+      { ms: 700, points: Math.max(mapSize.w, mapSize.h), onDone: onFramed },
-+    )
-+  }, [closeKey, styleLoaded, ready])
- 
-   // Explicit camera focus, independent of useHoleCamera's `center`/GPS/phase
-   // machinery — those effects are tightly interlocked (auto-center-on-GPS
-@@ -116,9 +122,6 @@ export function useCameraMoves({
-     } catch {
-       // native camera released — the ball snap below still applies
++    if (!mapSize || !styleLoaded || !cameraRef.current) return
++    if (!closeUp && !fitHole) return
++    const was = framed.current
++    const newHole = was != null && was.hole !== holeNumber
++    const opened = was == null || newHole || was.close !== (closeUp != null)
++    if (!opened && flight.touched.current) return
++    framed.current = { hole: holeNumber, close: closeUp != null }
++    flight.touched.current = false
++    if (closeUp) {
++      // The green fills the map while its putts go in: near enough that a
++      // finger is about a foot.
++      flight.fly(
++        { at: closeUp.at, zoom: zoomFor(closeUp.yards, Math.min(mapSize.w, mapSize.h), closeUp.at.lat), heading: closeUp.heading },
++        { ms: newHole ? 1200 : 700, onDone: onFramed },
++      )
++    } else {
++      // A moment first on a new hole, for the hole check to slide away.
++      flight.fly(holeFrame(fitHole![0], fitHole![1], mapSize, 48, 100), { ms: newHole ? 1200 : 600, delay: newHole ? 120 : 0, onDone: onFramed })
      }
+-  }, [fitKey, styleLoaded])
++  }, [holeNumber, fitKey, closeKey, styleLoaded, ready])
+ 
+-  // Explicit camera focus, independent of useHoleCamera's `center`/GPS/phase
+-  // machinery — those effects are tightly interlocked (auto-center-on-GPS
+-  // re-fires whenever `center` changes) and re-purposing `center` for this
+-  // would risk the camera being yanked back to the player's live GPS fix
+-  // right after snapping to a shot (#484-adjacent GPS-clobber class). A
+-  // dedicated effect on `focusOn` sidesteps that entirely.
++  // A shot picked to look at or move.
+   useEffect(() => {
+-    if (!focusOn || !cameraRef.current) return
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(focusOn),
+-        zoomLevel: 18,
+-        pitch: 0,
+-        animationDuration: 500,
+-      })
+-    } catch {
+-      // native camera released — retry on next focus change
+-    }
++    if (!focusOn) return
++    flight.fly({ at: focusOn, zoom: 18 }, { ms: 500 })
+   }, [focusOn?.lat, focusOn?.lng])
+ 
+   const recenterOnGps = useCallback(async () => {
+@@ -104,21 +97,8 @@ export function useCameraMoves({
+     // Up the hole (#903): without a heading, recenter kept whatever rotation
+     // the map had.
+     const upHole = roundPin ?? pin ?? null
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(target),
+-        // "Show me me": a close-up for marking the ball, never a zoom-out (owner, 2026-11-28).
+-        zoomLevel: 19,
+-        pitch: 0,
+-        ...(upHole ? { heading: headingUpTheHole(target, upHole) } : {}),
+-        animationDuration: 600,
+-      })
+-    } catch {
+-      // native camera released — the ball snap below still applies
+-    }
 -    // During ball placement the tap also snaps the ball onto the player —
 -    // the way to resume GPS tracking after a manual drag.
 -    if (isPlaceBallPhase) onRecenterBall?.(target)
 -  }, [gpsPosition, cameraRef, isPlaceBallPhase, onRecenterBall, roundPin, pin])
-+  }, [gpsPosition, cameraRef, roundPin, pin])
++    // "Show me me": a close-up for marking the ball, never a zoom-out (owner, 2026-11-28).
++    flight.fly({ at: target, zoom: 19, ...(upHole ? { heading: headingUpTheHole(target, upHole) } : {}) }, { ms: 600 })
++  }, [gpsPosition, cameraRef, flight, roundPin, pin])
    return recenterOnGps
  }
 diff --git a/apps/mobile/components/round/hooks/useHeroReadout.ts b/apps/mobile/components/round/hooks/useHeroReadout.ts
@@ -36068,21 +36214,36 @@ index 2cab72b9..00000000
 -  return { ballToPinYards, puttDistanceFt, hero, heroDistance, handicap }
 -}
 diff --git a/apps/mobile/components/round/hooks/useHoleCamera.ts b/apps/mobile/components/round/hooks/useHoleCamera.ts
-index afc480e3..e75b3ddd 100644
+index afc480e3..3474d86a 100644
 --- a/apps/mobile/components/round/hooks/useHoleCamera.ts
 +++ b/apps/mobile/components/round/hooks/useHoleCamera.ts
-@@ -1,8 +1,7 @@
--import { useEffect, useRef, type RefObject } from 'react'
-+import { useEffect, useRef } from 'react'
- import Mapbox from '@rnmapbox/maps'
+@@ -1,13 +1,9 @@
+ import { useEffect, useRef, type RefObject } from 'react'
+-import Mapbox from '@rnmapbox/maps'
 -import { aimFrame, bearingDegrees } from '@oga/core'
++import type Mapbox from '@rnmapbox/maps'
 +import { bearingDegrees } from '@oga/core'
  import { distanceYards } from '../../../lib/maps'
 -import { getAimTilt } from '../../../lib/aimTilt'
  import type { HoleMapPhase, LatLng } from '../HoleMap.types'
+-
+-function toCoord(l: LatLng): [number, number] {
+-  return [l.lng, l.lat]
+-}
++import type { CameraFlight } from './useCameraFlight'
  
- function toCoord(l: LatLng): [number, number] {
-@@ -29,6 +28,11 @@ interface UseHoleCameraOpts {
+ // Camera heading (deg CW from N) that puts direction-of-play — origin
+ // (tee/ball) → target (pin) — toward the top of the screen ("up the hole").
+@@ -23,12 +19,20 @@ export function headingUpTheHole(
+ }
+ 
+ interface UseHoleCameraOpts {
++  cameraRef: RefObject<Mapbox.Camera | null>
++  /** Every move goes through it, so no two ever run at once. */
++  flight: CameraFlight
+   center: LatLng
+   ball?: LatLng | null
+   pin?: LatLng | null
    roundPin?: LatLng | null
    phase: HoleMapPhase
    styleLoaded: boolean
@@ -36094,7 +36255,7 @@ index afc480e3..e75b3ddd 100644
    /**
     * Latest GPS position from useHoleState. When present AND
     * the player is within ~1000 m of the course centroid, the camera
-@@ -42,29 +46,11 @@ interface UseHoleCameraOpts {
+@@ -42,80 +46,46 @@ interface UseHoleCameraOpts {
     * proximity check; absent → auto-center is skipped.
     */
    courseCenter?: LatLng | null
@@ -36122,9 +36283,15 @@ index afc480e3..e75b3ddd 100644
 -const MAX_AIM_ZOOM = 19
 -
  // Owns every camera positioning side-effect for HoleMap. The hook
- // returns the camera ref so HoleMap can mount it on the Mapbox.Camera
- // instance; all flyTo / setCamera scheduling is internal.
-@@ -75,32 +61,29 @@ export function useHoleCamera({
+-// returns the camera ref so HoleMap can mount it on the Mapbox.Camera
+-// instance; all flyTo / setCamera scheduling is internal.
++// moves the camera only through `flight`.
+ export function useHoleCamera({
++  cameraRef,
++  flight,
+   center,
+   ball,
+   pin,
    roundPin,
    phase,
    styleLoaded,
@@ -36138,7 +36305,7 @@ index afc480e3..e75b3ddd 100644
 -  userGesturedRef,
 -  putting,
  }: UseHoleCameraOpts) {
-   const cameraRef = useRef<Mapbox.Camera>(null)
+-  const cameraRef = useRef<Mapbox.Camera>(null)
    const cameraInitialized = useRef(false)
    const isPinMode = phase === 'PIN'
 -  const isAimPhase = phase === 'SET_AIM'
@@ -36157,25 +36324,52 @@ index afc480e3..e75b3ddd 100644
      if (!styleLoaded) return
      if (cameraInitialized.current) return
      if (!cameraRef.current) return
+-    // setCamera throws on Android when the native camera handle has
+-    // been released (e.g. hole transition mid-animation); the JS ref
+-    // can stay truthy through teardown in @rnmapbox/maps 10.1.x.
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(center),
+-        zoomLevel: 17,
+-        pitch: 0,
+-        heading: headingUpTheHole(center, roundPin ?? pin),
+-        animationDuration: 400,
+-      })
 +    if (framed) {
-+      cameraInitialized.current = true
+       cameraInitialized.current = true
+-    } catch {
+-      // native camera released — retry on next dep change
 +      return
-+    }
-     // setCamera throws on Android when the native camera handle has
-     // been released (e.g. hole transition mid-animation); the JS ref
-     // can stay truthy through teardown in @rnmapbox/maps 10.1.x.
-@@ -139,6 +122,10 @@ export function useHoleCamera({
+     }
++    flight.fly({ at: center, zoom: 17, heading: headingUpTheHole(center, roundPin ?? pin) }, { ms: 400 })
++    cameraInitialized.current = true
+   }, [styleLoaded, center.lat, center.lng])
+ 
+   // Hole change: when the resident MapView's `center` prop moves to a
+@@ -139,18 +109,12 @@ export function useHoleCamera({
      ) {
        return
      }
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(center),
+-        zoomLevel: 17,
+-        pitch: 0,
+-        heading: headingUpTheHole(center, roundPin ?? pin),
+-        animationDuration: 800,
+-      })
 +    if (framed) {
-+      lastHoleCenterRef.current = center
+       lastHoleCenterRef.current = center
+-    } catch {
+-      // native camera released — retry on next center change
 +      return
-+    }
-     try {
-       cameraRef.current.setCamera({
-         centerCoordinate: toCoord(center),
-@@ -199,7 +186,7 @@ export function useHoleCamera({
+     }
++    flight.fly({ at: center, zoom: 17, heading: headingUpTheHole(center, roundPin ?? pin) }, { ms: 800 })
++    lastHoleCenterRef.current = center
+   }, [styleLoaded, center.lat, center.lng])
+ 
+   // Auto-center on the player's GPS position once per hole, when (a) the
+@@ -199,22 +163,12 @@ export function useHoleCamera({
      // moved it (#1110), or the round's pin loaded after the hole's. Leave the
      // camera alone: reframing at zoom 17 was a zoom-out right after placing
      // the pin on the green (owner, 2026-11-28). Only a hole's first frame moves.
@@ -36184,16 +36378,56 @@ index afc480e3..e75b3ddd 100644
        headingAppliedPinRef.current = key
        return
      }
-@@ -228,7 +215,7 @@ export function useHoleCamera({
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(center),
+-        zoomLevel: 17,
+-        pitch: 0,
+-        heading: headingUpTheHole(center, target),
+-        animationDuration: 500,
+-      })
+-      headingAppliedPinRef.current = key
+-    } catch {
+-      // native camera released — retry on next change
+-    }
++    flight.fly({ at: center, zoom: 17, heading: headingUpTheHole(center, target) }, { ms: 500 })
++    headingAppliedPinRef.current = key
+   }, [
+     styleLoaded,
+     phase,
+@@ -228,26 +182,14 @@ export function useHoleCamera({
    useEffect(() => {
      if (!styleLoaded) return
      if (!cameraInitialized.current) return
 -    if (autoCenteredRef.current) return
-+    if (autoCenteredRef.current || holdCamera) return
++    // The whole hole is already framed: walking onto it isn't a reason to zoom.
++    if (autoCenteredRef.current || holdCamera || framed) return
      if (!gpsPosition || !courseCenter) return
      if (distanceYards(gpsPosition, courseCenter) > AUTO_CENTER_GATE_YARDS) return
      if (!cameraRef.current) return
-@@ -265,7 +252,7 @@ export function useHoleCamera({
+-    try {
+-      // Heading too: this lands in the same tick as the pin-arrival frame
+-      // above, and a setCamera without one cancelled that frame's rotation —
+-      // a resumed hole came up north-up.
+-      const target = roundPin ?? pin ?? null
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(gpsPosition),
+-        zoomLevel: 17,
+-        pitch: 0,
+-        ...(target ? { heading: headingUpTheHole(gpsPosition, target) } : {}),
+-        animationDuration: 800,
+-      })
+-      autoCenteredRef.current = true
+-    } catch {
+-      // native camera released — try again on next GPS tick
+-    }
++    const target = roundPin ?? pin ?? null
++    flight.fly({ at: gpsPosition, zoom: 17, ...(target ? { heading: headingUpTheHole(gpsPosition, target) } : {}) }, { ms: 800 })
++    autoCenteredRef.current = true
+   }, [
+     styleLoaded,
+     gpsPosition?.lat,
+@@ -265,7 +207,7 @@ export function useHoleCamera({
        pinSnappedRef.current = false
        return
      }
@@ -36202,8 +36436,22 @@ index afc480e3..e75b3ddd 100644
      if (!cameraRef.current) return
      // No stored pin (#959): leave the camera where it is. Zooming onto the
      // ball put the green off-screen, and with no pin the direction to the
-@@ -287,188 +274,5 @@ export function useHoleCamera({
+@@ -275,200 +217,8 @@ export function useHoleCamera({
+       pinSnappedRef.current = true
+       return
      }
+-    try {
+-      cameraRef.current.setCamera({
+-        centerCoordinate: toCoord(target),
+-        zoomLevel: 19,
+-        animationDuration: 400,
+-      })
+-      pinSnappedRef.current = true
+-    } catch {
+-      // native camera released — retry on next pin change
+-    }
++    flight.fly({ at: target, zoom: 19 }, { ms: 400 })
++    pinSnappedRef.current = true
    }, [isPinMode, roundPin?.lat, roundPin?.lng, pin?.lat, pin?.lng])
  
 -  // Mark whether we owe the camera a PLACE_BALL re-frame on the next
@@ -36389,7 +36637,7 @@ index afc480e3..e75b3ddd 100644
 -    pin?.lng,
 -  ])
 -
-   return cameraRef
+-  return cameraRef
  }
 diff --git a/apps/mobile/components/round/markers/AimGhost.tsx b/apps/mobile/components/round/markers/AimGhost.tsx
 deleted file mode 100644
