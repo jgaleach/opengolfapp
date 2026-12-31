@@ -25,7 +25,7 @@ async function detail(c: { name: string }, f: Awaited<ReturnType<typeof fetchLis
   console.log('CARDS for', q, r.status)
   for (const x of ((await r.json().catch(() => ({}))) as Raw).courses ?? []) {
     console.log(`${x.id}|${x.club_name}|${x.course_name}|${x.location?.latitude},${x.location?.longitude}|${x.location?.country}`)
-    for (const t of x.tees?.male ?? []) console.log(`   ${t.tee_name} ${t.total_yards}: ${(t.holes ?? []).map((h: Raw) => `${h.par}/${h.yardage}/${h.handicap ?? '-'}`).join(' ')}`)
+    for (const t of Array.isArray(x.tees?.male) ? x.tees.male : []) console.log(`   ${t.tee_name} ${t.total_yards}: ${(t.holes ?? []).map((h: Raw) => `${h.par}/${h.yardage}/${h.handicap ?? '-'}`).join(' ')}`)
   }
 }
 async function main() {
