@@ -3366,7 +3366,7 @@ index 7bc6249e..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/profile.tsx b/apps/mobile/app/(app)/profile.tsx
-index 3a2f78d6..8546b4c2 100644
+index 3a2f78d6..22c93ce6 100644
 --- a/apps/mobile/app/(app)/profile.tsx
 +++ b/apps/mobile/app/(app)/profile.tsx
 @@ -3,7 +3,6 @@ import {
@@ -3397,7 +3397,13 @@ index 3a2f78d6..8546b4c2 100644
    stepPlusHandicap,
    typedHandicapSign,
    isValidUsername,
-@@ -43,7 +39,7 @@ import { useAuth } from '../../hooks/useAuth'
+@@ -38,12 +34,13 @@ import { getProfile, updateProfile } from '@oga/supabase'
+ import type { Database } from '@oga/supabase'
+ import NetInfo from '@react-native-community/netinfo'
+ import { isAuthRetryableFetchError } from '@supabase/supabase-js'
++import { AboutLine } from '../../components/ui/Glass'
+ import { supabase } from '../../lib/supabase'
+ import { useAuth } from '../../hooks/useAuth'
  import { useUserBag } from '../../hooks/useUserBag'
  import { useUnitsContext } from '../../contexts/UnitsContext'
  import { clearScreenCache } from '../../lib/screenCache'
@@ -3406,7 +3412,7 @@ index 3a2f78d6..8546b4c2 100644
  import { getLeftHand, setLeftHand } from '../../lib/leftHand'
  import { getSoundsOn, setSoundsOn } from '../../lib/sounds'
  import { getKeepScreenOn, setKeepScreenOn } from '../../lib/keepScreenOn'
-@@ -52,15 +48,13 @@ import { AppBar } from '../../components/ui/AppBar'
+@@ -52,15 +49,13 @@ import { AppBar } from '../../components/ui/AppBar'
  import { PencilDraw } from '../../components/paper/PencilDraw'
  import { haptic } from '../../lib/haptics'
  import { Chips, CLOSE_MS, Group, Hint, NavRow, Row } from '../../components/profile/SettingsRows'
@@ -3424,7 +3430,7 @@ index 3a2f78d6..8546b4c2 100644
  
  const USERNAME_HELPER =
    '3–32 characters. Letters, numbers, - and _ only.'
-@@ -80,29 +74,9 @@ function humanizeProfileSaveError(message: string | undefined): string {
+@@ -80,29 +75,9 @@ function humanizeProfileSaveError(message: string | undefined): string {
    return 'Could not save profile. Please try again.'
  }
  
@@ -3455,7 +3461,7 @@ index 3a2f78d6..8546b4c2 100644
    const { user, loading: authLoading } = useAuth()
    const { bag } = useUserBag()
    const [profile, setProfile] = useState<Profile | null>(null)
-@@ -115,22 +89,18 @@ export default function ProfileTab() {
+@@ -115,22 +90,18 @@ export default function ProfileTab() {
      if (next.plus && !plusToggle.plus) setHandicap((t) => plusStartText(t))
      setPlusToggle(next)
    }
@@ -3485,7 +3491,7 @@ index 3a2f78d6..8546b4c2 100644
    }
    const [leftHand, setLeftHandState] = useState(false)
    useEffect(() => {
-@@ -244,12 +214,8 @@ export default function ProfileTab() {
+@@ -244,12 +215,8 @@ export default function ProfileTab() {
        setUsername(data.username ?? '')
        setHandicap(handicapIndexField(data.handicap_index).text)
        setPlusToggle(plusHandicapToggle(data.handicap_index))
@@ -3498,7 +3504,7 @@ index 3a2f78d6..8546b4c2 100644
      })
      supabase
        .from('rounds')
-@@ -285,12 +251,8 @@ export default function ProfileTab() {
+@@ -285,12 +252,8 @@ export default function ProfileTab() {
      const { data, error } = await updateProfile(supabase, user.id, {
        username: trimmedUsername || null,
        handicap_index: handicapField.index,
@@ -3511,7 +3517,7 @@ index 3a2f78d6..8546b4c2 100644
      })
      setSaving(false)
      if (error) {
-@@ -305,49 +267,20 @@ export default function ProfileTab() {
+@@ -305,49 +268,20 @@ export default function ProfileTab() {
      setSavedAt(Date.now())
    }
  
@@ -3564,7 +3570,7 @@ index 3a2f78d6..8546b4c2 100644
          {/* The one headline number: no tile, just the figure and what it is. */}
          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginBottom: 6 }}>
            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serifUpright, { color: P.ink, fontSize: 48, lineHeight: 54 }]}>
-@@ -360,7 +293,6 @@ export default function ProfileTab() {
+@@ -360,7 +294,6 @@ export default function ProfileTab() {
              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13 }]}>
                {[
                  profile?.handicap_index != null ? HANDICAP_PROVENANCE_LABEL[provenance] : null,
@@ -3572,7 +3578,7 @@ index 3a2f78d6..8546b4c2 100644
                  profile?.username ? `@${profile.username}` : null,
                ]
                  .filter(Boolean)
-@@ -369,8 +301,7 @@ export default function ProfileTab() {
+@@ -369,8 +302,7 @@ export default function ProfileTab() {
            </View>
          </View>
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 22 }]}>
@@ -3582,7 +3588,7 @@ index 3a2f78d6..8546b4c2 100644
          </Text>
  
          <Group title="Your game">
-@@ -445,28 +376,6 @@ export default function ProfileTab() {
+@@ -445,28 +377,6 @@ export default function ProfileTab() {
                </View>
              ) : null}
            </Row>
@@ -3611,7 +3617,7 @@ index 3a2f78d6..8546b4c2 100644
          </Group>
  
          <Group title="Clubs and distances">
-@@ -486,25 +395,16 @@ export default function ProfileTab() {
+@@ -486,25 +396,16 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -3642,7 +3648,7 @@ index 3a2f78d6..8546b4c2 100644
              <Chips>
                <Chip label="Right-handed" active={!leftHand} onPress={() => chooseLeftHand(false)} />
                <Chip label="Left-handed" active={leftHand} onPress={() => chooseLeftHand(true)} />
-@@ -525,33 +425,9 @@ export default function ProfileTab() {
+@@ -525,33 +426,9 @@ export default function ProfileTab() {
            </Row>
          </Group>
  
@@ -3677,7 +3683,15 @@ index 3a2f78d6..8546b4c2 100644
  
          <Group title="Account">
            <NavRow
-@@ -618,7 +494,7 @@ const inputStyle = {
+@@ -592,6 +469,7 @@ export default function ProfileTab() {
+           />
+           <NavRow label="Delete account" danger onPress={() => setDeleteOpen(true)} />
+         </Group>
++        <AboutLine />
+       </ScrollView>
+ 
+       <SaveStrip
+@@ -618,7 +496,7 @@ const inputStyle = {
    ...TYPE.body,
    backgroundColor: P.raised,
    borderWidth: 1,
@@ -3686,7 +3700,7 @@ index 3a2f78d6..8546b4c2 100644
    borderRadius: R,
    paddingHorizontal: 12,
    paddingVertical: 10,
-@@ -627,7 +503,7 @@ const inputStyle = {
+@@ -627,7 +505,7 @@ const inputStyle = {
  } as const
  
  const TICK = pencilTick(7)
@@ -3695,7 +3709,7 @@ index 3a2f78d6..8546b4c2 100644
  
  // Unsaved edits raise a paper strip from the bottom edge, above the tab bar:
  // 'Unsaved changes' and the Save key, wherever on the page the edit was. It
-@@ -654,6 +530,7 @@ function SaveStrip({
+@@ -654,6 +532,7 @@ function SaveStrip({
    onGone: () => void
  }) {
    const reduce = useReducedMotion()
@@ -3703,7 +3717,7 @@ index 3a2f78d6..8546b4c2 100644
    const up = dirty || savedAt > 0
    const [mounted, setMounted] = useState(up)
    if (up && !mounted) setMounted(true)
-@@ -698,15 +575,15 @@ function SaveStrip({
+@@ -698,15 +577,15 @@ function SaveStrip({
        style={[
          {
            position: 'absolute',
@@ -3727,7 +3741,7 @@ index 3a2f78d6..8546b4c2 100644
          },
          style,
        ]}
-@@ -792,12 +669,12 @@ function DeleteAccountModal({
+@@ -792,12 +671,12 @@ function DeleteAccountModal({
          style={{ flex: 1, backgroundColor: P.scrim, alignItems: 'center', justifyContent: 'center', padding: 18 }}
        >
          <HardShadow style={{ width: '100%', maxWidth: 360 }}>
@@ -27730,7 +27744,7 @@ index 00000000..e582d732
 +  )
 +}
 diff --git a/apps/mobile/components/paper/Paper.tsx b/apps/mobile/components/paper/Paper.tsx
-index f12b20da..6eba5f56 100644
+index f12b20da..9c9f225b 100644
 --- a/apps/mobile/components/paper/Paper.tsx
 +++ b/apps/mobile/components/paper/Paper.tsx
 @@ -1,7 +1,6 @@
@@ -27746,7 +27760,7 @@ index f12b20da..6eba5f56 100644
  } from 'react-native'
  import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
  import { TYPE } from '../../lib/typography'
-+import { GLASS_TINT, Glass, HAS_GLASS } from '../ui/Glass'
++import { Glass, HAS_GLASS } from '../ui/Glass'
  import { FONT_CAP, LEDGE, MAP_FONT_CAP, MAP_KEY, P, R, scaledLine } from './tokens'
  
 -const GRAIN = require('../../assets/grain.png')
@@ -27874,7 +27888,7 @@ index f12b20da..6eba5f56 100644
 -            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, backgroundColor: t.shade }}
 -          />
 -        )}
-+        {real && <Glass radius={Number(StyleSheet.flatten(faceStyle)?.borderRadius ?? R)} tint={GLASS_TINT.map} />}
++        {real && <Glass radius={Number(StyleSheet.flatten(faceStyle)?.borderRadius ?? R)} />}
          {children}
        </Animated.View>
      </Pressable>
@@ -37083,7 +37097,7 @@ index f6be6a2e..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/round/WindKey.tsx b/apps/mobile/components/round/WindKey.tsx
-index c3af45dc..20cb4c70 100644
+index c3af45dc..bcff4e9f 100644
 --- a/apps/mobile/components/round/WindKey.tsx
 +++ b/apps/mobile/components/round/WindKey.tsx
 @@ -5,9 +5,10 @@
@@ -37094,7 +37108,7 @@ index c3af45dc..20cb4c70 100644
 +import { weatherText, windArrowDeg, windGustText, windSpeedText, type DistanceUnit, type WindHour } from '@oga/core'
  import { TYPE } from '../../lib/typography'
  import { MAP_FONT_CAP, MAP_KEY, P, R } from '../paper/tokens'
-+import { GLASS_TINT, Glass, HAS_GLASS } from '../ui/Glass'
++import { Glass, HAS_GLASS } from '../ui/Glass'
  
  const RING = 28
  const CHIP = 11
@@ -37124,7 +37138,7 @@ index c3af45dc..20cb4c70 100644
            borderColor: MAP_KEY.edge,
          }}
        >
-+        <Glass radius={R} tint={GLASS_TINT.map} />
++        <Glass radius={R} />
          <View>
            <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.bodyBold, { fontSize: 12, color: P.ink }]}>{speed}</Text>
            {gust && <Text maxFontSizeMultiplier={MAP_FONT_CAP} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[TYPE.body, { fontSize: 10, color: P.inkDim }]}>gusts {gust.split(' ')[0]}</Text>}
@@ -37423,7 +37437,7 @@ index 144fbf57..ccd45c12 100644
              {items.length} green{items.length > 1 ? 's' : ''} to fix
            </Text>
 diff --git a/apps/mobile/components/round/green/GreenView.tsx b/apps/mobile/components/round/green/GreenView.tsx
-index 86644845..423db295 100644
+index 86644845..5e945acd 100644
 --- a/apps/mobile/components/round/green/GreenView.tsx
 +++ b/apps/mobile/components/round/green/GreenView.tsx
 @@ -1,5 +1,5 @@
@@ -37449,7 +37463,7 @@ index 86644845..423db295 100644
  import { Icon } from '../../paper/icons'
 -import { MAP_KEY, P } from '../../paper/tokens'
 +import { MAP_KEY, P, R } from '../../paper/tokens'
-+import { GLASS_TINT, Glass, HAS_GLASS } from '../../ui/Glass'
++import { Glass, HAS_GLASS } from '../../ui/Glass'
  import { fitGreen, fitGreenWithBars, GreenDrawing, screenFrame, type ScreenFrame, type GreenMode } from './GreenDrawing'
  import { keyColor, sendGreenReport, SLOPE_FULL_PCT, useGreenMaps, type PreparedGreen } from './greenData'
  import { GreenMapLayers } from './GreenMapLayers'
@@ -37521,7 +37535,7 @@ index 86644845..423db295 100644
            transform: [{ translateY: down ? 3 : 0 }],
          }}
        >
-+        <Glass radius={R} tint={GLASS_TINT.map} />
++        <Glass radius={R} />
          <GreenDrawing
            green={green}
            frame={drawn}
@@ -44605,12 +44619,16 @@ index 2ac39157..4d0f4c7e 100644
            {message ? (
 diff --git a/apps/mobile/components/ui/Glass.tsx b/apps/mobile/components/ui/Glass.tsx
 new file mode 100644
-index 00000000..4d5a9d4c
+index 00000000..22694be4
 --- /dev/null
 +++ b/apps/mobile/components/ui/Glass.tsx
-@@ -0,0 +1,19 @@
-+import { StyleSheet, type ViewProps } from 'react-native'
+@@ -0,0 +1,34 @@
++import { useEffect, useState } from 'react'
++import { AccessibilityInfo, Platform, StyleSheet, Text, type ViewProps } from 'react-native'
++import Constants from 'expo-constants'
 +import { requireNativeView, requireOptionalNativeModule } from 'expo'
++import { TYPE } from '../../lib/typography'
++import { FONT_CAP, P } from '../paper/tokens'
 +
 +const native = requireOptionalNativeModule<{ available: boolean }>('OgaGlass')
 +
@@ -44618,19 +44636,30 @@ index 00000000..4d5a9d4c
 + *  controls keep their plain white faces. */
 +export const HAS_GLASS = native?.available === true
 +
-+const GlassView = HAS_GLASS ? requireNativeView<ViewProps & { radius: number; tint?: string }>('OgaGlass') : null
++const GlassView = HAS_GLASS ? requireNativeView<ViewProps & { radius: number }>('OgaGlass') : null
 +
-+/** White in the glass, so dark labels read on any background: more over the
-+ *  map, where the phone is out in the sun. */
-+export const GLASS_TINT = { bar: 'rgba(255,255,255,0.35)', map: 'rgba(255,255,255,0.55)' } as const
++/** The build, the iPhone's version and what this phone does with the glass, in
++ *  words: small print for the foot of Profile. */
++export function AboutLine() {
++  const [solid, setSolid] = useState(false)
++  useEffect(() => {
++    if (Platform.OS === 'ios') AccessibilityInfo.isReduceTransparencyEnabled().then(setSolid, () => {})
++  }, [])
++  const glass = !native ? 'not in this build' : !HAS_GLASS ? 'needs iOS 26' : solid ? 'off, because Reduce Transparency is on' : 'on'
++  return (
++    <Text selectable maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 13, lineHeight: 19, color: P.inkDim, textAlign: 'center', marginTop: 22 }]}>
++      Build {Constants.expoConfig?.ios?.buildNumber ?? '?'}, iOS {String(Platform.Version)}{'\n'}Liquid Glass {glass}
++    </Text>
++  )
++}
 +
 +/** The glass itself: put it first inside a see-through control. */
-+export function Glass({ radius, tint = GLASS_TINT.bar }: { radius: number; tint?: string }) {
-+  return GlassView ? <GlassView pointerEvents="none" style={StyleSheet.absoluteFill} radius={radius} tint={tint} /> : null
++export function Glass({ radius }: { radius: number }) {
++  return GlassView ? <GlassView pointerEvents="none" style={StyleSheet.absoluteFill} radius={radius} /> : null
 +}
 diff --git a/apps/mobile/components/ui/Menu.tsx b/apps/mobile/components/ui/Menu.tsx
 new file mode 100644
-index 00000000..83251d25
+index 00000000..e645c805
 --- /dev/null
 +++ b/apps/mobile/components/ui/Menu.tsx
 @@ -0,0 +1,83 @@
@@ -44641,7 +44670,7 @@ index 00000000..83251d25
 +import { haptic } from '../../lib/haptics'
 +import { TYPE } from '../../lib/typography'
 +import { FONT_CAP, P } from '../paper/tokens'
-+import { GLASS_TINT, Glass, HAS_GLASS } from './Glass'
++import { Glass, HAS_GLASS } from './Glass'
 +
 +export interface MenuItem {
 +  label: string
@@ -44677,7 +44706,7 @@ index 00000000..83251d25
 +        <Pressable accessibilityLabel="Close the menu" onPress={() => setAt(null)} style={{ flex: 1 }}>
 +          {at && (
 +            <View style={{ position: 'absolute', left: at.x, top: at.y, width: WIDTH, borderRadius: 22, ...(HAS_GLASS ? {} : { backgroundColor: P.raised, boxShadow: '0 6px 30px rgba(0,0,0,0.20)' }) }}>
-+              <Glass radius={22} tint={GLASS_TINT.map} />
++              <Glass radius={22} />
 +              {items.map((i, n) => (
 +                <Pressable
 +                  key={i.label}
@@ -46636,10 +46665,10 @@ index 00000000..9b831cdf
 +end
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
 new file mode 100644
-index 00000000..c68c913a
+index 00000000..27812930
 --- /dev/null
 +++ b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,65 @@
 +import ExpoModulesCore
 +import UIKit
 +
@@ -46664,9 +46693,6 @@ index 00000000..c68c913a
 +      Prop("radius") { (view: OgaGlassView, radius: Double) in
 +        view.radius = CGFloat(radius)
 +      }
-+      Prop("tint") { (view: OgaGlassView, tint: UIColor?) in
-+        view.tint = tint
-+      }
 +    }
 +  }
 +}
@@ -46676,7 +46702,6 @@ index 00000000..c68c913a
 +  private let glass = UIVisualEffectView()
 +  private var laidOut = false
 +  var radius: CGFloat = 0 { didSet { if radius != oldValue { draw() } } }
-+  var tint: UIColor? { didSet { if tint != oldValue { draw() } } }
 +
 +  public required init(appContext: AppContext? = nil) {
 +    super.init(appContext: appContext)
@@ -46701,9 +46726,8 @@ index 00000000..c68c913a
 +    guard laidOut, glassReady() else { return }
 +    #if compiler(>=6.2)
 +    if #available(iOS 26.0, *) {
-+      let effect = UIGlassEffect(style: .regular)
-+      effect.tintColor = tint
-+      glass.effect = effect
++      // No tint: white in the glass made it look like plain white.
++      glass.effect = UIGlassEffect(style: .regular)
 +      let r = UICornerRadius(floatLiteral: Double(radius))
 +      glass.cornerConfiguration = .corners(topLeftRadius: r, topRightRadius: r, bottomLeftRadius: r, bottomRightRadius: r)
 +    }
