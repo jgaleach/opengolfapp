@@ -33,9 +33,8 @@ final class Page: UIViewController {
     menu.options = ["vs 5 handicap", "vs Scratch", "vs PGA Tour"]; menu.selected = 1; menu.refresh()
     clubWheel.columns = [["Dr", "3w", "4i", "5i", "6i", "7i", "8i", "9i", "PW", "50\u{00B0}", "54\u{00B0}", "58\u{00B0}"]]
     clubWheel.notes = [255, 232, 205, 190, 178, 165, 152, 140, 128, 112, 98, 82].map { "\($0) yd" }
-    clubWheel.selected = [5]; clubWheel.size = 26; clubWheel.rest = 1.2
-    clubWheel.onPick = { self.said.append("club \($0)") }
-    clubWheel.onDone = { self.said.append("club done") }
+    clubWheel.selected = [5]; clubWheel.size = 25; clubWheel.job = "1:0"
+    clubWheel.onPick = { self.said.append("club \($0) for \($1)") }
     clubWheel.refresh()
     indexWheel.columns = [(1...10).reversed().map { "+\($0)" } + ["+0"] + (0...54).map(String.init), (0...9).map { ".\($0)" }]
     indexWheel.selected = [15, 6]; indexWheel.size = 26; indexWheel.refresh()
@@ -58,8 +57,8 @@ final class Page: UIViewController {
     key.frame = CGRect(x: 20, y: 300, width: 124, height: 100)
     round.frame = CGRect(x: 300, y: 130, width: 44, height: 44)
     more.frame = CGRect(x: 348, y: 130, width: 44, height: 44)
-    clubs.frame = CGRect(x: 20, y: 420, width: 168, height: 176)
-    clubWheel.frame = CGRect(x: 0, y: 0, width: 168, height: 176)
+    clubs.frame = CGRect(x: 20, y: 440, width: 152, height: 136)
+    clubWheel.frame = CGRect(x: 0, y: 0, width: 152, height: 136)
     index.frame = CGRect(x: 205, y: 420, width: 180, height: 176)
     indexWheel.frame = CGRect(x: 0, y: 0, width: 180, height: 176)
     lies.frame = CGRect(x: 16, y: 620, width: b.width - 32, height: 44)
@@ -78,6 +77,12 @@ final class Page: UIViewController {
       self.clubWheel.picker.selectRow(8, inComponent: 0, animated: true)
       self.clubWheel.pickerView(self.clubWheel.picker, didSelectRow: 8, inComponent: 0)
       self.clubWheel.selected = [8]; self.clubWheel.refresh()
+      // Spun for shot 1:1 as the map is tapped: its pick is 1:1's, and the wheel goes on to 1:2's club.
+      self.clubWheel.job = "1:1"
+      _ = self.clubWheel.hitTest(CGPoint(x: 60, y: 60), with: nil)
+      self.clubWheel.job = "1:2"; self.clubWheel.selected = [4]; self.clubWheel.refresh()
+      self.clubWheel.picker.selectRow(9, inComponent: 0, animated: false)
+      self.clubWheel.pickerView(self.clubWheel.picker, didSelectRow: 9, inComponent: 0)
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.report() }
     DispatchQueue.main.asyncAfter(deadline: .now() + 9) { self.bar.selected = 2 }
