@@ -481,7 +481,7 @@ index 84f4e801..106f5c99 100644
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/bag.tsx b/apps/mobile/app/(app)/bag.tsx
-index 0cb687b8..99ca81fb 100644
+index 0cb687b8..5b0d4f53 100644
 --- a/apps/mobile/app/(app)/bag.tsx
 +++ b/apps/mobile/app/(app)/bag.tsx
 @@ -20,7 +20,10 @@ import {
@@ -615,7 +615,7 @@ index 0cb687b8..99ca81fb 100644
          sort_order: sortOrder,
          in_bag: existing ? existing.in_bag : true,
        })
-@@ -271,7 +287,7 @@ export default function BagScreen() {
+@@ -271,31 +287,22 @@ export default function BagScreen() {
    }
  
    return (
@@ -624,14 +624,21 @@ index 0cb687b8..99ca81fb 100644
        <PaperSurface style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
        <AppBar
          title="My bag"
-@@ -284,18 +300,18 @@ export default function BagScreen() {
-             accessibilityLabel="Back to profile"
-             hitSlop={10}
-           >
+-        right={
+-          <PressableTouch
+-            // Not router.back(): hidden tabs go back to Home (the tab router's
+-            // firstRoute history), but Bag is only opened from Profile.
+-            onPress={() => router.navigate('/(app)/profile')}
+-            accessibilityRole="button"
+-            accessibilityLabel="Back to profile"
+-            hitSlop={10}
+-          >
 -            <Text style={[TYPE.body, { color: 'rgba(242,238,229,0.75)', fontSize: 13 }]}>← Back</Text>
-+            <Text style={[TYPE.body, { color: P.forest, fontSize: 16 }]}>‹ Back</Text>
-           </PressableTouch>
-         }
+-          </PressableTouch>
+-        }
++        // Not router.back(): hidden tabs go back to Home (the tab router's
++        // firstRoute history), but Bag is only opened from Profile.
++        back={{ label: 'Profile', onPress: () => router.navigate('/(app)/profile') }}
        />
        {isLoading && (
          <View style={{ padding: 24 }}>
@@ -646,7 +653,7 @@ index 0cb687b8..99ca81fb 100644
              Could not load bag: {userMessage(error)}
            </Text>
          </View>
-@@ -314,7 +330,7 @@ export default function BagScreen() {
+@@ -314,7 +321,7 @@ export default function BagScreen() {
            // footer (Add club / Reset to default bag) off-screen with no
            // scroll — react-native-draggable-flatlist needs flex:1 here (#528).
            containerStyle={{ flex: 1 }}
@@ -655,7 +662,7 @@ index 0cb687b8..99ca81fb 100644
            ListHeaderComponent={
              <View>
                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 14, lineHeight: 20, marginBottom: 18 }]}>
-@@ -324,9 +340,9 @@ export default function BagScreen() {
+@@ -324,9 +331,9 @@ export default function BagScreen() {
                </Text>
                <GapChart gaps={gaps} unit={unit} ready={!shotsLoading || !user} />
                {/* Top of the yardage card: title, then the column heads on an ink rule. */}
@@ -667,7 +674,7 @@ index 0cb687b8..99ca81fb 100644
                    <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { flex: 1, paddingLeft: HANDLE }]}>Club</Text>
                    <Text
                      maxFontSizeMultiplier={FONT_CAP}
-@@ -355,15 +371,15 @@ export default function BagScreen() {
+@@ -355,15 +362,15 @@ export default function BagScreen() {
            )}
            ListFooterComponent={
              <View>
@@ -686,7 +693,7 @@ index 0cb687b8..99ca81fb 100644
                    clubs. Hold ⠿ to set the order of the club wheel; tap a club to edit it.
                  </Text>
                </View>
-@@ -412,7 +428,7 @@ export default function BagScreen() {
+@@ -412,7 +419,7 @@ export default function BagScreen() {
            style={{
              flex: 1,
              justifyContent: 'flex-end',
@@ -695,7 +702,7 @@ index 0cb687b8..99ca81fb 100644
            }}
          >
            <ScrollView
-@@ -429,7 +445,7 @@ export default function BagScreen() {
+@@ -429,7 +436,7 @@ export default function BagScreen() {
                borderTopLeftRadius: R,
                borderTopRightRadius: R,
                borderTopWidth: 1,
@@ -704,7 +711,7 @@ index 0cb687b8..99ca81fb 100644
              }}
              contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 28 }}
            >
-@@ -499,7 +515,7 @@ export default function BagScreen() {
+@@ -499,7 +506,7 @@ export default function BagScreen() {
                              }))
                            }}
                          >
@@ -713,7 +720,7 @@ index 0cb687b8..99ca81fb 100644
                              ← Back to {CLUB_CATEGORY_LABELS[draft.category]} list
                            </Text>
                          </PressableTouch>
-@@ -512,7 +528,7 @@ export default function BagScreen() {
+@@ -512,7 +519,7 @@ export default function BagScreen() {
                        {CANONICAL_CLUBS_BY_CATEGORY[draft.category].map((c) => (
                          <Chip
                            key={c}
@@ -722,7 +729,7 @@ index 0cb687b8..99ca81fb 100644
                            active={draft.clubType === c}
                            onPress={() =>
                              setDraft((d) => ({ ...d, clubType: c }))
-@@ -533,7 +549,7 @@ export default function BagScreen() {
+@@ -533,7 +540,7 @@ export default function BagScreen() {
                </>
              )}
  
@@ -731,7 +738,7 @@ index 0cb687b8..99ca81fb 100644
                <TextInput
                  value={draft.name}
                  onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
-@@ -541,6 +557,17 @@ export default function BagScreen() {
+@@ -541,6 +548,17 @@ export default function BagScreen() {
                  style={inputStyle}
                />
              </Field>
@@ -749,7 +756,7 @@ index 0cb687b8..99ca81fb 100644
  
              <View style={{ flexDirection: 'row', gap: 12 }}>
                <View style={{ flex: 1 }}>
-@@ -554,23 +581,32 @@ export default function BagScreen() {
+@@ -554,23 +572,32 @@ export default function BagScreen() {
                    />
                  </Field>
                </View>
@@ -794,7 +801,7 @@ index 0cb687b8..99ca81fb 100644
                  Category will default to{' '}
                  {CLUB_CATEGORY_LABELS[clubCategoryFor(draft.clubType)]} based on
                  the club_type you chose.
-@@ -641,10 +677,6 @@ const PLAYS = 68
+@@ -641,10 +668,6 @@ const PLAYS = 68
  const TYPICAL = 72
  const CARD_SIDES: import('react-native').ViewStyle = {
    backgroundColor: P.raised,
@@ -805,7 +812,7 @@ index 0cb687b8..99ca81fb 100644
  }
  
  // One club on the yardage card. The rule above it carries the gap to the club
-@@ -690,7 +722,7 @@ function ClubRow({
+@@ -690,7 +713,7 @@ function ClubRow({
    const liftStyle = useAnimatedStyle(() => ({ transform: [{ scale: lift.value }] }))
    return (
      <Animated.View style={[CARD_SIDES, { backgroundColor: isActive ? P.well : P.raised }, liftStyle]}>
@@ -814,7 +821,7 @@ index 0cb687b8..99ca81fb 100644
        {/* The rule, with the gap set on it (inside the row so a list cell can't clip it). */}
        {!first ? (
          <View style={{ height: 14, justifyContent: 'center' }}>
-@@ -720,7 +752,7 @@ function ClubRow({
+@@ -720,7 +743,7 @@ function ClubRow({
            hitSlop={8}
            style={{ width: HANDLE, minHeight: 44, justifyContent: 'center' }}
          >
@@ -823,7 +830,7 @@ index 0cb687b8..99ca81fb 100644
          </PressableTouch>
          <PressableTouch
            onPress={onEdit}
-@@ -731,6 +763,8 @@ function ClubRow({
+@@ -731,6 +754,8 @@ function ClubRow({
            <View style={{ flex: 1 }}>
              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 15 }]} numberOfLines={1}>
                {club.name}
@@ -832,7 +839,7 @@ index 0cb687b8..99ca81fb 100644
              </Text>
              <Text maxFontSizeMultiplier={FONT_CAP} style={[META, { marginTop: 1 }]} numberOfLines={1}>
                {meta}
-@@ -836,7 +870,7 @@ function Field({
+@@ -836,7 +861,7 @@ function Field({
  const inputStyle: import('react-native').TextStyle = {
    ...TYPE.body,
    borderWidth: 1,
@@ -2119,17 +2126,17 @@ index 00000000..d6e033c2
 +}
 diff --git a/apps/mobile/app/(app)/insights/index.tsx b/apps/mobile/app/(app)/insights/index.tsx
 new file mode 100644
-index 00000000..869fafa8
+index 00000000..a1eeca03
 --- /dev/null
 +++ b/apps/mobile/app/(app)/insights/index.tsx
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,126 @@
 +import { useMemo, useState } from 'react'
 +import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 +import { useRouter } from 'expo-router'
 +import { SG_BENCHMARK_VS, clubTable, courseHistories, formatSG, sgSoFar } from '@oga/core'
 +import { AppBar } from '../../../components/ui/AppBar'
 +import { HelpButton } from '../../../components/help/HelpButton'
-+import { PaperSurface, Key, KeyText } from '../../../components/paper/Paper'
++import { PaperSurface, Key, KeyText, Rocker } from '../../../components/paper/Paper'
 +import { FONT_CAP, P, sgInk } from '../../../components/paper/tokens'
 +import { PARTS, WINDOWS, useInsights } from '../../../components/insights/InsightsData'
 +import { RoundBars } from '../../../components/insights/RoundBars'
@@ -2219,23 +2226,12 @@ index 00000000..869fafa8
 +                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { fontSize: 34, lineHeight: 42, color: sgInk(value), fontVariant: ['tabular-nums'] }]}>{shown == null ? '—' : formatSG(shown)}</Text>
 +              </View>
 +              <RoundBars points={d.points} part={part.trend} n={d.n} width={width - 40} courses={courses} />
-+              <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, marginBottom: 18 }}>
-+                {PARTS.map((p, i) => (
-+                  <Pressable
-+                    key={p.key}
-+                    accessibilityRole="button"
-+                    accessibilityLabel={`Show ${p.label}`}
-+                    accessibilityState={{ selected: i === k }}
-+                    onPress={() => {
-+                      haptic('tick')
-+                      setK(i)
-+                    }}
-+                    style={{ flexGrow: 1, height: 44, paddingHorizontal: 8, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: i === k ? P.ink : P.field }}
-+                  >
-+                    <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: 14, color: i === k ? '#FFFFFF' : P.ink }]}>{p.short}</Text>
-+                  </Pressable>
-+                ))}
-+              </View>
++              <Rocker
++                style={{ marginTop: 4, marginBottom: 18 }}
++                options={PARTS.map((p) => ({ value: p.key as string, label: p.short, accessibilityLabel: `Show ${p.label}` }))}
++                value={part.key as string}
++                onChange={(v) => setK(Math.max(0, PARTS.findIndex((p) => p.key === v)))}
++              />
 +            </>
 +          )}
 +          {PAGE_PARTS.map((p, i) => (
@@ -3366,42 +3362,56 @@ index 7bc6249e..00000000
 -  )
 -}
 diff --git a/apps/mobile/app/(app)/profile.tsx b/apps/mobile/app/(app)/profile.tsx
-index 3a2f78d6..22c93ce6 100644
+index 3a2f78d6..bb1ad0bf 100644
 --- a/apps/mobile/app/(app)/profile.tsx
 +++ b/apps/mobile/app/(app)/profile.tsx
-@@ -3,7 +3,6 @@ import {
+@@ -3,34 +3,25 @@ import {
    Alert,
    Keyboard,
    KeyboardAvoidingView,
 -  Linking,
    Modal,
    Platform,
++  Pressable,
    ScrollView,
-@@ -16,11 +15,9 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
+   Text,
+   TextInput,
+   View,
+ } from 'react-native'
+ import { useRouter } from 'expo-router'
+-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
++import Animated, { Easing, FadeInDown, FadeOutDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
  import * as Sharing from 'expo-sharing'
  import { File, Paths } from 'expo-file-system'
  import {
 -  FACILITIES,
    formatHandicapIndex,
-   handicapIndexEdited,
-   handicapIndexField,
+-  handicapIndexEdited,
+-  handicapIndexField,
 -  GOALS,
    HANDICAP_PROVENANCE_LABEL,
++  HANDICAP_WHEEL,
++  handicapFromWheel,
    handicapProvenance,
-   PLUS_HANDICAP_EXPLAINER,
-@@ -28,7 +25,6 @@ import {
-   plusHandicapToggle,
-   plusStartText,
-   readHandicapIndexField,
+-  PLUS_HANDICAP_EXPLAINER,
+-  PLUS_HANDICAP_QUESTION,
+-  plusHandicapToggle,
+-  plusStartText,
+-  readHandicapIndexField,
 -  SKILL_LEVELS,
-   stepPlusHandicap,
-   typedHandicapSign,
+-  stepPlusHandicap,
+-  typedHandicapSign,
++  handicapWheelRows,
    isValidUsername,
-@@ -38,12 +34,13 @@ import { getProfile, updateProfile } from '@oga/supabase'
+   pencilTick,
+ } from '@oga/core'
+@@ -38,12 +29,15 @@ import { getProfile, updateProfile } from '@oga/supabase'
  import type { Database } from '@oga/supabase'
  import NetInfo from '@react-native-community/netinfo'
  import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 +import { AboutLine } from '../../components/ui/Glass'
++import { Chevron } from '../../components/ui/Round44'
++import { Wheel, WheelCard } from '../../components/ui/Wheel'
  import { supabase } from '../../lib/supabase'
  import { useAuth } from '../../hooks/useAuth'
  import { useUserBag } from '../../hooks/useUserBag'
@@ -3412,11 +3422,13 @@ index 3a2f78d6..22c93ce6 100644
  import { getLeftHand, setLeftHand } from '../../lib/leftHand'
  import { getSoundsOn, setSoundsOn } from '../../lib/sounds'
  import { getKeepScreenOn, setKeepScreenOn } from '../../lib/keepScreenOn'
-@@ -52,15 +49,13 @@ import { AppBar } from '../../components/ui/AppBar'
+@@ -51,16 +45,14 @@ import { readDiagLog } from '../../lib/db'
+ import { AppBar } from '../../components/ui/AppBar'
  import { PencilDraw } from '../../components/paper/PencilDraw'
  import { haptic } from '../../lib/haptics'
- import { Chips, CLOSE_MS, Group, Hint, NavRow, Row } from '../../components/profile/SettingsRows'
+-import { Chips, CLOSE_MS, Group, Hint, NavRow, Row } from '../../components/profile/SettingsRows'
 -import { PressableTouch } from '../../components/ui/PressableTouch'
++import { ChoiceRow, CLOSE_MS, Group, NavRow, Row, SwitchRow } from '../../components/profile/SettingsRows'
 +import { MapPictures } from '../../components/profile/MapPictures'
  import { FONT_CAP, P, R } from '../../components/paper/tokens'
  import { HardShadow, Key, KeyText, PaperSurface } from '../../components/paper/Paper'
@@ -3430,7 +3442,7 @@ index 3a2f78d6..22c93ce6 100644
  
  const USERNAME_HELPER =
    '3–32 characters. Letters, numbers, - and _ only.'
-@@ -80,29 +75,9 @@ function humanizeProfileSaveError(message: string | undefined): string {
+@@ -80,57 +72,26 @@ function humanizeProfileSaveError(message: string | undefined): string {
    return 'Could not save profile. Please try again.'
  }
  
@@ -3461,13 +3473,20 @@ index 3a2f78d6..22c93ce6 100644
    const { user, loading: authLoading } = useAuth()
    const { bag } = useUserBag()
    const [profile, setProfile] = useState<Profile | null>(null)
-@@ -115,22 +90,18 @@ export default function ProfileTab() {
-     if (next.plus && !plusToggle.plus) setHandicap((t) => plusStartText(t))
-     setPlusToggle(next)
-   }
+   const [username, setUsername] = useState('')
+-  const [handicap, setHandicap] = useState('')
+-  const [plusToggle, setPlusToggle] = useState(() => plusHandicapToggle(null))
+-  // Turning plus on over a number past the plus end lands on a plus 1.
+-  const stepPlus = (action: Parameters<typeof stepPlusHandicap>[1]) => {
+-    const next = stepPlusHandicap(plusToggle, action)
+-    if (next.plus && !plusToggle.plus) setHandicap((t) => plusStartText(t))
+-    setPlusToggle(next)
+-  }
 -  const [skill, setSkill] = useState<SkillLevel>(null)
 -  const [goal, setGoal] = useState<Goal>(null)
 -  const [facilities, setFacilities] = useState<string[]>([])
++  // The wheel's rows while it's open, and whether they've moved.
++  const [wheel, setWheel] = useState<{ rows: number[]; moved: boolean } | null>(null)
    const [unit, setUnit] = useState<'yards' | 'meters'>('yards')
    const { setUnit: setAppUnit, setPlaysLeftHanded: setAppLefty } = useUnitsContext()
    const [playsLefty, setPlaysLefty] = useState(false)
@@ -3475,8 +3494,7 @@ index 3a2f78d6..22c93ce6 100644
 -  // Device-local (lib/aimTilt), so it saves on tap rather than with the
 -  // profile row below.
 -  const [aimTilt, setAimTiltState] = useState<AimTilt>(0)
-+  // Device-local, like the switches after it: each saves on tap rather than
-+  // with the profile row below.
++  // Device-local, like the switches after it.
 +  const [wind, setWindState] = useState(false)
    useEffect(() => {
 -    void getAimTilt().then(setAimTiltState)
@@ -3491,10 +3509,30 @@ index 3a2f78d6..22c93ce6 100644
    }
    const [leftHand, setLeftHandState] = useState(false)
    useEffect(() => {
-@@ -244,12 +215,8 @@ export default function ProfileTab() {
+@@ -167,7 +128,7 @@ export default function ProfileTab() {
+   const [saveError, setSaveError] = useState<string | null>(null)
+   const [savedAt, setSavedAt] = useState(0)
+   // An edit answers the error; it goes until the next save says otherwise.
+-  useEffect(() => setSaveError(null), [username, handicap, plusToggle.plus])
++  useEffect(() => setSaveError(null), [username])
+   const [usernameTouched, setUsernameTouched] = useState(false)
+   const [deleteOpen, setDeleteOpen] = useState(false)
+   const [deleting, setDeleting] = useState(false)
+@@ -179,8 +140,6 @@ export default function ProfileTab() {
+   const nextRow = useRef<ReturnType<typeof setTimeout> | null>(null)
+   useEffect(() => () => clearTimeout(nextRow.current ?? undefined), [])
+   const toggleRow = (key: string) => {
+-    // The handicap decimal pad has no return key on iPhone, and a tap a key
+-    // handles doesn't close it under keyboardShouldPersistTaps="handled" (#1953).
+     Keyboard.dismiss()
+     clearTimeout(nextRow.current ?? undefined)
+     if (openRow === key) return setOpenRow(null)
+@@ -242,14 +201,8 @@ export default function ProfileTab() {
+       hydratedUserIdRef.current = user.id
+       setProfile(data as unknown as Profile)
        setUsername(data.username ?? '')
-       setHandicap(handicapIndexField(data.handicap_index).text)
-       setPlusToggle(plusHandicapToggle(data.handicap_index))
+-      setHandicap(handicapIndexField(data.handicap_index).text)
+-      setPlusToggle(plusHandicapToggle(data.handicap_index))
 -      setSkill(data.skill_level ?? null)
 -      setGoal(data.goal ?? null)
 -      setFacilities(data.facilities ?? [])
@@ -3504,20 +3542,35 @@ index 3a2f78d6..22c93ce6 100644
      })
      supabase
        .from('rounds')
-@@ -285,12 +252,8 @@ export default function ProfileTab() {
+@@ -275,22 +228,10 @@ export default function ProfileTab() {
+       setSaveError(`Username: ${USERNAME_HELPER}`)
+       return
+     }
+-    const handicapField = readHandicapIndexField({ text: handicap, plus: plusToggle.plus })
+-    if ('error' in handicapField) {
+-      setSaveError(handicapField.error)
+-      return
+-    }
+     setSaveError(null)
+     setSaving(true)
      const { data, error } = await updateProfile(supabase, user.id, {
        username: trimmedUsername || null,
-       handicap_index: handicapField.index,
+-      handicap_index: handicapField.index,
 -      skill_level: skill,
 -      goal,
 -      facilities,
-       distance_unit: unit,
-       plays_left_handed: playsLefty,
+-      distance_unit: unit,
+-      plays_left_handed: playsLefty,
 -      email_round_summaries_enabled: emailSummaries,
      })
      setSaving(false)
      if (error) {
-@@ -305,49 +268,20 @@ export default function ProfileTab() {
+@@ -300,80 +241,101 @@ export default function ProfileTab() {
+       return
+     }
+     if (data) setProfile(data)
+-    setAppUnit(unit)
+-    setAppLefty(playsLefty)
      setSavedAt(Date.now())
    }
  
@@ -3525,19 +3578,55 @@ index 3a2f78d6..22c93ce6 100644
 -    setFacilities((prev) =>
 -      prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f],
 -    )
--  }
--
++  // Everything but the username saves as it's chosen, and goes back if it can't.
++  async function saveNow(change: Parameters<typeof updateProfile>[2], undo: () => void) {
++    if (!user) return
++    const { data, error } = await updateProfile(supabase, user.id, change)
++    if (data && !error) return setProfile(data)
++    undo()
++    Alert.alert('Not saved', 'Check your connection and try again.')
++  }
++  const chooseUnit = (to: 'yards' | 'meters') => {
++    const was = unit
++    const show = (u: typeof was) => {
++      setUnit(u)
++      setAppUnit(u)
++    }
++    show(to)
++    void saveNow({ distance_unit: to }, () => show(was))
++  }
++  const choosePlays = (lefty: boolean) => {
++    const was = playsLefty
++    const show = (l: boolean) => {
++      setPlaysLefty(l)
++      setAppLefty(l)
++    }
++    show(lefty)
++    void saveNow({ plays_left_handed: lefty }, () => show(was))
++  }
++  const closeWheel = (done: boolean) => {
++    if (!wheel || !profile) return setWheel(null)
++    setWheel(null)
++    const was = profile.handicap_index
++    const index = handicapFromWheel(wheel.rows)
++    // Looked at but not moved, it stays as it was.
++    if (index === was || (!wheel.moved && !done)) return
++    setProfile({ ...profile, handicap_index: index })
++    haptic('success')
++    void saveNow({ handicap_index: index }, () => setProfile((p) => p && { ...p, handicap_index: was }))
+   }
+ 
    const provenance = handicapProvenance(differentialsCount)
 -  const provenanceCalculated = provenance === 'calculated'
- 
-   const dirty =
-     !!profile &&
-     (trimmedUsername !== (profile.username ?? '') ||
-       handicapIndexEdited({ text: handicap, plus: plusToggle.plus }, profile.handicap_index) ||
+-
+-  const dirty =
+-    !!profile &&
+-    (trimmedUsername !== (profile.username ?? '') ||
+-      handicapIndexEdited({ text: handicap, plus: plusToggle.plus }, profile.handicap_index) ||
 -      skill !== (profile.skill_level ?? null) ||
 -      goal !== (profile.goal ?? null) ||
 -      [...facilities].sort().join() !== [...(profile.facilities ?? [])].sort().join() ||
-       unit !== (profile.distance_unit === 'meters' ? 'meters' : 'yards') ||
+-      unit !== (profile.distance_unit === 'meters' ? 'meters' : 'yards') ||
 -      playsLefty !== (profile.plays_left_handed === true) ||
 -      emailSummaries !== (profile.email_round_summaries_enabled ?? true))
 -  const facilitiesValue =
@@ -3546,7 +3635,9 @@ index 3a2f78d6..22c93ce6 100644
 -      : facilities.length === FACILITIES.length
 -        ? 'All four'
 -        : FACILITIES.filter((f) => facilities.includes(f)).map((f) => FACILITY_LABEL[f] ?? f).join(', ')
-+      playsLefty !== (profile.plays_left_handed === true))
++
++  const dirty = !!profile && trimmedUsername !== (profile.username ?? '')
++  const shownIndex = wheel ? handicapFromWheel(wheel.rows) : profile?.handicap_index
  
    return (
      <PaperSurface style={{ flex: 1 }}>
@@ -3566,32 +3657,137 @@ index 3a2f78d6..22c93ce6 100644
 +      <AppBar title="Profile" />
        {/* Room under the last group for the save strip when it is up. */}
 -      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: dirty || savedAt ? 120 : 40 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+-        {/* The one headline number: no tile, just the figure and what it is. */}
+-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginBottom: 6 }}>
+-          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serifUpright, { color: P.ink, fontSize: 48, lineHeight: 54 }]}>
+-            {profile?.handicap_index != null ? formatHandicapIndex(profile.handicap_index) : '—'}
 +      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: space + (dirty || savedAt ? 84 : 0) }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-         {/* The one headline number: no tile, just the figure and what it is. */}
-         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginBottom: 6 }}>
-           <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serifUpright, { color: P.ink, fontSize: 48, lineHeight: 54 }]}>
-@@ -360,7 +294,6 @@ export default function ProfileTab() {
-             <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13 }]}>
-               {[
-                 profile?.handicap_index != null ? HANDICAP_PROVENANCE_LABEL[provenance] : null,
++        {/* The one headline number, changed where it's read. */}
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel={`Handicap index, ${shownIndex != null ? formatHandicapIndex(shownIndex) : 'not set'}`}
++          accessibilityHint="Opens a wheel to change it"
++          disabled={!profile}
++          onPress={() => {
++            Keyboard.dismiss()
++            haptic('press')
++            setWheel({ rows: handicapWheelRows(profile?.handicap_index ?? null), moved: false })
++          }}
++          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, marginBottom: 22, opacity: pressed ? 0.5 : 1 })}
++        >
++          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serifUpright, { color: P.ink, fontSize: 48, lineHeight: 54, fontVariant: ['tabular-nums'] }]}>
++            {shownIndex != null ? formatHandicapIndex(shownIndex) : '—'}
+           </Text>
+-          <View style={{ paddingBottom: 8, flex: 1 }}>
+-            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 15 }]}>
+-              Handicap index
+-            </Text>
+-            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13 }]}>
+-              {[
+-                profile?.handicap_index != null ? HANDICAP_PROVENANCE_LABEL[provenance] : null,
 -                profile?.skill_level ? SKILL_LABEL[profile.skill_level] : null,
-                 profile?.username ? `@${profile.username}` : null,
-               ]
-                 .filter(Boolean)
-@@ -369,8 +302,7 @@ export default function ProfileTab() {
+-                profile?.username ? `@${profile.username}` : null,
+-              ]
+-                .filter(Boolean)
+-                .join(' · ')}
++          <View style={{ flex: 1 }}>
++            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 17 }]}>Handicap index</Text>
++            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 18 }]}>
++              {profile?.handicap_index == null ? 'Tap to set it' : differentialsCount > 0 ? HANDICAP_PROVENANCE_LABEL[provenance] : 'As you entered it'}
+             </Text>
            </View>
-         </View>
-         <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 22 }]}>
+-        </View>
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginBottom: 22 }]}>
 -          Your plans and drills are pitched at your skill level and handicap
 -          {provenanceCalculated ? ', calculated from your rated rounds.' : '.'}
-+          Used for your handicap calculation. Strokes gained doesn't depend on it.
-         </Text>
+-        </Text>
++          <Chevron />
++        </Pressable>
  
          <Group title="Your game">
-@@ -445,28 +377,6 @@ export default function ProfileTab() {
-               </View>
-             ) : null}
++          <NavRow label="My bag" value={bag.length > 0 ? `${bag.length} clubs` : ''} onPress={() => router.push('/(app)/bag')} first />
++          <ChoiceRow label="Distances" value={unit} options={UNITS} onChange={chooseUnit} />
++          <ChoiceRow label="You play" hint="Which way a draw and a fade curve." value={playsLefty ? 'left' : 'right'} options={HANDS} onChange={(h) => choosePlays(h === 'left')} />
++        </Group>
++
++        <Group title="Entering a round">
++          <MapPictures open={openRow === 'pictures'} onToggle={() => toggleRow('pictures')} inputStyle={inputStyle} first />
++          <ChoiceRow label="Map buttons" value={leftHand ? 'left' : 'right'} options={SIDES} onChange={(h) => chooseLeftHand(h === 'left')} />
++          <SwitchRow label="Weather" hint="Wind and rain, for a round played today." value={wind} onChange={chooseWind} />
++          <SwitchRow label="Sounds" value={sounds} onChange={chooseSounds} />
++          <SwitchRow label="Keep screen on" hint="It dims after 20 seconds; the first tap wakes it." value={keepOn} onChange={chooseKeepOn} />
++        </Group>
++
++        <Group title="Help">
++          <NavRow label="Export diagnostic log" onPress={() => void exportDiagLog()} first />
++        </Group>
++
++        <Group title="Account">
+           <Row label="Username" value={trimmedUsername || 'Not set'} open={openRow === 'username'} onToggle={() => toggleRow('username')} first>
+             <TextInput
+               autoCapitalize="none"
+@@ -388,172 +350,11 @@ export default function ProfileTab() {
+             />
+             <Text
+               maxFontSizeMultiplier={FONT_CAP}
+-              style={[TYPE.body, { color: showUsernameError ? P.neg : P.inkDim, fontSize: 12, marginTop: 6 }]}
++              style={[TYPE.body, { color: showUsernameError ? P.neg : P.inkDim, fontSize: 13, marginTop: 6 }]}
+             >
+               {USERNAME_HELPER}
+             </Text>
            </Row>
+-          <Row
+-            label="Handicap index"
+-            value={handicap === '' ? 'Not set' : `${plusToggle.plus ? '+' : ''}${handicap}`}
+-            serifValue={handicap !== ''}
+-            open={openRow === 'handicap'}
+-            onToggle={() => toggleRow('handicap')}
+-          >
+-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+-              <TextInput
+-                keyboardType="decimal-pad"
+-                value={handicap}
+-                accessibilityLabel="Handicap index"
+-                onChangeText={(v) => {
+-                  const typed = typedHandicapSign(v)
+-                  setHandicap(typed.text)
+-                  if (typed.plus) stepPlus('on')
+-                }}
+-                style={{ ...inputStyle, width: 120 }}
+-              />
+-              <Chip
+-                label="Plus handicap"
+-                active={plusToggle.plus}
+-                onPress={() => stepPlus(plusToggle.plus ? 'off' : 'on')}
+-              />
+-            </View>
+-            {plusToggle.asking ? (
+-              // Asked in place, not in a modal, and neither key is the forest
+-              // primary: an amateur shouldn't turn this on by accident.
+-              <View style={{ marginTop: 12 }}>
+-                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.serif, { color: P.ink, fontSize: 17, lineHeight: 22 }]}>
+-                  {PLUS_HANDICAP_QUESTION}
+-                </Text>
+-                <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginTop: 4 }]}>
+-                  {PLUS_HANDICAP_EXPLAINER}
+-                </Text>
+-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+-                  <Key accessibilityLabel="Turn on plus handicap" onPress={() => {
+-                    Keyboard.dismiss()
+-                    stepPlus('confirm')
+-                  }} faceStyle={{ minHeight: 40, paddingHorizontal: 14 }}>
+-                    <KeyText size={13}>Turn on</KeyText>
+-                  </Key>
+-                  <Key accessibilityLabel="Cancel" onPress={() => {
+-                    Keyboard.dismiss()
+-                    stepPlus('cancel')
+-                  }} faceStyle={{ minHeight: 40, paddingHorizontal: 14 }}>
+-                    <KeyText size={13}>Cancel</KeyText>
+-                  </Key>
+-                </View>
+-              </View>
+-            ) : null}
+-          </Row>
 -          <Row label="Skill level" value={skill ? SKILL_LABEL[skill] ?? skill : 'Not set'} open={openRow === 'skill'} onToggle={() => toggleRow('skill')}>
 -            <Chips>
 -              {SKILL_LEVELS.map((s) => (
@@ -3614,13 +3810,25 @@ index 3a2f78d6..22c93ce6 100644
 -            </Chips>
 -            <Hint>Plans only pick drills you can run where you practice.</Hint>
 -          </Row>
-         </Group>
- 
-         <Group title="Clubs and distances">
-@@ -486,25 +396,16 @@ export default function ProfileTab() {
-           </Row>
-         </Group>
- 
+-        </Group>
+-
+-        <Group title="Clubs and distances">
+-          <NavRow label="My bag" value={bag.length > 0 ? `${bag.length} clubs in the bag` : ''} onPress={() => router.push('/(app)/bag')} first />
+-          <Row label="Distances in" value={unit === 'meters' ? 'Metres' : 'Yards'} open={openRow === 'units'} onToggle={() => toggleRow('units')}>
+-            <Chips>
+-              <Chip label="Yards" active={unit === 'yards'} onPress={() => setUnit('yards')} />
+-              <Chip label="Metres" active={unit === 'meters'} onPress={() => setUnit('meters')} />
+-            </Chips>
+-          </Row>
+-          <Row label="You play" value={playsLefty ? 'Left-handed' : 'Right-handed'} open={openRow === 'plays'} onToggle={() => toggleRow('plays')}>
+-            <Chips>
+-              <Chip label="Right-handed" active={!playsLefty} onPress={() => setPlaysLefty(false)} />
+-              <Chip label="Left-handed" active={playsLefty} onPress={() => setPlaysLefty(true)} />
+-            </Chips>
+-            <Hint>Mirrors the shot shape and start-line buttons: a left-hander’s draw curves the other way.</Hint>
+-          </Row>
+-        </Group>
+-
 -        <Group title="Email">
 -          <Row label="Round summary" value={emailSummaries ? 'On' : 'Off'} open={openRow === 'email'} onToggle={() => toggleRow('email')} first>
 -            <Chips>
@@ -3631,32 +3839,40 @@ index 3a2f78d6..22c93ce6 100644
 -          </Row>
 -        </Group>
 -
- 
-         <Group title="On this phone" note="These save straight away.">
+-
+-        <Group title="On this phone" note="These save straight away.">
 -          <Row label="Aim view" value={aimTilt === 60 ? 'Flyover' : 'Flat'} open={openRow === 'aim'} onToggle={() => toggleRow('aim')} first>
-+          <Row label="Show weather" value={wind ? 'On' : 'Off'} open={openRow === 'wind'} onToggle={() => toggleRow('wind')} first>
-             <Chips>
+-            <Chips>
 -              <Chip label="Flat" active={aimTilt === 0} onPress={() => chooseAimTilt(0)} />
 -              <Chip label="Flyover" active={aimTilt === 60} onPress={() => chooseAimTilt(60)} />
-+              <Chip label="On" active={wind} onPress={() => chooseWind(true)} />
-+              <Chip label="Off" active={!wind} onPress={() => chooseWind(false)} />
-             </Chips>
-           </Row>
+-            </Chips>
+-          </Row>
 -          <Row label="Live round layout" value={leftHand ? 'Left-handed' : 'Right-handed'} open={openRow === 'layout'} onToggle={() => toggleRow('layout')}>
-+          <MapPictures open={openRow === 'pictures'} onToggle={() => toggleRow('pictures')} inputStyle={inputStyle} Chip={Chip} />
-+          <Row label="Hole map layout" value={leftHand ? 'Left-handed' : 'Right-handed'} open={openRow === 'layout'} onToggle={() => toggleRow('layout')}>
-             <Chips>
-               <Chip label="Right-handed" active={!leftHand} onPress={() => chooseLeftHand(false)} />
-               <Chip label="Left-handed" active={leftHand} onPress={() => chooseLeftHand(true)} />
-@@ -525,33 +426,9 @@ export default function ProfileTab() {
-           </Row>
-         </Group>
- 
+-            <Chips>
+-              <Chip label="Right-handed" active={!leftHand} onPress={() => chooseLeftHand(false)} />
+-              <Chip label="Left-handed" active={leftHand} onPress={() => chooseLeftHand(true)} />
+-            </Chips>
+-          </Row>
+-          <Row label="Sounds" value={sounds ? 'On' : 'Off'} open={openRow === 'sounds'} onToggle={() => toggleRow('sounds')}>
+-            <Chips>
+-              <Chip label="On" active={sounds} onPress={() => chooseSounds(true)} />
+-              <Chip label="Off" active={!sounds} onPress={() => chooseSounds(false)} />
+-            </Chips>
+-          </Row>
+-          <Row label="Keep screen on" value={keepOn ? 'On' : 'Off'} open={openRow === 'keep'} onToggle={() => toggleRow('keep')}>
+-            <Chips>
+-              <Chip label="On" active={keepOn} onPress={() => chooseKeepOn(true)} />
+-              <Chip label="Off" active={!keepOn} onPress={() => chooseKeepOn(false)} />
+-            </Chips>
+-            <Hint>During a live round. After 20 seconds without a touch the screen goes black; the first tap only wakes it.</Hint>
+-          </Row>
+-        </Group>
+-
 -        <Group title="Your data">
 -          <NavRow label="Import rounds on the web" external onPress={() => void openWebImport()} first />
 -        </Group>
 -
-         <Group title="Help">
+-        <Group title="Help">
 -          <NavRow
 -            label="Replay intro tour"
 -            onPress={() => router.navigate({ pathname: '/(app)', params: { replayTour: '1' } })}
@@ -3665,8 +3881,7 @@ index 3a2f78d6..22c93ce6 100644
 -          <NavRow label="Export diagnostic log" onPress={() => void exportDiagLog()} />
 -          <NavRow label="Data sources" external onPress={() => Linking.openURL(`${WEB_URL}/data-sources`)} />
 -          <NavRow label="OGA on the web" value="oga.golf" external onPress={() => Linking.openURL(WEB_URL)} />
-+          <NavRow label="Export diagnostic log" onPress={() => void exportDiagLog()} first />
-         </Group>
+-        </Group>
 -        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 19, marginTop: -16, marginBottom: 28 }]}>
 -          Your rounds sync to the web: sign in at oga.golf with the same account for bigger charts.
 -        </Text>
@@ -3680,10 +3895,16 @@ index 3a2f78d6..22c93ce6 100644
 -            <NavRow label="GitHub Sponsors" external onPress={() => Linking.openURL('https://github.com/sponsors/cner-smith')} />
 -          </Group>
 -        )}
- 
-         <Group title="Account">
+-
+-        <Group title="Account">
            <NavRow
-@@ -592,6 +469,7 @@ export default function ProfileTab() {
+             label="Sign out"
+             danger
+@@ -588,22 +389,46 @@ export default function ProfileTab() {
+               // Next sign-in must not render this account's cached screens.
+               clearScreenCache()
+             }}
+-            first
            />
            <NavRow label="Delete account" danger onPress={() => setDeleteOpen(true)} />
          </Group>
@@ -3691,7 +3912,52 @@ index 3a2f78d6..22c93ce6 100644
        </ScrollView>
  
        <SaveStrip
-@@ -618,7 +496,7 @@ const inputStyle = {
+         dirty={dirty}
+         saving={saving}
+-        disabled={usernameInvalid || plusToggle.asking}
++        disabled={usernameInvalid}
+         error={saveError}
+         savedAt={savedAt}
+         onSave={save}
+         onGone={() => setSavedAt(0)}
+       />
+ 
++      {wheel && (
++        <>
++          <Pressable accessibilityRole="button" accessibilityLabel="Close the wheel" onPress={() => closeWheel(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
++          <Animated.View entering={reduce ? undefined : FadeInDown.duration(220)} exiting={reduce ? undefined : FadeOutDown.duration(160)} style={{ position: 'absolute', left: 21, right: 21, bottom: space - 12 }}>
++            <WheelCard style={{ borderRadius: 28 }}>
++              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingTop: 8 }}>
++                <Text accessibilityRole="header" maxFontSizeMultiplier={FONT_CAP} style={[TYPE.bodyBold, { fontSize: 17, color: P.ink }]}>Handicap index</Text>
++                <Pressable accessibilityRole="button" onPress={() => closeWheel(true)} style={({ pressed }) => ({ height: 44, paddingHorizontal: 14, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
++                  <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.bodyBold, { fontSize: 17, color: P.forest }]}>Done</Text>
++                </Pressable>
++              </View>
++              <Wheel
++                columns={HANDICAP_WHEEL}
++                selected={wheel.rows}
++                size={28}
++                // Past an end, it rolls back to the end.
++                onPick={(rows) => setWheel({ rows: handicapWheelRows(handicapFromWheel(rows)), moved: true })}
++                style={{ height: 216, marginHorizontal: 60, marginBottom: 12 }}
++              />
++            </WheelCard>
++          </Animated.View>
++        </>
++      )}
++
+       <DeleteAccountModal
+         visible={deleteOpen}
+         busy={deleting}
+@@ -614,11 +439,15 @@ export default function ProfileTab() {
+   )
+ }
+ 
++const UNITS: { value: 'yards' | 'meters'; label: string }[] = [{ value: 'yards', label: 'Yards' }, { value: 'meters', label: 'Metres' }]
++const HANDS: { value: 'right' | 'left'; label: string }[] = [{ value: 'right', label: 'Right-handed' }, { value: 'left', label: 'Left-handed' }]
++const SIDES: { value: 'right' | 'left'; label: string }[] = [{ value: 'right', label: 'For a right thumb' }, { value: 'left', label: 'For a left thumb' }]
++
+ const inputStyle = {
    ...TYPE.body,
    backgroundColor: P.raised,
    borderWidth: 1,
@@ -3700,7 +3966,7 @@ index 3a2f78d6..22c93ce6 100644
    borderRadius: R,
    paddingHorizontal: 12,
    paddingVertical: 10,
-@@ -627,7 +505,7 @@ const inputStyle = {
+@@ -627,7 +456,7 @@ const inputStyle = {
  } as const
  
  const TICK = pencilTick(7)
@@ -3709,7 +3975,7 @@ index 3a2f78d6..22c93ce6 100644
  
  // Unsaved edits raise a paper strip from the bottom edge, above the tab bar:
  // 'Unsaved changes' and the Save key, wherever on the page the edit was. It
-@@ -654,6 +532,7 @@ function SaveStrip({
+@@ -654,6 +483,7 @@ function SaveStrip({
    onGone: () => void
  }) {
    const reduce = useReducedMotion()
@@ -3717,7 +3983,7 @@ index 3a2f78d6..22c93ce6 100644
    const up = dirty || savedAt > 0
    const [mounted, setMounted] = useState(up)
    if (up && !mounted) setMounted(true)
-@@ -698,15 +577,15 @@ function SaveStrip({
+@@ -698,15 +528,15 @@ function SaveStrip({
        style={[
          {
            position: 'absolute',
@@ -3741,7 +4007,15 @@ index 3a2f78d6..22c93ce6 100644
          },
          style,
        ]}
-@@ -792,12 +671,12 @@ function DeleteAccountModal({
+@@ -719,7 +549,6 @@ function SaveStrip({
+           accessibilityLabel={justSaved ? 'Saved' : saving ? 'Saving profile' : 'Save profile changes'}
+           tone={justSaved ? 'raised' : 'primary'}
+           onPress={onSave}
+-          // An open plus-handicap question must be answered first.
+           disabled={saving || disabled || justSaved}
+           faceStyle={{ minHeight: 46, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+         >
+@@ -792,12 +621,12 @@ function DeleteAccountModal({
          style={{ flex: 1, backgroundColor: P.scrim, alignItems: 'center', justifyContent: 'center', padding: 18 }}
        >
          <HardShadow style={{ width: '100%', maxWidth: 360 }}>
@@ -3756,8 +4030,37 @@ index 3a2f78d6..22c93ce6 100644
              </Text>
  
              {phase === 'confirm' ? (
+@@ -864,28 +693,3 @@ function DeleteAccountModal({
+     </Modal>
+   )
+ }
+-
+-// Option chips in the paper style of the round screens (#611): a key that
+-// sits latched (pressed in) while chosen.
+-function Chip({
+-  label,
+-  active,
+-  onPress,
+-}: {
+-  label: string
+-  active: boolean
+-  onPress: () => void
+-}) {
+-  // As onboarding's chips (#1421): close the decimal pad on any chip tap.
+-  const press = () => {
+-    Keyboard.dismiss()
+-    onPress()
+-  }
+-  return (
+-    <Key accessibilityLabel={label} latched={active} onPress={press} faceStyle={{ minHeight: 40, paddingHorizontal: 12 }}>
+-      <KeyText size={13} bold={active}>
+-        {label}
+-      </KeyText>
+-    </Key>
+-  )
+-}
 diff --git a/apps/mobile/app/(app)/round/[id]/index.tsx b/apps/mobile/app/(app)/round/[id]/index.tsx
-index 51fcdc4f..cb3d3b2b 100644
+index 51fcdc4f..768bb480 100644
 --- a/apps/mobile/app/(app)/round/[id]/index.tsx
 +++ b/apps/mobile/app/(app)/round/[id]/index.tsx
 @@ -1,30 +1,25 @@
@@ -3986,7 +4289,7 @@ index 51fcdc4f..cb3d3b2b 100644
    // null when no hole is scored: then there's nothing to share.
    const shareModel = shareCardModel({
      round,
-@@ -725,88 +709,74 @@ function RoundScreen() {
+@@ -725,88 +709,75 @@ function RoundScreen() {
          accessibilityElementsHidden={coach.steps != null}
          importantForAccessibility={coach.steps != null ? 'no-hide-descendants' : 'auto'}
        >
@@ -4049,6 +4352,7 @@ index 51fcdc4f..cb3d3b2b 100644
 +          {view === 'summary' ? (
 +            <Menu
 +              round
++              symbol="ellipsis"
 +              accessibilityLabel="More"
 +              items={[
 +                ...(shareModel ? [{ label: 'Share', onPress: () => setDialog('share') }] : []),
@@ -4136,7 +4440,7 @@ index 51fcdc4f..cb3d3b2b 100644
            holes={sortedHoles}
            scoresByHoleId={scoresByHoleId}
            shotCountByHoleScoreId={holeScoreShotCount}
-@@ -814,14 +784,7 @@ function RoundScreen() {
+@@ -814,14 +785,7 @@ function RoundScreen() {
            shotsReady={shotsReady || holeScores.length === 0}
            shotsByHoleScoreId={shotsByHoleScoreId}
            resolvedHoleByNumber={resolvedHoleByNumber}
@@ -4151,7 +4455,7 @@ index 51fcdc4f..cb3d3b2b 100644
            onOpenShots={(h) => {
              setShotsForHole(h)
              // The empty sheet points to the Map tab — open it on this hole (#918).
-@@ -839,7 +802,6 @@ function RoundScreen() {
+@@ -839,7 +803,6 @@ function RoundScreen() {
                onChange={(tee) => setRound((r) => (r ? { ...r, course_tee_id: tee.id, tee_color: tee.color } : r))}
              />
            )}
@@ -4159,7 +4463,7 @@ index 51fcdc4f..cb3d3b2b 100644
  
            <UpdateSGKey busy={savingSG} stale={round.sg_total == null ? null : sgStale} updatedAt={sgUpdatedAt} onPress={handleSaveSG} />
  
-@@ -872,6 +834,8 @@ function RoundScreen() {
+@@ -872,6 +835,8 @@ function RoundScreen() {
            unit={unit}
            courseCenter={courseCenter}
            holeNumber={mapHole}
@@ -4168,7 +4472,7 @@ index 51fcdc4f..cb3d3b2b 100644
            handicap={handicap}
            onHoleChange={setMapHole}
            onEditShot={(shotId) => {
-@@ -894,6 +858,10 @@ function RoundScreen() {
+@@ -894,6 +859,10 @@ function RoundScreen() {
            onShotRemoved={(shotId) => setShots((prev) => withoutShot(prev, shotId))}
            onHoleScoreChanged={applyMapHoleScore}
            onGreenOpen={setGreenOpen}
@@ -4179,7 +4483,7 @@ index 51fcdc4f..cb3d3b2b 100644
          />
          </TabBody>
        )}
-@@ -902,7 +870,6 @@ function RoundScreen() {
+@@ -902,7 +871,6 @@ function RoundScreen() {
          holeNumber={shotsForHole?.number ?? null}
          par={shotsForHole?.par ?? null}
          shots={shotsForHole ? shotsByHoleScoreId.get(scoresByHoleId.get(shotsForHole.id)?.id ?? '') ?? [] : []}
@@ -4187,7 +4491,7 @@ index 51fcdc4f..cb3d3b2b 100644
          unit={unit}
          initialShotId={editShotId}
          onClose={() => {
-@@ -915,6 +882,7 @@ function RoundScreen() {
+@@ -915,6 +883,7 @@ function RoundScreen() {
          // onOpenShots already set mapHole to this hole (#1913).
          onPlaceOnMap={() => {
            setShotsForHole(null)
@@ -15198,7 +15502,7 @@ index 8a33f549..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/bag/GapChart.tsx b/apps/mobile/components/bag/GapChart.tsx
-index e193b91f..30bb2a19 100644
+index e193b91f..f266330c 100644
 --- a/apps/mobile/components/bag/GapChart.tsx
 +++ b/apps/mobile/components/bag/GapChart.tsx
 @@ -9,7 +9,7 @@ import {
@@ -15250,6 +15554,15 @@ index e193b91f..30bb2a19 100644
                </Text>
              </View>
            ))}
+@@ -288,7 +289,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
+             <View style={{ width: 14, height: 10, backgroundColor: HOLE_FILL, borderWidth: 1, borderStyle: 'dashed', borderColor: P.warn, overflow: 'hidden' }}>
+               <Hatch id="hole-key" />
+             </View>
+-            <Text maxFontSizeMultiplier={FONT_CAP} style={meta}>Hole, {d(HOLE_YARDS)} {u} or more</Text>
++            <Text maxFontSizeMultiplier={FONT_CAP} style={meta}>Gap, {d(HOLE_YARDS)} {u} or more</Text>
+           </View>
+         ) : null}
+         {ranked.some((g) => shaded(g) === 'overlap') ? (
 @@ -302,7 +303,7 @@ function Chart({ gaps, unit }: { gaps: BagGaps<ChartClub>; unit: DistanceUnit })
        {unmeasured.length > 0 ? (
          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12, lineHeight: 17, marginTop: 8 }]}>
@@ -15723,7 +16036,7 @@ index 33b1d1cc..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/home/RoundRow.tsx b/apps/mobile/components/home/RoundRow.tsx
-index 712667d6..fb7b0cb0 100644
+index 712667d6..0d646123 100644
 --- a/apps/mobile/components/home/RoundRow.tsx
 +++ b/apps/mobile/components/home/RoundRow.tsx
 @@ -1,21 +1,27 @@
@@ -15816,7 +16129,7 @@ index 712667d6..fb7b0cb0 100644
            <PressableTouch
              onLongPress={requestDelete}
              accessibilityLabel={a11yLabel(r, partial, bestOf)}
-@@ -139,59 +131,36 @@ export function RoundRow({
+@@ -139,59 +131,37 @@ export function RoundRow({
              onAccessibilityAction={(e) => {
                if (e.nativeEvent.actionName === 'delete') requestDelete()
              }}
@@ -15852,12 +16165,14 @@ index 712667d6..fb7b0cb0 100644
 -                numberOfLines={1}
 -                style={[TYPE.body, { color: P.inkDim, fontSize: 13, marginTop: 3 }]}
 -              >
-+              <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { color: P.inkDim, fontSize: 15, lineHeight: 20 }]}>
-                 {formatPlayedDate(r.played_at)}
+-                {formatPlayedDate(r.played_at)}
 -                {r.tee_color ? ` · ${teeLabel(r.tee_color)}` : ''}
 -                {partial ? (
 -                  <Text style={{ color: partial.ended ? P.inkDim : P.warn }}>{` · ${partial.note}`}</Text>
 -                ) : null}
++              <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { color: P.inkDim, fontSize: 15, lineHeight: 20 }]}>
++                {/* The month's heading has the year. */}
++                {formatPlayedDate(r.played_at).replace(/ \d{4}$/, '')}
 +                {bestOf != null ? ', your best' : ''}
 +                {partial ? <Text style={{ color: partial.ended ? P.inkDim : P.warn }}>{`, ${partial.note}`}</Text> : null}
                </Text>
@@ -15893,7 +16208,7 @@ index 712667d6..fb7b0cb0 100644
            </PressableTouch>
          </Link>
        </PaperSurface>
-@@ -200,54 +169,19 @@ export function RoundRow({
+@@ -200,54 +170,19 @@ export function RoundRow({
    )
  }
  
@@ -27744,23 +28059,24 @@ index 00000000..e582d732
 +  )
 +}
 diff --git a/apps/mobile/components/paper/Paper.tsx b/apps/mobile/components/paper/Paper.tsx
-index f12b20da..a63215fa 100644
+index f12b20da..9d79137c 100644
 --- a/apps/mobile/components/paper/Paper.tsx
 +++ b/apps/mobile/components/paper/Paper.tsx
-@@ -1,7 +1,6 @@
+@@ -1,7 +1,7 @@
 -import { useEffect, useRef, useState, type ReactNode } from 'react'
 +import { useEffect, useRef, type ReactNode } from 'react'
  import { haptic } from '../../lib/haptics'
  import {
 -  Image,
++  PixelRatio,
    Pressable,
    StyleSheet,
    Text,
-@@ -14,10 +13,9 @@ import {
+@@ -14,10 +14,9 @@ import {
  } from 'react-native'
  import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
  import { TYPE } from '../../lib/typography'
-+import { GlassPress, HAS_GLASS } from '../ui/Glass'
++import { AppleSegments, GlassPress, HAS_GLASS } from '../ui/Glass'
  import { FONT_CAP, LEDGE, MAP_FONT_CAP, MAP_KEY, P, R, scaledLine } from './tokens'
  
 -const GRAIN = require('../../assets/grain.png')
@@ -27768,7 +28084,7 @@ index f12b20da..a63215fa 100644
  // Opaque paper (chrome / raised) with the 128 px grain tile. Never on glass:
  // over imagery the grain reads as dirt (§1).
  export function PaperSurface({
-@@ -28,11 +26,6 @@ export function PaperSurface({
+@@ -28,11 +27,6 @@ export function PaperSurface({
  }: ViewProps & { fill?: string }) {
    return (
      <View {...rest} style={[{ backgroundColor: fill }, style]}>
@@ -27780,7 +28096,7 @@ index f12b20da..a63215fa 100644
        {children}
      </View>
    )
-@@ -73,9 +66,9 @@ export function HardShadow({
+@@ -73,9 +67,9 @@ export function HardShadow({
  type Tone = 'raised' | 'primary' | 'danger'
  
  const TONES: Record<Tone, { face: string; pressed: string; edge: string; shade: string }> = {
@@ -27793,7 +28109,7 @@ index f12b20da..a63215fa 100644
  }
  
  export interface KeyProps {
-@@ -139,10 +132,9 @@ export function Key({
+@@ -139,10 +133,9 @@ export function Key({
    glass = false,
    children,
  }: KeyProps) {
@@ -27805,7 +28121,7 @@ index f12b20da..a63215fa 100644
    const face = glass ? MAP_KEY.face : t.face
    const facePressed = glass ? MAP_KEY.pressed : t.pressed
    // Motion (§15): press-in sinks 3 dp in 40 ms (out-quad), release rises in
-@@ -177,7 +169,7 @@ export function Key({
+@@ -177,7 +170,7 @@ export function Key({
    }, [latched, disabled, sink, tint, reduceMotion])
    const faceMotion = useAnimatedStyle(() => ({
      transform: [{ translateY: sink.value * LEDGE }],
@@ -27814,7 +28130,7 @@ index f12b20da..a63215fa 100644
    }))
    return (
      <Pressable
-@@ -190,12 +182,10 @@ export function Key({
+@@ -190,12 +183,10 @@ export function Key({
        onLongPress={onLongPress}
        onPressIn={() => {
          if (pressHaptic) haptic('press')
@@ -27827,7 +28143,7 @@ index f12b20da..a63215fa 100644
          onRelease?.()
          if (latchedRef.current) return
          tint.value = 0
-@@ -203,41 +193,21 @@ export function Key({
+@@ -203,41 +194,21 @@ export function Key({
        }}
        hitSlop={hitSlop}
        pressRetentionOffset={pressRetentionOffset}
@@ -27878,7 +28194,7 @@ index f12b20da..a63215fa 100644
              alignItems: 'center',
              justifyContent: 'center',
              overflow: 'hidden',
-@@ -246,13 +216,9 @@ export function Key({
+@@ -246,13 +217,9 @@ export function Key({
            faceMotion,
          ]}
        >
@@ -27893,7 +28209,7 @@ index f12b20da..a63215fa 100644
      </Pressable>
    )
  }
-@@ -291,7 +257,7 @@ export function KeyText({
+@@ -291,7 +258,7 @@ export function KeyText({
            fontSize: size,
            lineHeight: scaledLine(size, 1.15, fit ? MAP_FONT_CAP : FONT_CAP),
            textAlign: 'center',
@@ -27902,7 +28218,7 @@ index f12b20da..a63215fa 100644
          },
          style,
        ]}
-@@ -322,7 +288,7 @@ export function Rocker<T extends string>({
+@@ -322,7 +289,7 @@ export function Rocker<T extends string>({
    height = 44,
    fontSize = 14,
    iconBeside = false,
@@ -27911,7 +28227,7 @@ index f12b20da..a63215fa 100644
    style,
  }: {
    options: RockerOption<T>[]
-@@ -333,9 +299,8 @@ export function Rocker<T extends string>({
+@@ -333,21 +300,36 @@ export function Rocker<T extends string>({
    fontSize?: number
    /** Glyph left of the label instead of above it. */
    iconBeside?: boolean
@@ -27922,8 +28238,24 @@ index f12b20da..a63215fa 100644
 +  glass?: boolean
    style?: StyleProp<ViewStyle>
  }) {
++  // Plain words, one always chosen: Apple's own, whose thumb slides under the finger.
++  if (AppleSegments && !clearable && !glass && !options.some((o) => o.icon || o.disabled))
++    return (
++      <AppleSegments
++        style={[{ height: Math.max(44, height) }, style]}
++        options={options.map((o) => o.label)}
++        selected={options.findIndex((o) => o.value === value)}
++        size={fontSize * Math.min(PixelRatio.getFontScale(), FONT_CAP)}
++        onPick={(e) => {
++          const o = options[e.nativeEvent.index]
++          if (!o || o.value === value) return
++          haptic('press')
++          onChange(o.value)
++        }}
++      />
++    )
    return (
-@@ -343,11 +308,11 @@ export function Rocker<T extends string>({
+     <View
        style={[
          {
            flexDirection: 'row',
@@ -27939,7 +28271,7 @@ index f12b20da..a63215fa 100644
          },
          style,
        ]}
-@@ -374,34 +339,16 @@ export function Rocker<T extends string>({
+@@ -374,34 +356,16 @@ export function Rocker<T extends string>({
                alignItems: 'center',
                justifyContent: 'center',
                gap: iconBeside ? 5 : 1,
@@ -31257,31 +31589,31 @@ index 0312abc2..47b2c753 100644
  // Tiny markdown-ish renderer scoped to the drill `instructions` format, ported
 diff --git a/apps/mobile/components/profile/MapPictures.tsx b/apps/mobile/components/profile/MapPictures.tsx
 new file mode 100644
-index 00000000..0888fb3e
+index 00000000..2732e341
 --- /dev/null
 +++ b/apps/mobile/components/profile/MapPictures.tsx
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,89 @@
 +import { useState } from 'react'
 +import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native'
 +import { chooseMapSource, removeGoogleKey, saveGoogleKey, useMapSource } from '../../lib/satellite'
 +import { TYPE } from '../../lib/typography'
-+import { Key, KeyText } from '../paper/Paper'
++import { Key, KeyText, Rocker } from '../paper/Paper'
 +import { FONT_CAP, P } from '../paper/tokens'
-+import { Chips, Hint, Row } from './SettingsRows'
++import { Hint, Row } from './SettingsRows'
 +
-+type ChipLike = (p: { label: string; active: boolean; onPress: () => void }) => React.ReactNode
++const SOURCES: { value: 'google' | 'esri'; label: string }[] = [{ value: 'google', label: 'Google' }, { value: 'esri', label: 'Esri' }]
 +
 +/** Profile's "Satellite pictures": paste a Google key, or switch back to Esri. */
 +export function MapPictures({
 +  open,
 +  onToggle,
 +  inputStyle,
-+  Chip,
++  first,
 +}: {
 +  open: boolean
 +  onToggle: () => void
 +  inputStyle: object
-+  Chip: ChipLike
++  first?: boolean
 +}) {
 +  const { hasKey, use } = useMapSource()
 +  const [typed, setTyped] = useState('')
@@ -31308,13 +31640,10 @@ index 00000000..0888fb3e
 +    ])
 +
 +  return (
-+    <Row label="Satellite pictures" value={use === 'google' ? 'Google' : 'Esri'} open={open} onToggle={onToggle}>
++    <Row label="Satellite pictures" value={use === 'google' ? 'Google' : 'Esri'} open={open} onToggle={onToggle} first={first}>
 +      {hasKey ? (
 +        <View style={{ gap: 12 }}>
-+          <Chips>
-+            <Chip label="Google" active={use === 'google'} onPress={() => choose('google')} />
-+            <Chip label="Esri" active={use === 'esri'} onPress={() => choose('esri')} />
-+          </Chips>
++          <Rocker options={SOURCES} value={use} onChange={(v) => v && choose(v)} />
 +          <Hint>Your Google key is saved on this phone only. If Google says no, the map uses Esri until it works again.</Hint>
 +          <Key faceStyle={{ paddingVertical: 11, paddingHorizontal: 16 }} accessibilityLabel="Remove Google key" onPress={remove} style={{ alignSelf: 'flex-start' }}>
 +            <KeyText style={{ color: P.neg }}>Remove key</KeyText>
@@ -31353,6 +31682,100 @@ index 00000000..0888fb3e
 +    </Row>
 +  )
 +}
+diff --git a/apps/mobile/components/profile/SettingsRows.tsx b/apps/mobile/components/profile/SettingsRows.tsx
+index 4a8cbfa1..94038a51 100644
+--- a/apps/mobile/components/profile/SettingsRows.tsx
++++ b/apps/mobile/components/profile/SettingsRows.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useState, type ReactNode } from 'react'
+-import { Text, View } from 'react-native'
++import { Switch, Text, View } from 'react-native'
+ import Animated, {
+   Easing,
+   useAnimatedStyle,
+@@ -9,7 +9,9 @@ import Animated, {
+   withTiming,
+ } from 'react-native-reanimated'
+ import Svg, { Path } from 'react-native-svg'
++import { PickMenu } from '../ui/Menu'
+ import { PressableTouch } from '../ui/PressableTouch'
++import { Chevron as Go } from '../ui/Round44'
+ import { SectionHead } from '../paper/Section'
+ import { FONT_CAP, P } from '../paper/tokens'
+ import { TYPE } from '../../lib/typography'
+@@ -124,7 +126,7 @@ export function Row({
+         onPress={onToggle}
+         style={rowStyle}
+       >
+-        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 15 }]}>
++        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 17 }]}>
+           {label}
+         </Text>
+         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+@@ -146,8 +148,34 @@ export function Row({
+   )
+ }
+ 
+-// A row that goes somewhere: '↗' alone when it leaves the app, '›' alone when
+-// it opens a screen or a sheet in it.
++/** On or off, changed where it stands. */
++export function SwitchRow({ label, hint, value, onChange, first }: { label: string; hint?: string; value: boolean; onChange: (on: boolean) => void; first?: boolean }) {
++  return (
++    <View style={[rowStyle, { borderTopWidth: first ? 0 : 1, borderColor: P.line }]}>
++      <View style={{ flex: 1 }}>
++        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 17 }]}>{label}</Text>
++        {hint ? <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 18, marginTop: 2 }]}>{hint}</Text> : null}
++      </View>
++      <Switch accessibilityLabel={label} accessibilityHint={hint} value={value} onValueChange={onChange} trackColor={{ true: P.forest }} />
++    </View>
++  )
++}
++
++/** One of a few, from a menu at the row's end. */
++export function ChoiceRow<T extends string>({ label, hint, value, options, onChange, first }: { label: string; hint?: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; first?: boolean }) {
++  return (
++    <View style={[rowStyle, { paddingVertical: 4, borderTopWidth: first ? 0 : 1, borderColor: P.line }]}>
++      <View style={{ flex: 1, paddingVertical: hint ? 8 : 0 }}>
++        <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.ink, fontSize: 17 }]}>{label}</Text>
++        {hint ? <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 13, lineHeight: 18, marginTop: 2 }]}>{hint}</Text> : null}
++      </View>
++      <PickMenu plain label={label} value={value} options={options} onChange={onChange} />
++    </View>
++  )
++}
++
++// A row that goes somewhere: '↗' when it leaves the app, a chevron when it
++// opens a screen or a sheet in it.
+ export function NavRow({
+   label,
+   value,
+@@ -170,21 +198,17 @@ export function NavRow({
+       onPress={onPress}
+       style={[rowStyle, { borderTopWidth: first ? 0 : 1, borderColor: P.line }]}
+     >
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: danger ? P.neg : P.ink, fontSize: 15 }]}>
++      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: danger ? P.neg : P.ink, fontSize: 17 }]}>
+         {label}
+       </Text>
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 15 }]}>
+-        {value ? `${value}  ` : ''}
+-        {danger ? '' : external ? '↗' : '›'}
+-      </Text>
++      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
++        {value || external ? <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 15 }]}>{external ? '↗' : value}</Text> : null}
++        {danger || external ? null : <Go />}
++      </View>
+     </PressableTouch>
+   )
+ }
+ 
+-export function Chips({ children }: { children: ReactNode }) {
+-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{children}</View>
+-}
+-
+ export function Hint({ children }: { children: ReactNode }) {
+   return (
+     <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.inkDim, fontSize: 12, lineHeight: 17, marginTop: 8 }]}>
 diff --git a/apps/mobile/components/round/BackOnline.tsx b/apps/mobile/components/round/BackOnline.tsx
 index 030868e1..32ab0681 100644
 --- a/apps/mobile/components/round/BackOnline.tsx
@@ -31368,32 +31791,25 @@ index 030868e1..32ab0681 100644
              We're back. Still on Hole {holeNumber}?
 diff --git a/apps/mobile/components/round/ClubWheel.tsx b/apps/mobile/components/round/ClubWheel.tsx
 new file mode 100644
-index 00000000..de7dc5f4
+index 00000000..b3958d00
 --- /dev/null
 +++ b/apps/mobile/components/round/ClubWheel.tsx
-@@ -0,0 +1,163 @@
-+import { useEffect, useRef } from 'react'
-+import { Text, View } from 'react-native'
-+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated'
+@@ -0,0 +1,100 @@
++import { useEffect, useMemo, useRef } from 'react'
++import { Text } from 'react-native'
 +import { useUnits } from '../../hooks/useUnits'
-+import { haptic } from '../../lib/haptics'
 +import { TYPE } from '../../lib/typography'
 +import { Key } from '../paper/Paper'
 +import { HAS_GLASS } from '../ui/Glass'
-+import { P, R } from '../paper/tokens'
++import { Wheel, WheelCard } from '../ui/Wheel'
++import { P } from '../paper/tokens'
 +import type { WheelRow } from './hole/useClubWheel'
 +
-+// Row centres at rest: a 49 neighbour + half the 60 centre block.
-+const PITCH = 54
-+const VIEW_H = 158
-+const CENTRE_H = 60
 +/** One size for every club on the wheel, set by the longest name. */
 +const nameSize = (rows: WheelRow[]) => {
 +  const longest = Math.max(...rows.map((r) => r.label.length))
 +  return longest <= 4 ? 28 : 22
 +}
-+const SPRING = { stiffness: 420, damping: 32, mass: 1 }
 +
 +/** The club for the shot being entered: a key that opens the wheel, closed
 + *  again by a pick. A guessed club shows in grey until it's picked or the shot
@@ -31418,7 +31834,7 @@ index 00000000..de7dc5f4
 +  onPick: (club: string) => void
 +}) {
 +  const { toDisplay } = useUnits()
-+  if (open && rows.length > 0) return <WheelCard rows={rows} selected={selected} startAt={startAt} onPick={onPick} onDone={() => onOpenChange(false)} />
++  if (open && rows.length > 0) return <OpenWheel rows={rows} selected={selected} guessed={guessed} startAt={startAt} onPick={onPick} onDone={() => onOpenChange(false)} />
 +  const row = rows.find((r) => r.club === selected)
 +  return (
 +    <Key
@@ -31441,98 +31857,42 @@ index 00000000..de7dc5f4
 +  )
 +}
 +
-+// The whole card is one vertical drag that snaps row to row; a tap picks the
-+// row under it. The pick is saved on release and the wheel closes once settled.
-+function WheelCard({ rows, selected, startAt, onPick, onDone }: { rows: WheelRow[]; selected: string | null; startAt: string | null; onPick: (club: string) => void; onDone: () => void }) {
-+  const { toDisplay, unit } = useUnits()
-+  const last = rows.length - 1
-+  const sel = Math.max(0, rows.findIndex((r) => r.club === (selected ?? startAt)))
-+  const pos = useSharedValue(sel)
-+  useAnimatedReaction(
-+    () => Math.round(pos.value),
-+    (row, prev) => {
-+      if (prev !== null && row !== prev) runOnJS(haptic)('tick')
-+    },
-+  )
-+  const start = useSharedValue(0)
-+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-+  const cancelClose = () => {
-+    if (closeTimer.current) clearTimeout(closeTimer.current)
-+  }
-+  useEffect(() => cancelClose, [])
-+  // What sits between the rules is the pick, as on any iPhone wheel: opened on
-+  // a shot with no club, the row showing counts from the start.
++// What sits in the middle is the pick, saved as the wheel comes to rest. It
++// closes once it has been left alone, or at once on a tap of the chosen club.
++function OpenWheel({ rows, selected, guessed, startAt, onPick, onDone }: { rows: WheelRow[]; selected: string | null; guessed: boolean; startAt: string | null; onPick: (club: string) => void; onDone: () => void }) {
++  const { toDisplay } = useUnits()
++  const at = Math.max(0, rows.findIndex((r) => r.club === (selected ?? startAt)))
++  const columns = useMemo(() => [rows.map((r) => r.label)], [rows])
++  const notes = useMemo(() => rows.map((r) => (r.typicalYards != null ? toDisplay(r.typicalYards) : '')), [rows, toDisplay])
++  const row = useMemo(() => [at], [at])
++  const picked = useRef(false)
++  // Opened on a shot with no club, the one showing counts from the start.
 +  useEffect(() => {
-+    if (selected == null && rows[sel]) onPick(rows[sel].club)
++    if (selected == null && rows[at]) onPick(rows[at].club)
 +    // Once, as it opens.
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [])
-+  const commit = (i: number, close = true) => {
-+    const row = rows[i]
-+    if (row && row.club !== selected) onPick(row.club)
-+    if (!close) return
-+    cancelClose()
-+    closeTimer.current = setTimeout(onDone, 350)
-+  }
-+  const pan = Gesture.Pan()
-+    .activeOffsetY([-6, 6])
-+    .onBegin(() => {
-+      start.value = pos.value
-+      runOnJS(cancelClose)()
-+    })
-+    .onUpdate((e) => {
-+      pos.value = Math.min(last + 0.3, Math.max(-0.3, start.value - e.translationY / PITCH))
-+    })
-+    .onEnd((e) => {
-+      const i = Math.round(Math.min(last, Math.max(0, pos.value - (e.velocityY * 0.08) / PITCH)))
-+      pos.value = withSpring(i, { ...SPRING, velocity: -e.velocityY / PITCH })
-+      runOnJS(commit)(i)
-+    })
-+  const tap = Gesture.Tap().onEnd((e) => {
-+    const i = Math.round(Math.min(last, Math.max(0, pos.value + (e.y - VIEW_H / 2) / PITCH)))
-+    pos.value = withSpring(i, SPRING)
-+    runOnJS(commit)(i)
-+  })
-+  const step = (d: number) => {
-+    const i = Math.min(last, Math.max(0, sel + d))
-+    pos.value = withSpring(i, SPRING)
-+    commit(i, false)
-+  }
-+  const row = rows[sel]
-+  const ruleTop = (VIEW_H - CENTRE_H) / 2
 +  return (
-+    <View style={{ width: 150, backgroundColor: P.glass, borderWidth: 1, borderColor: P.line, borderRadius: R }}>
-+      <GestureDetector gesture={Gesture.Race(pan, tap)}>
-+        <View
-+          accessible
-+          accessibilityRole="adjustable"
-+          accessibilityLabel="Club"
-+          accessibilityValue={{ text: row ? `${row.name}${row.typicalYards != null ? `, ${toDisplay(row.typicalYards).split(' ')[0]} ${unit}` : ''}` : '' }}
-+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-+          onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-+          style={{ height: VIEW_H, overflow: 'hidden' }}
-+        >
-+          {rows.map((r, i) => (
-+            <WheelRowView key={r.club} label={r.label} size={nameSize(rows)} index={i} pos={pos} distance={r.typicalYards != null ? toDisplay(r.typicalYards) : null} />
-+          ))}
-+          <View pointerEvents="none" style={{ position: 'absolute', top: ruleTop, left: 8, right: 8, height: 1, backgroundColor: P.lineStrong }} />
-+          <View pointerEvents="none" style={{ position: 'absolute', top: ruleTop + CENTRE_H, left: 8, right: 8, height: 1, backgroundColor: P.lineStrong }} />
-+        </View>
-+      </GestureDetector>
-+    </View>
-+  )
-+}
-+
-+function WheelRowView({ label, size, index, pos, distance }: { label: string; size: number; index: number; pos: SharedValue<number>; distance: string | null }) {
-+  const rowStyle = useAnimatedStyle(() => {
-+    const d = index - pos.value
-+    return { opacity: Math.abs(d) > 1.6 ? 0 : 1 - 0.45 * Math.min(1, Math.abs(d)), transform: [{ translateY: d * PITCH }, { scale: 1 - 0.2 * Math.min(1, Math.abs(d)) }] }
-+  })
-+  return (
-+    <Animated.View style={[{ position: 'absolute', top: (VIEW_H - CENTRE_H) / 2, left: 0, right: 0, height: CENTRE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12 }, rowStyle]}>
-+      <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.serif, { flexShrink: 1, fontSize: size, lineHeight: size + 4, color: P.ink }]}>{label}</Text>
-+      {distance != null && <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.body, { flexShrink: 0, fontSize: 14, color: P.inkDim }]}>{distance}</Text>}
-+    </Animated.View>
++    <WheelCard style={{ width: 176 }}>
++      <Wheel
++        columns={columns}
++        notes={notes}
++        selected={row}
++        size={nameSize(rows) - 2}
++        rest={1.2}
++        style={{ width: 176, height: 184 }}
++        onPick={([i]) => {
++          const club = i == null ? undefined : rows[i]?.club
++          picked.current = true
++          if (club && club !== selected) onPick(club)
++        }}
++        onDone={() => {
++          // Tapping the guess agrees with it.
++          if (!picked.current && guessed && selected) onPick(selected)
++          onDone()
++        }}
++      />
++    </WheelCard>
 +  )
 +}
 diff --git a/apps/mobile/components/round/CollapseLines.tsx b/apps/mobile/components/round/CollapseLines.tsx
@@ -34197,22 +34557,21 @@ index 83a60e7f..00000000
 -  return useAnimatedStyle(() => ({ opacity: fade.value }))
 -}
 diff --git a/apps/mobile/components/round/LiveRoundHeader.tsx b/apps/mobile/components/round/LiveRoundHeader.tsx
-index 2db83900..654c3c79 100644
+index 2db83900..69fee56d 100644
 --- a/apps/mobile/components/round/LiveRoundHeader.tsx
 +++ b/apps/mobile/components/round/LiveRoundHeader.tsx
-@@ -1,128 +1,10 @@
+@@ -1,128 +1,6 @@
 -import { useState, type ReactNode } from 'react'
-+import { type ReactNode } from 'react'
- import { Pressable, Text, View } from 'react-native'
- import { useSafeAreaInsets } from 'react-native-safe-area-context'
- import { TYPE } from '../../lib/typography'
+-import { Pressable, Text, View } from 'react-native'
+-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+-import { TYPE } from '../../lib/typography'
 -import { HardShadow, Key, KeyText, PaperSurface } from '../paper/Paper'
 -import { HeroRow } from '../paper/HeroRow'
 -import { RollSwap } from '../paper/RollSwap'
 -import { Icon } from '../paper/icons'
 -import { FONT_CAP, MAP_FONT_CAP, P, R } from '../paper/tokens'
-+import { HardShadow, Rocker } from '../paper/Paper'
-+import { FONT_CAP, P, R } from '../paper/tokens'
++import { type ReactNode } from 'react'
++import { P } from '../paper/tokens'
  import { PressableTouch } from '../ui/PressableTouch'
 -import { CoachTarget } from '../help/CoachMarks'
 -
@@ -34332,46 +34691,75 @@ index 2db83900..654c3c79 100644
  
  export function NavButton({
    label,
-@@ -156,7 +38,12 @@ export function RoundOptionsMenu({
-   onClose,
-   onEndRound,
-   onDeleteRound,
-+  weather,
-+  onWeather,
- }: {
-+  weather: boolean
-+  /** Null for a round played another day: only today's forecast is known. */
-+  onWeather: ((on: boolean) => void) | null
-   onClose: () => void
-   onEndRound: () => void
-   onDeleteRound: () => void
-@@ -171,7 +58,20 @@ export function RoundOptionsMenu({
-         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}
-       />
-       <HardShadow dx={3} dy={3} style={{ position: 'absolute', top: insets.top + 52, right: 12, width: 228, zIndex: 21 }}>
+@@ -149,63 +27,3 @@ export function NavButton({
+     </PressableTouch>
+   )
+ }
+-
+-// ⋮ menu (§11): raised paper panel under header row 1, no scrim. Not a Modal —
+-// its rows open the confirm dialogs, one presented modal at a time (#293).
+-export function RoundOptionsMenu({
+-  onClose,
+-  onEndRound,
+-  onDeleteRound,
+-}: {
+-  onClose: () => void
+-  onEndRound: () => void
+-  onDeleteRound: () => void
+-}) {
+-  const insets = useSafeAreaInsets()
+-  return (
+-    <>
+-      <Pressable
+-        accessibilityRole="button"
+-        accessibilityLabel="Close menu"
+-        onPress={onClose}
+-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 }}
+-      />
+-      <HardShadow dx={3} dy={3} style={{ position: 'absolute', top: insets.top + 52, right: 12, width: 228, zIndex: 21 }}>
 -        <View style={{ backgroundColor: P.raised, borderWidth: 1, borderColor: P.ink, borderRadius: R, paddingVertical: 4 }}>
-+        <View style={{ backgroundColor: P.raised, borderWidth: 1, borderColor: P.line, borderRadius: R, paddingVertical: 4 }}>
-+          <View style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: P.line }}>
-+            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 15, color: P.ink }]}>Weather</Text>
-+            {onWeather ? (
-+              <Rocker
-+                options={[{ value: 'on', label: 'On', accessibilityLabel: 'Weather on' }, { value: 'off', label: 'Off', accessibilityLabel: 'Weather off' }]}
-+                value={weather ? 'on' : 'off'}
-+                onChange={(v) => v && onWeather(v === 'on')}
-+                height={38}
-+              />
-+            ) : (
-+              <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 13, color: P.inkDim }]}>Only for a round played today.</Text>
-+            )}
-+          </View>
-           <MenuRow label="End round early" onPress={onEndRound} divider />
-           <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
-         </View>
+-          <MenuRow label="End round early" onPress={onEndRound} divider />
+-          <MenuRow label="Delete round" onPress={onDeleteRound} color={P.neg} />
+-        </View>
+-      </HardShadow>
+-    </>
+-  )
+-}
+-
+-function MenuRow({
+-  label,
+-  onPress,
+-  color = P.ink,
+-  divider,
+-}: {
+-  label: string
+-  onPress: () => void
+-  color?: string
+-  divider?: boolean
+-}) {
+-  return (
+-    <PressableTouch
+-      accessibilityRole="button"
+-      accessibilityLabel={label}
+-      onPress={onPress}
+-      android_ripple={{ color: P.well }}
+-      style={{
+-        minHeight: 48,
+-        justifyContent: 'center',
+-        paddingHorizontal: 16,
+-        borderBottomWidth: divider ? 1 : 0,
+-        borderBottomColor: P.line,
+-      }}
+-    >
+-      <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 15, color }]}>{label}</Text>
+-    </PressableTouch>
+-  )
+-}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..ac9b6eef 100644
+index 38ea6a7f..cf467407 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,328 @@
+@@ -1,411 +1,326 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -34469,7 +34857,6 @@ index 38ea6a7f..ac9b6eef 100644
 -import { PuttDrop, ROLL_MS, usePuttDrop } from './markers/PuttDrop'
 -import Animated from 'react-native-reanimated'
 -import { P } from '../paper/tokens'
-+import { RoundOptionsMenu } from './LiveRoundHeader'
 +import { PastHoleBlock } from './past/PastHoleBlock'
 +import { PuttMissView } from './PuttMissView'
 +import { PuttsPanel, ShotPanel } from './ShotEntry'
@@ -34570,7 +34957,6 @@ index 38ea6a7f..ac9b6eef 100644
 -  const [dockHeight, setDockHeight] = useState(0)
 -  const [rulerDrawer, setRulerDrawer] = useState<{ width: number; top: number } | null>(null)
 -  const [keyColumns, setKeyColumns] = useState<KeyColumn[]>([])
-+  const [menuOpen, setMenuOpen] = useState(false)
    const recenterRef = useRef<(() => void) | null>(null)
 -  // Left-hand layout (§12), device-local; re-read on focus since Profile is
 -  // a tab away while this screen stays mounted.
@@ -34595,7 +34981,7 @@ index 38ea6a7f..ac9b6eef 100644
 -  // mis-fired. A plain absolute popover (not a Modal) so it never collides
 -  // with the confirm dialogs it opens (#293 one-modal-per-presenter).
 -  const [menuOpen, setMenuOpen] = useState(false)
--
+ 
 -  // Per-hole reset. useHoleState resets its own state (the ball,
 -  // last-saved-shot id) keyed on currentHoleId — we don't
 -  // duplicate that here. This effect covers the component-owned UI
@@ -34606,7 +34992,7 @@ index 38ea6a7f..ac9b6eef 100644
 -    // Confirm dialogs (delete / leave / end / exit) are session-scoped and
 -    // stay open across hole navigation.
 -  }, [holeNumber])
- 
+-
 -  // External URL change → internal state. The scorecard hole-jump
 -  // calls router.replace which updates the ?hole= search param;
 -  // RoundIndex re-renders and passes a new initialHoleNumber. Without
@@ -34820,7 +35206,10 @@ index 38ea6a7f..ac9b6eef 100644
 +    setDraft({})
 +    setPuttsOpen(false)
 +  }
-+  useEffect(() => {
+   useEffect(() => {
+-    if (holePar == null) return
+-    setOverlayMode(teeShot ? 'tee' : 'appr')
+-  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
 +    putts.reset()
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [holeNumber])
@@ -34828,10 +35217,7 @@ index 38ea6a7f..ac9b6eef 100644
 +    setPinPlacementOpen(false)
 +    setEditHole(null)
 +  }, [holeNumber])
-   useEffect(() => {
--    if (holePar == null) return
--    setOverlayMode(teeShot ? 'tee' : 'appr')
--  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
++  useEffect(() => {
 +    setPickedShotIdx((i) => (i == null ? null : Math.min(i, Math.max(0, data.shots.length - 1))))
 +  }, [data.shots.length])
 +  const activeShotIdx = playedHoleShotIndex(pickedShotIdx, finished)
@@ -35025,7 +35411,7 @@ index 38ea6a7f..ac9b6eef 100644
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +330,8 @@ export default function LiveRoundSession({
+@@ -413,8 +328,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -35036,7 +35422,7 @@ index 38ea6a7f..ac9b6eef 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +343,45 @@ export default function LiveRoundSession({
+@@ -426,131 +341,44 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -35080,7 +35466,7 @@ index 38ea6a7f..ac9b6eef 100644
 +  const lastMiss = putts.last && putts.current && pin ? missWords(missOf(putts.last.at, putts.current.at, pin)) : null
 +
 +  const reviewOpen = state.roundState === 'SUMMARY'
-+  const covered = reviewOpen || menuOpen
++  const covered = reviewOpen
    const idle = useIdleBlackout({
 -    paused: activeDialog != null || scorecardOpen || deleteShotId != null,
 -    reading: rs === 'SET_AIM' || coach.steps != null || green.open,
@@ -35116,11 +35502,11 @@ index 38ea6a7f..ac9b6eef 100644
 -        !data.currentHoleScore.finished_at && editHole === holeNumber
 -      if (green.open) green.close()
 -      else if (wheelOpen) setWheelOpen(false)
+-      else if (menuOpen) setMenuOpen(false)
 +      if (idle.black) idle.wake()
 +      else if (data.loading || data.error || !data.currentHoleScore || reviewOpen) return false
 +      else if (green.open) green.close()
 +      else if (wheel.open) wheel.setOpen(false)
-       else if (menuOpen) setMenuOpen(false)
        else if (pinPlacementOpen) setPinPlacementOpen(false)
 -      else if (editingUnsaved && finalState.roundState === 'PLACE_BALL') finalState.setRoundState('SUMMARY')
 -      else if (finalState.roundState !== 'SET_AIM') setActiveDialog('leave')
@@ -35192,11 +35578,11 @@ index 38ea6a7f..ac9b6eef 100644
 -    setEditHole(holeNumber)
 -    actions.editHoleOnMap()
 -  }
-+  }, [wheel, menuOpen, pinPlacementOpen, data, reviewOpen, idle.black, green.open]))
++  }, [wheel, pinPlacementOpen, data, reviewOpen, idle.black, green.open]))
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +398,201 @@ export default function LiveRoundSession({
+@@ -567,319 +395,208 @@ export default function LiveRoundSession({
      )
    }
  
@@ -35299,8 +35685,8 @@ index 38ea6a7f..ac9b6eef 100644
 -          }
 -          gpsPosition={finalState.gpsPosition}
 -          courseCenter={data.courseCenter}
-+      {/* The hole check and the menu cover the round: screen readers can't
-+          reach behind them either (#1881, #1899). */}
++      {/* The hole check covers the round: screen readers can't
++          reach behind it either (#1881, #1899). */}
 +      <View style={{ flex: 1 }} accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
 +        <PastHoleBlock
            holeNumber={holeNumber}
@@ -35368,7 +35754,14 @@ index 38ea6a7f..ac9b6eef 100644
 +          onNext={() => actions.navigateHole(1)}
 +          onLeave={() => setActiveDialog('leave')}
 +          onOpenCard={() => setScorecardOpen(true)}
-+          onOpenMenu={() => setMenuOpen(true)}
++          menu={[
++            ...(playedToday ? [{ label: 'Show weather', on: showWind, onPress: () => {
++              setShowWind(!showWind)
++              void saveShowWind(!showWind)
++            } }] : []),
++            { label: 'End round early', onPress: () => setActiveDialog('end') },
++            { label: 'Delete round', danger: true, onPress: () => setActiveDialog('delete') },
++          ]}
          />
 -        {wind && !isPastMode && (
 -          <Animated.View
@@ -35703,7 +36096,7 @@ index 38ea6a7f..ac9b6eef 100644
        </View>
  
        <HoleModals
-@@ -915,7 +628,7 @@ export default function LiveRoundSession({
+@@ -915,7 +632,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -35712,7 +36105,7 @@ index 38ea6a7f..ac9b6eef 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +642,6 @@ export default function LiveRoundSession({
+@@ -929,11 +646,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -35724,7 +36117,7 @@ index 38ea6a7f..ac9b6eef 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -946,24 +654,30 @@ export default function LiveRoundSession({
+@@ -946,37 +658,23 @@ export default function LiveRoundSession({
          }}
          onCancel={() => setDeleteShotId(null)}
        />
@@ -35749,21 +36142,19 @@ index 38ea6a7f..ac9b6eef 100644
 -        green={data.currentHoleScore && { holeScore: data.currentHoleScore, courseStimp: data.round?.green_stimp ?? null, onSaved: (v) => data.setHoleScores((p) => p.map((h) => (h.id === data.currentHoleScore?.id ? { ...h, green_stimp: v } : h))) }}
        />
 -
-       {menuOpen && (
-         <RoundOptionsMenu
-           onClose={() => setMenuOpen(false)}
-+          weather={showWind}
-+          onWeather={playedToday ? (on) => {
-+            setShowWind(on)
-+            void saveShowWind(on)
-+          } : null}
-           onEndRound={() => {
-             setMenuOpen(false)
-             setActiveDialog('end')
-@@ -974,9 +688,7 @@ export default function LiveRoundSession({
-           }}
-         />
-       )}
+-      {menuOpen && (
+-        <RoundOptionsMenu
+-          onClose={() => setMenuOpen(false)}
+-          onEndRound={() => {
+-            setMenuOpen(false)
+-            setActiveDialog('end')
+-          }}
+-          onDeleteRound={() => {
+-            setMenuOpen(false)
+-            setActiveDialog('delete')
+-          }}
+-        />
+-      )}
 -      <CoachOverlay steps={coach.steps} onClose={coach.close} />
        {idle.black && <IdleBlackout />}
      </View>
@@ -36639,7 +37030,7 @@ index b41bd943..da4b4cce 100644
              </Text>
 diff --git a/apps/mobile/components/round/ShotEntry.tsx b/apps/mobile/components/round/ShotEntry.tsx
 new file mode 100644
-index 00000000..16839359
+index 00000000..9d7c7e78
 --- /dev/null
 +++ b/apps/mobile/components/round/ShotEntry.tsx
 @@ -0,0 +1,149 @@
@@ -36714,7 +37105,7 @@ index 00000000..16839359
 +        {saving ? 'Saving…' : first ? 'Tap the map where it finished. Drag the ball if you teed off elsewhere.' : 'Tap the map where it finished.'}
 +      </Text>
 +      <View style={{ flexDirection: 'row', gap: GAP, alignItems: 'stretch' }}>
-+        {!onCourse && <Secondary label="Holed it" onPress={onHoled} disabled={saving} />}
++        {!onCourse && <Secondary label="Holed" onPress={onHoled} disabled={saving} />}
 +        <Secondary label={obBusy ? 'Saving…' : 'Out of bounds'} onPress={onOb} disabled={saving || obBusy} pressHaptic={false} />
 +        {onCourse ? (
 +          <>
@@ -43051,10 +43442,10 @@ index e4a5783e..6beab9d9 100644
              overflow: 'hidden',
              paddingVertical: 6,
 diff --git a/apps/mobile/components/round/past/PastHoleBlock.tsx b/apps/mobile/components/round/past/PastHoleBlock.tsx
-index fc3b1e05..94650bab 100644
+index fc3b1e05..6d33732f 100644
 --- a/apps/mobile/components/round/past/PastHoleBlock.tsx
 +++ b/apps/mobile/components/round/past/PastHoleBlock.tsx
-@@ -1,113 +1,79 @@
+@@ -1,113 +1,75 @@
  import { Text, View } from 'react-native'
  import Animated from 'react-native-reanimated'
 +import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -43062,9 +43453,10 @@ index fc3b1e05..94650bab 100644
  import { GolfMark } from '../../paper/GolfMark'
 -import { HeroRow } from '../../paper/HeroRow'
  import { Icon } from '../../paper/icons'
--import { PaperSurface } from '../../paper/Paper'
+ import { PaperSurface } from '../../paper/Paper'
 -import { FONT_CAP, P } from '../../paper/tokens'
-+import { Key, KeyText, PaperSurface } from '../../paper/Paper'
++import { Menu, type MenuItem } from '../../ui/Menu'
++import { BackButton } from '../../ui/Round44'
 +import { FONT_CAP, MAP_FONT_CAP, P } from '../../paper/tokens'
  import { NavButton } from '../LiveRoundHeader'
  import { useSwapIn } from './PastFooter'
@@ -43092,8 +43484,8 @@ index fc3b1e05..94650bab 100644
 +  /** Out of the round, as the Scorecard page's back arrow. */
 +  onLeave: () => void
 +  onOpenCard: () => void
-+  /** End or delete the round, while its shots go in. */
-+  onOpenMenu?: () => void
++  /** Weather, end or delete the round, while its shots go in. */
++  menu?: MenuItem[]
  }
  
 -// Past-round Map tab hole block (#611 §19.2): the live header's rows minus
@@ -43120,10 +43512,8 @@ index fc3b1e05..94650bab 100644
 -    <PaperSurface style={{ borderTopWidth: 1, borderTopColor: P.line, borderBottomWidth: 1, borderBottomColor: P.ink }}>
 -      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50, paddingHorizontal: 2 }}>
 +    <PaperSurface style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: P.line }}>
-+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingLeft: 2, paddingRight: 10 }}>
-+        <NavButton label="Back to the round" onPress={p.onLeave}>
-+          <Icon.back size={22} />
-+        </NavButton>
++      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingLeft: 12, paddingRight: 8 }}>
++        <BackButton label="Back to the round" onPress={p.onLeave} />
          <NavButton label="Previous hole" onPress={p.onPrev} disabled={p.holeNumber <= 1}>
 -          <Icon.prev size={20} />
 +          <Icon.prev size={20} color={P.inkDim} />
@@ -43145,24 +43535,20 @@ index fc3b1e05..94650bab 100644
          <NavButton label="Next hole" onPress={p.onNext} disabled={p.holeNumber >= p.holeCount}>
 -          <Icon.next size={20} />
 +          <Icon.next size={20} color={P.inkDim} />
-         </NavButton>
++        </NavButton>
 +        {p.score != null && (
-+          <View accessible accessibilityLabel={`Scored ${p.score}`} style={{ width: 40, height: 44, marginRight: 8, alignItems: 'center', justifyContent: 'center' }}>
++          <View accessible accessibilityLabel={`Scored ${p.score}`} style={{ width: 40, height: 44, marginRight: 4, alignItems: 'center', justifyContent: 'center' }}>
 +            <Text allowFontScaling={false} style={[TYPE.hand, { fontSize: 25, lineHeight: 33, color: P.graphite }]}>{p.score}</Text>
 +            {toPar != null && <GolfMark toPar={toPar} seed={p.holeNumber} />}
 +          </View>
 +        )}
-+        <Key accessibilityLabel="Open scorecard" onPress={p.onOpenCard} faceStyle={{ minHeight: 44, flexDirection: 'row', gap: 6, paddingLeft: 9, paddingRight: 10 }}>
-+          <Icon.card size={18} />
-+          {/* The menu takes the word's room: the yards must not be cut. */}
-+          {!p.onOpenMenu && <KeyText fit>Card</KeyText>}
-+        </Key>
-+        {p.onOpenMenu && (
-+          <View style={{ marginRight: -8 }}>
-+            <NavButton label="Round options" onPress={p.onOpenMenu}>
-+              <Icon.more size={20} />
-+            </NavButton>
-+          </View>
++        <NavButton label="Open scorecard" onPress={p.onOpenCard}>
++          <Icon.card size={22} />
+         </NavButton>
++        {p.menu && (
++          <Menu round plain symbol="ellipsis" accessibilityLabel="Round options" items={p.menu}>
++            <View style={{ transform: [{ rotate: '90deg' }] }}><Icon.more size={22} /></View>
++          </Menu>
 +        )}
        </View>
 -      <HeroRow distance={p.distance} emptyLabel={p.emptyLabel} expected={p.expected} handicap={p.handicap} trailing={<ResultCorner result={p.result} holeNumber={p.holeNumber} />} />
@@ -44610,10 +44996,19 @@ index c8bc7df8..213fd9fd 100644
    )
  }
 diff --git a/apps/mobile/components/ui/AppBar.tsx b/apps/mobile/components/ui/AppBar.tsx
-index b9bcd3f8..a583ba1b 100644
+index b9bcd3f8..9cfe24f7 100644
 --- a/apps/mobile/components/ui/AppBar.tsx
 +++ b/apps/mobile/components/ui/AppBar.tsx
-@@ -29,24 +29,24 @@ interface AppBarProps {
+@@ -14,7 +14,7 @@ import { useFocusEffect } from 'expo-router'
+ import { useSafeAreaInsets } from 'react-native-safe-area-context'
+ import { TYPE } from '../../lib/typography'
+ import { FONT_CAP, P } from '../paper/tokens'
+-import { PressableTouch } from './PressableTouch'
++import { BackButton } from './Round44'
+ 
+ interface AppBarProps {
+   title: string
+@@ -29,46 +29,33 @@ interface AppBarProps {
  
  export function AppBar({ title, scrolledTitle, progress, right, back }: AppBarProps) {
    const insets = useSafeAreaInsets()
@@ -44646,18 +45041,31 @@ index b9bcd3f8..a583ba1b 100644
          justifyContent: 'space-between',
        }}
      >
-@@ -64,8 +64,8 @@ export function AppBar({ title, scrolledTitle, progress, right, back }: AppBarPr
-           // 44 tall to the finger; the negative margins keep the bar its height.
-           style={{ minHeight: 44, marginVertical: -12, justifyContent: 'center' }}
-         >
++      {back ? <View style={{ marginLeft: -6, marginRight: 12 }}><BackButton label={`Back to ${back.label}`} onPress={back.onPress} /></View> : null}
+       {/* flex + gap so a long title wraps instead of running under `right`. */}
+-      <View style={{ flex: 1, marginRight: right || back ? 12 : 0 }}>
++      <View style={{ flex: 1, marginRight: right ? 12 : 0 }}>
+         <BarTitle title={title} scrolled={scrolledTitle} />
+       </View>
+       {right}
+-      {back ? (
+-        <PressableTouch
+-          accessibilityRole="link"
+-          accessibilityLabel={`Back to ${back.label}`}
+-          onPress={back.onPress}
+-          hitSlop={12}
+-          // 44 tall to the finger; the negative margins keep the bar its height.
+-          style={{ minHeight: 44, marginVertical: -12, justifyContent: 'center' }}
+-        >
 -          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: 'rgba(242,238,229,0.7)', fontSize: 13 }]}>
 -            ← {back.label}
-+          <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { color: P.forest, fontSize: 16 }]}>
-+            ‹ {back.label}
-           </Text>
-         </PressableTouch>
-       ) : null}
-@@ -101,7 +101,7 @@ function ReadingLine({ progress }: { progress: SharedValue<number> }) {
+-          </Text>
+-        </PressableTouch>
+-      ) : null}
+       {progress ? <ReadingLine progress={progress} /> : null}
+     </View>
+   )
+@@ -101,7 +88,7 @@ function ReadingLine({ progress }: { progress: SharedValue<number> }) {
    )
  }
  
@@ -44667,10 +45075,77 @@ index b9bcd3f8..a583ba1b 100644
  function BarTitle({ title, scrolled }: { title: string; scrolled?: AppBarProps['scrolledTitle'] }) {
    const out = useAnimatedStyle(() => ({ opacity: 1 - (scrolled?.shown.value ?? 0) }))
 diff --git a/apps/mobile/components/ui/ConfirmDialog.tsx b/apps/mobile/components/ui/ConfirmDialog.tsx
-index 2ac39157..4d0f4c7e 100644
+index 2ac39157..74a591c9 100644
 --- a/apps/mobile/components/ui/ConfirmDialog.tsx
 +++ b/apps/mobile/components/ui/ConfirmDialog.tsx
-@@ -79,7 +79,7 @@ export function ConfirmCard({
+@@ -1,5 +1,5 @@
+-import { useEffect } from 'react'
+-import { Modal, Pressable, Text, View } from 'react-native'
++import { useEffect, useRef, useState } from 'react'
++import { Alert, Modal, Platform, Pressable, Text, View } from 'react-native'
+ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+ import { TYPE } from '../../lib/typography'
+ import { HardShadow, Key, KeyText, PaperSurface } from '../paper/Paper'
+@@ -19,10 +19,11 @@ interface ConfirmDialogProps {
+   alt?: { label: string; onPress: () => void }
+ }
+ 
+-// Paper confirm dialog (#611 §11): raised paper with grain, hard 3/3 shadow,
+-// two equal keys — the confirm is the only filled control on screen (forest,
+-// or brick when destructive). A scrim tap or Back cancels.
++/** "Are you sure?" On an iPhone it is Apple's own alert; elsewhere a card. */
+ export function ConfirmDialog({ visible, ...card }: ConfirmDialogProps) {
++  const apple = Platform.OS === 'ios'
++  useAppleAlert(apple && visible, card)
++  if (apple) return null
+   return (
+     <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="fade" visible={visible} onRequestClose={card.onCancel}>
+       <ConfirmCard {...card} />
+@@ -30,6 +31,43 @@ export function ConfirmDialog({ visible, ...card }: ConfirmDialogProps) {
+   )
+ }
+ 
++// An Apple alert always goes on a tap, while `visible` is the screen's to
++// clear. So if the screen still wants an answer once its work is over (a
++// finish that failed), it's asked again.
++function useAppleAlert(wanted: boolean, card: Omit<ConfirmDialogProps, 'visible'>) {
++  const latest = useRef(card)
++  latest.current = card
++  const up = useRef(false)
++  const answered = useRef(false)
++  const [turn, setTurn] = useState(0)
++  const busy = !!card.busy
++  useEffect(() => {
++    if (!wanted) {
++      answered.current = false
++      return
++    }
++    if (up.current || busy) return
++    const ask = () => {
++      up.current = true
++      const c = latest.current
++      const answer = (act: () => void | Promise<void>) => () => {
++        up.current = false
++        answered.current = true
++        void act()
++        setTurn((t) => t + 1)
++      }
++      Alert.alert(c.title, c.message, [
++        { text: c.cancelLabel ?? 'Cancel', style: 'cancel', onPress: answer(() => latest.current.onCancel()) },
++        ...(c.alt ? [{ text: c.alt.label, onPress: answer(() => latest.current.alt?.onPress()) }] : []),
++        { text: c.confirmLabel ?? 'Confirm', style: c.destructive ? 'destructive' : 'default', onPress: answer(() => latest.current.onConfirm()) },
++      ])
++    }
++    if (!answered.current) return ask()
++    const t = setTimeout(ask, 1500)
++    return () => clearTimeout(t)
++  }, [wanted, busy, turn])
++}
++
+ /** The dialog without its Modal, for a screen that is already a Modal (one at a time, #293). Its host handles Back. */
+ export function ConfirmCard({
+   title,
+@@ -79,7 +117,7 @@ export function ConfirmCard({
        <HardShadow dx={3} dy={3} style={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>
          <PaperSurface
            fill={P.raised}
@@ -44681,10 +45156,10 @@ index 2ac39157..4d0f4c7e 100644
            {message ? (
 diff --git a/apps/mobile/components/ui/Glass.tsx b/apps/mobile/components/ui/Glass.tsx
 new file mode 100644
-index 00000000..1c77f9bc
+index 00000000..a53b3d78
 --- /dev/null
 +++ b/apps/mobile/components/ui/Glass.tsx
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,58 @@
 +import { useEffect, useState, type ReactNode } from 'react'
 +import { AccessibilityInfo, Platform, StyleSheet, Text, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 +import Constants from 'expo-constants'
@@ -44731,16 +45206,24 @@ index 00000000..1c77f9bc
 +  ? requireNativeView<ViewProps & { labels: readonly string[]; symbols: readonly string[]; selected: number; color: string; onTab: (e: { nativeEvent: { index: number } }) => void }>('OgaGlass', 'Bar')
 +  : null
 +
++/** Apple's spinning wheel and its sliding switch, on any iPhone. */
++export const AppleWheel = native
++  ? requireNativeView<ViewProps & { columns: string[][]; notes?: string[]; selected: number[]; size: number; rest?: number; onPick: (e: { nativeEvent: { rows: number[] } }) => void; onDone?: () => void }>('OgaGlass', 'Wheel')
++  : null
++export const AppleSegments = native
++  ? requireNativeView<ViewProps & { options: string[]; selected: number; size: number; onPick: (e: { nativeEvent: { index: number } }) => void }>('OgaGlass', 'Segments')
++  : null
++
 +/** Apple's own drop-down; null without the glass. */
 +export const AppleMenu = HAS_GLASS
-+  ? requireNativeView<ViewProps & { options: readonly string[]; selected: number; size: number; label: string; onPick: (e: { nativeEvent: { index: number } }) => void }>('OgaGlass', 'Menu')
++  ? requireNativeView<ViewProps & { options: readonly string[]; selected: number; size: number; label: string; symbol?: string; marked?: number[]; red?: number[]; plain?: boolean; onPick: (e: { nativeEvent: { index: number } }) => void }>('OgaGlass', 'Menu')
 +  : null
 diff --git a/apps/mobile/components/ui/Menu.tsx b/apps/mobile/components/ui/Menu.tsx
 new file mode 100644
-index 00000000..6b8a26f9
+index 00000000..8b644baf
 --- /dev/null
 +++ b/apps/mobile/components/ui/Menu.tsx
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,122 @@
 +import { useRef, useState, type ReactNode } from 'react'
 +import { Modal, PixelRatio, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 +import Svg, { Path } from 'react-native-svg'
@@ -44760,7 +45243,7 @@ index 00000000..6b8a26f9
 +const WIDTH = 230
 +
 +/** A button that drops a short list under itself, as Apple's own menus do. */
-+export function Menu({ items, accessibilityLabel, children, round = false }: { items: MenuItem[]; accessibilityLabel: string; children: ReactNode; round?: boolean }) {
++export function Menu({ items, accessibilityLabel, children, round = false, symbol, plain = false }: { items: MenuItem[]; accessibilityLabel: string; children: ReactNode; round?: boolean; /** Apple's picture for it, for a menu of things to do. */ symbol?: string; /** No face of its own. */ plain?: boolean }) {
 +  const anchor = useRef<View>(null)
 +  const { width } = useWindowDimensions()
 +  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
@@ -44768,6 +45251,25 @@ index 00000000..6b8a26f9
 +    haptic('press')
 +    anchor.current?.measureInWindow((x, y, w, h) => setAt({ x: Math.max(12, Math.min(x + w / 2 > width / 2 ? x + w - WIDTH : x, width - WIDTH - 12)), y: y + h + 6 }))
 +  }
++  if (AppleMenu && symbol)
++    return (
++      <AppleMenu
++        style={{ width: 44, height: 44 }}
++        label={accessibilityLabel}
++        symbol={symbol}
++        plain={plain}
++        size={17}
++        options={items.map((i) => i.label)}
++        selected={-1}
++        marked={items.flatMap((i, n) => (i.on ? [n] : []))}
++        red={items.flatMap((i, n) => (i.danger ? [n] : []))}
++        onPick={(e) => {
++          const i = items[e.nativeEvent.index]
++          // A dialog can't open until the list has gone.
++          if (i) setTimeout(i.onPress, i.on == null ? 250 : 0)
++        }}
++      />
++    )
 +  return (
 +    <>
 +      <Pressable
@@ -44776,7 +45278,7 @@ index 00000000..6b8a26f9
 +        accessibilityLabel={accessibilityLabel}
 +        accessibilityHint="Opens a menu"
 +        onPress={open}
-+        style={({ pressed }) => ({ height: 44, ...(round ? { width: 44 } : { paddingHorizontal: 16 }), borderRadius: 22, backgroundColor: pressed ? P.line : P.field, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}
++        style={({ pressed }) => ({ height: 44, ...(round ? { width: 44 } : { paddingHorizontal: plain ? 0 : 16 }), borderRadius: 22, backgroundColor: plain ? 'transparent' : pressed ? P.line : P.field, opacity: plain && pressed ? 0.5 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 })}
 +      >
 +        {children}
 +      </Pressable>
@@ -44811,17 +45313,19 @@ index 00000000..6b8a26f9
 +}
 +
 +/** A menu whose button shows the choice in force. */
-+export function PickMenu<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
++export function PickMenu<T extends string | number>({ value, options, onChange, label, plain = false }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; /** In a settings row: grey words, no button face. */ plain?: boolean }) {
++  const face = plain ? [TYPE.body, { fontSize: 15, color: P.inkDim }] : [TYPE.bodyBold, { fontSize: 15, color: P.ink }]
 +  const now = options.find((o) => o.value === value)?.label ?? ''
 +  if (AppleMenu)
 +    return (
 +      // The unseen words give the button its width.
-+      <View style={{ height: 44, paddingLeft: 12, paddingRight: 36, justifyContent: 'center' }}>
-+        <Text accessible={false} importantForAccessibility="no" maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: 15, opacity: 0 }]}>{now}</Text>
++      <View style={{ height: 44, paddingLeft: plain ? 2 : 12, paddingRight: plain ? 24 : 36, justifyContent: 'center' }}>
++        <Text accessible={false} importantForAccessibility="no" maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[face, { opacity: 0 }]}>{now}</Text>
 +        <AppleMenu
 +          style={StyleSheet.absoluteFill}
 +          label={`${label}, ${now}`}
 +          options={options.map((o) => o.label)}
++          plain={plain}
 +          selected={options.findIndex((o) => o.value === value)}
 +          size={15 * Math.min(PixelRatio.getFontScale(), FONT_CAP)}
 +          onPick={(e) => {
@@ -44832,9 +45336,9 @@ index 00000000..6b8a26f9
 +      </View>
 +    )
 +  return (
-+    <Menu accessibilityLabel={`${label}, ${now}`} items={options.map((o) => ({ label: o.label, on: o.value === value, onPress: () => onChange(o.value) }))}>
-+      <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: 15, color: P.ink }]}>{now}</Text>
-+      <Svg width={11} height={8} viewBox="0 0 11 8"><Path d="M1.500 1.500l4 4 4-4" fill="none" stroke={P.ink} strokeWidth={1.800} strokeLinecap="round" strokeLinejoin="round" /></Svg>
++    <Menu plain={plain} accessibilityLabel={`${label}, ${now}`} items={options.map((o) => ({ label: o.label, on: o.value === value, onPress: () => onChange(o.value) }))}>
++      <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={face}>{now}</Text>
++      <Svg width={11} height={8} viewBox="0 0 11 8"><Path d="M1.500 1.500l4 4 4-4" fill="none" stroke={plain ? P.ink45 : P.ink} strokeWidth={1.800} strokeLinecap="round" strokeLinejoin="round" /></Svg>
 +    </Menu>
 +  )
 +}
@@ -45156,6 +45660,99 @@ index 00000000..c3ec802f
 +          )
 +        })}
 +      </View>
++    </View>
++  )
++}
+diff --git a/apps/mobile/components/ui/Wheel.tsx b/apps/mobile/components/ui/Wheel.tsx
+new file mode 100644
+index 00000000..a1552352
+--- /dev/null
++++ b/apps/mobile/components/ui/Wheel.tsx
+@@ -0,0 +1,87 @@
++import { useEffect, useRef } from 'react'
++import { PixelRatio, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native'
++import { haptic } from '../../lib/haptics'
++import { TYPE } from '../../lib/typography'
++import { P } from '../paper/tokens'
++import { AppleWheel, Glass, HAS_GLASS } from './Glass'
++
++interface WheelProps {
++  columns: string[][]
++  /** A lighter word at the right of each row of the first column. */
++  notes?: string[]
++  selected: number[]
++  size?: number
++  /** Seconds left alone after a pick before `onDone`; none, it never closes itself. */
++  rest?: number
++  onPick: (rows: number[]) => void
++  /** Left alone after a pick, or the chosen row was tapped. */
++  onDone?: () => void
++  style: StyleProp<ViewStyle> & { height: number }
++}
++
++/** Apple's wheel: it runs on after a flick, clicks past each row, and can be
++ *  caught while it spins. */
++export function Wheel({ columns, notes, selected, size = 24, rest, onPick, onDone, style }: WheelProps) {
++  const points = size * Math.min(PixelRatio.getFontScale(), 1.2)
++  if (AppleWheel)
++    return <AppleWheel style={style} columns={columns} notes={notes} selected={selected} size={points} rest={rest} onPick={(e) => onPick(e.nativeEvent.rows)} onDone={onDone} />
++  return (
++    <View style={[{ flexDirection: 'row' }, style]}>
++      {columns.map((rows, c) => (
++        <Column key={c} rows={rows} notes={c === 0 ? notes : undefined} row={selected[c] ?? 0} size={size} height={style.height} rest={rest} onDone={onDone} onPick={(r) => onPick(selected.map((was, i) => (i === c ? r : was)))} />
++      ))}
++    </View>
++  )
++}
++
++/** The wheel's floating face. */
++export function WheelCard({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
++  return (
++    <View style={[{ borderRadius: 24, overflow: HAS_GLASS ? 'visible' : 'hidden', ...(HAS_GLASS ? {} : { backgroundColor: P.raised, boxShadow: '0 4px 24px rgba(0,0,0,0.18)' }) }, style]}>
++      <Glass radius={24} />
++      {children}
++    </View>
++  )
++}
++
++// Without Apple's: a list that stops on a row.
++function Column({ rows, notes, row, size, height, rest, onPick, onDone }: { rows: string[]; notes?: string[]; row: number; size: number; height: number; rest?: number; onPick: (row: number) => void; onDone?: () => void }) {
++  const H = Math.round(size * 1.75)
++  const list = useRef<ScrollView>(null)
++  const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
++  useEffect(() => () => clearTimeout(settle.current ?? undefined), [])
++  const settled = (y: number) => {
++    const at = Math.min(rows.length - 1, Math.max(0, Math.round(y / H)))
++    if (at === row) return
++    haptic('tick')
++    onPick(at)
++    if (rest && onDone) settle.current = setTimeout(onDone, rest * 1000)
++  }
++  return (
++    <View style={{ flex: 1, height }}>
++      <View pointerEvents="none" style={{ position: 'absolute', left: 6, right: 6, top: (height - H) / 2, height: H, borderRadius: 10, backgroundColor: 'rgba(118,118,128,0.12)' }} />
++      <ScrollView
++        ref={list}
++        showsVerticalScrollIndicator={false}
++        snapToInterval={H}
++        decelerationRate="fast"
++        scrollEventThrottle={32}
++        contentOffset={{ x: 0, y: row * H }}
++        onLayout={() => list.current?.scrollTo({ y: row * H, animated: false })}
++        contentContainerStyle={{ paddingVertical: (height - H) / 2 }}
++        onScroll={(e) => {
++          const y = e.nativeEvent.contentOffset.y
++          clearTimeout(settle.current ?? undefined)
++          settle.current = setTimeout(() => settled(y), 180)
++        }}
++      >
++        {rows.map((r, i) => (
++          <Pressable key={r} accessibilityRole="button" accessibilityLabel={r} accessibilityState={{ selected: i === row }} onPress={() => (i === row ? onDone?.() : list.current?.scrollTo({ y: i * H }))} style={{ height: H, flexDirection: 'row', alignItems: 'center', justifyContent: notes ? 'space-between' : 'center', paddingHorizontal: 16 }}>
++            <Text allowFontScaling={false} numberOfLines={1} style={[TYPE.bodyBold, { fontSize: size, color: P.ink, opacity: i === row ? 1 : 0.4, fontVariant: ['tabular-nums'] }]}>{r}</Text>
++            {notes?.[i] ? <Text allowFontScaling={false} style={[TYPE.body, { fontSize: 14, color: P.inkDim }]}>{notes[i]}</Text> : null}
++          </Pressable>
++        ))}
++      </ScrollView>
 +    </View>
 +  )
 +}
@@ -48023,6 +48620,108 @@ index 00000000..aa1e6ddb
 +  const said = [p.short >= lean ? 'short' : p.long >= lean ? 'long' : null, p.right >= lean ? 'right' : p.left >= lean ? 'left' : null].filter(Boolean)
 +  return said.length ? `Mostly ${said.join(' and ')}` : 'No clear pattern'
 +}
+diff --git a/packages/core/src/bag-gaps.test.ts b/packages/core/src/bag-gaps.test.ts
+index 540bd9ac..377da6c4 100644
+--- a/packages/core/src/bag-gaps.test.ts
++++ b/packages/core/src/bag-gaps.test.ts
+@@ -44,7 +44,7 @@ describe('bagGaps', () => {
+     ])
+     // The widest gap ties at 40 (first wins); the headline names the bigger hole.
+     expect(r.widest).toBe(r.gaps[0])
+-    expect(r.headline).toBe('33\u00a0yd hole between your 7-iron and pitching wedge.')
++    expect(r.headline).toBe('33\u00a0yd gap between your 7-iron and pitching wedge.')
+   })
+ 
+   it('an overlap: crossing ranges, with the shared stretch', () => {
+@@ -73,13 +73,13 @@ describe('bagGaps', () => {
+     expect(r.widest).toBe(r.gaps[1])
+     expect(r.unmeasured).toEqual([driver, w5, h5, i5, lw])
+     expect(r.headline).toBe(
+-      '37\u00a0yd hole between your 3-wood and 6-iron, where your 5-wood, 5-hybrid and 5-iron have no number yet.',
++      '37\u00a0yd gap between your 3-wood and 6-iron, where your 5-wood, 5-hybrid and 5-iron have no number yet.',
+     )
+   })
+ 
+   it('one club with no number in a hole: "has"', () => {
+     const r = bagGaps([e('3w', 220), none('5w'), e('5h', 190)], 'yards')
+-    expect(r.headline).toBe('30\u00a0yd hole between your 3-wood and 5-hybrid, where your 5-wood has no number yet.')
++    expect(r.headline).toBe('30\u00a0yd gap between your 3-wood and 5-hybrid, where your 5-wood has no number yet.')
+   })
+ 
+   it('a narrow gap across a club with no number is still not measured, and not a hole', () => {
+@@ -98,7 +98,7 @@ describe('bagGaps', () => {
+       [20, 'hole', { low: 170, high: 190 }],
+     ])
+     expect(r.rungs.every((c) => c.typical?.source === 'estimate')).toBe(true)
+-    expect(r.headline).toBe('31\u00a0yd hole between your 3-wood and 5-iron.')
++    expect(r.headline).toBe('31\u00a0yd gap between your 3-wood and 5-iron.')
+   })
+ 
+   it('a missing range falls back to the typical distance at that end only', () => {
+@@ -130,7 +130,7 @@ describe('bagGaps', () => {
+ 
+   it('two holes of the same size: the first in the bag leads', () => {
+     const r = bagGaps([e('3w', 220), e('5i', 190), e('7i', 160)], 'yards')
+-    expect(r.headline).toBe('30\u00a0yd hole between your 3-wood and 5-iron.')
++    expect(r.headline).toBe('30\u00a0yd gap between your 3-wood and 5-iron.')
+   })
+ 
+   it('a not-measured gap whose reaches cross has no span', () => {
+@@ -156,7 +156,7 @@ describe('bagGaps', () => {
+   it('metres: every number in the sentence is converted; the threshold stays 20 yd', () => {
+     // 40 yd = 36.6 m, 240 yd = 219.5 m, 200 yd = 182.9 m, 20 yd = 18.3 m
+     expect(bagGaps([e('driver', 240), e('3w', 200)], 'meters').headline).toBe(
+-      '37\u00a0m hole between your driver and 3-wood.',
++      '37\u00a0m gap between your driver and 3-wood.',
+     )
+     expect(bagGaps([m('pw', 130, 105, 150), m('gw', 83, 70, 96)], 'meters').headline).toBe(
+       '43\u00a0m between your pitching wedge and gap wedge, the widest gap in the bag.',
+@@ -219,6 +219,6 @@ describe('bagGapSentence', () => {
+     const overlap = bagGaps([rung('9i', 130, 120, 140), rung('pw', 118, 110, 128)], 'yards').gaps[0]!
+     expect(bagGapSentence(overlap, noun, 'yards')).toEqual({ lead: '9i and pw overlap by ', figure: '8\u00a0yd', tail: '.' })
+     const hole = bagGaps([rung('7i', 160, 150, 170), rung('pw', 110, 100, 117)], 'yards').gaps[0]!
+-    expect(bagGapSentence(hole, noun, 'yards')).toEqual({ lead: '7i and pw leave a ', figure: '33\u00a0yd', tail: ' hole.' })
++    expect(bagGapSentence(hole, noun, 'yards')).toEqual({ lead: '7i and pw leave a ', figure: '33\u00a0yd', tail: ' gap.' })
+   })
+ })
+diff --git a/packages/core/src/bag-gaps.ts b/packages/core/src/bag-gaps.ts
+index f9b64e0c..1f5b3167 100644
+--- a/packages/core/src/bag-gaps.ts
++++ b/packages/core/src/bag-gaps.ts
+@@ -59,7 +59,7 @@ export interface BagGaps<T extends BagClub = BagClub> {
+ /**
+  * The bag's gaps, from its in-bag clubs in the player's order. The headline
+  * is the first that applies: the biggest empty stretch of HOLE_YARDS or more
+- * ("33 yd hole between your 7-iron and pitching wedge.", naming any clubs
++ * ("33 yd gap between your 7-iron and pitching wedge.", naming any clubs
+  * with no number inside it), else the widest gap when it is HOLE_YARDS or
+  * more ("47 yd between …, the widest gap in the bag."), else the bag's reach
+  * ("Your driver to your lob wedge, 245 to 60 yd, with every gap under 20 yd.").
+@@ -131,7 +131,7 @@ function headline<T extends BagClub>(
+     const n = hole.unmeasured.length
+     const where =
+       n > 0 ? `, where your ${listWords(hole.unmeasured.map((c) => clubNoun(c.clubType)))} ${n === 1 ? 'has' : 'have'} no number yet` : ''
+-    return `${du(hole.span!.high - hole.span!.low)} hole between ${pair(hole)}${where}.`
++    return `${du(hole.span!.high - hole.span!.low)} gap between ${pair(hole)}${where}.`
+   }
+   if (widest && widest.yards >= HOLE_YARDS) {
+     return `${du(widest.yards)} between ${pair(widest)}, the widest gap in the bag.`
+@@ -194,7 +194,7 @@ export function bagClubNoun(c: { club_type: string; name: string; loft: number |
+ /**
+  * One hole or overlap as a sentence under the chart (#1630), split so the
+  * screen can set the figure apart: "9-iron and pitching wedge overlap by" ·
+- * "8 yd" · ".", or "7-iron and pitching wedge leave a" · "33 yd" · " hole.".
++ * "8 yd" · ".", or "7-iron and pitching wedge leave a" · "33 yd" · " gap.".
+  * A hole counts its empty stretch, an overlap its shared one.
+  */
+ export function bagGapSentence<T extends BagClub>(
+@@ -206,5 +206,5 @@ export function bagGapSentence<T extends BagClub>(
+   const figure = `${wholeDistance(g.span ? g.span.high - g.span.low : g.yards, unit)} ${distanceUnitAbbr(unit)}`
+   return g.kind === 'overlap'
+     ? { lead: `${pair} overlap by `, figure, tail: '.' }
+-    : { lead: `${pair} leave a `, figure, tail: ' hole.' }
++    : { lead: `${pair} leave a `, figure, tail: ' gap.' }
+ }
 diff --git a/packages/core/src/camera-flight.test.ts b/packages/core/src/camera-flight.test.ts
 new file mode 100644
 index 00000000..b16f85b1
@@ -49617,6 +50316,66 @@ index 00000000..1eeb2fa1
 +  if (/API_KEY_SERVICE_BLOCKED|are blocked/i.test(text)) return 'The key is not allowed to use Map Tiles API. Add it under "API restrictions".'
 +  return `Google said no (error ${status}). A new key can take a few minutes to start working.`
 +}
+diff --git a/packages/core/src/handicap-wheel.test.ts b/packages/core/src/handicap-wheel.test.ts
+new file mode 100644
+index 00000000..6eed3c52
+--- /dev/null
++++ b/packages/core/src/handicap-wheel.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from 'vitest'
++import { HANDICAP_WHEEL, handicapFromWheel, handicapWheelRows } from './handicap-wheel'
++
++const words = (rows: readonly number[]) => rows.map((r, c) => HANDICAP_WHEEL[c]![r]).join('')
++
++describe('handicap wheel', () => {
++  it('shows an index as it is written', () => {
++    expect(words(handicapWheelRows(4.6))).toBe('4.6')
++    expect(words(handicapWheelRows(-1.2))).toBe('+1.2')
++    expect(words(handicapWheelRows(-0.4))).toBe('+0.4')
++    expect(words(handicapWheelRows(0))).toBe('0.0')
++    expect(words(handicapWheelRows(54))).toBe('54.0')
++  })
++  it('gives back every index it can show', () => {
++    for (let t = -100; t <= 540; t++) expect(handicapFromWheel(handicapWheelRows(t / 10))).toBe(t / 10 || 0)
++  })
++  it('stops at the ends, and +0.0 is scratch', () => {
++    expect(handicapFromWheel([0, 7])).toBe(-10)
++    expect(handicapFromWheel([65, 3])).toBe(54)
++    expect(Object.is(handicapFromWheel([10, 0]), 0)).toBe(true)
++  })
++})
+diff --git a/packages/core/src/handicap-wheel.ts b/packages/core/src/handicap-wheel.ts
+new file mode 100644
+index 00000000..78607d3c
+--- /dev/null
++++ b/packages/core/src/handicap-wheel.ts
+@@ -0,0 +1,26 @@
++// The two-column handicap wheel: a whole number, then tenths. Plus handicaps
++// sit above scratch, and a plus is stored as a negative index (handicap.ts).
++
++const PLUS = 10
++const MAX = 54
++
++/** "+10" down to "+0" (for +0.1 to +0.9), then "0" to "54". */
++export const HANDICAP_WHEEL: string[][] = [
++  [...Array.from({ length: PLUS + 1 }, (_, i) => `+${PLUS - i}`), ...Array.from({ length: MAX + 1 }, (_, i) => `${i}`)],
++  Array.from({ length: 10 }, (_, i) => `.${i}`),
++]
++
++export function handicapWheelRows(index: number | null): [number, number] {
++  const tenths = Math.round(Math.min(MAX, Math.max(-PLUS, index ?? 18)) * 10)
++  const size = Math.abs(tenths)
++  const whole = Math.floor(size / 10)
++  return [tenths < 0 ? PLUS - whole : PLUS + 1 + whole, size % 10]
++}
++
++/** The index those rows show, held to what can be stored (+10 to 54). */
++export function handicapFromWheel([whole = 0, tenth = 0]: readonly number[]): number {
++  const plus = whole <= PLUS
++  const size = (plus ? PLUS - whole : whole - PLUS - 1) + tenth / 10
++  const index = plus ? -Math.min(PLUS, size) : Math.min(MAX, size)
++  return Math.round(index * 10) / 10 || 0
++}
 diff --git a/packages/core/src/helpContent.ts b/packages/core/src/helpContent.ts
 index 318d56c2..d9c4ece4 100644
 --- a/packages/core/src/helpContent.ts
@@ -49656,7 +50415,7 @@ index 7e09eca6..1eff6e40 100644
      nine: nines,
      trend: [...whole].reverse().flatMap((r) => {
 diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
-index 14c9446e..cdd6bca4 100644
+index 14c9446e..63bfe9ee 100644
 --- a/packages/core/src/index.ts
 +++ b/packages/core/src/index.ts
 @@ -2,6 +2,7 @@ export * from './constants'
@@ -49667,7 +50426,15 @@ index 14c9446e..cdd6bca4 100644
  export * from './putt-make'
  export * from './sg-calculator'
  export * from './shot-patterns'
-@@ -40,6 +41,17 @@ export * from './practice-plan'
+@@ -18,6 +19,7 @@ export * from './course-geo'
+ export * from './course-dedupe'
+ export * from './shotInference'
+ export * from './handicap'
++export * from './handicap-wheel'
+ export * from './stats'
+ export * from './stats-labels'
+ export * from './sg'
+@@ -40,6 +42,17 @@ export * from './practice-plan'
  export * from './category-prose'
  export * from './chart-axis'
  export * from './sg-at-aim'
