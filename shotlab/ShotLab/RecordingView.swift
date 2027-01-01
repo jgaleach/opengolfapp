@@ -1,22 +1,10 @@
-import Charts
 import SwiftUI
 
-/// Shown from Start until it's kept or binned.
-struct RecordingView: View {
+/// On screen while it records, though mostly in a pocket.
+struct LiveView: View {
     @EnvironmentObject private var recorder: Recorder
 
     var body: some View {
-        Group {
-            switch recorder.phase {
-            case .review: ReviewView()
-            default: live
-            }
-        }
-        .background(.white)
-        .interactiveDismissDisabled()
-    }
-
-    private var live: some View {
         VStack(spacing: 14) {
             Text(recorder.recording?.name ?? "").font(.headline).foregroundStyle(Look.dim).padding(.top, 20)
             Spacer()
@@ -42,6 +30,7 @@ struct RecordingView: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
+        .background(.white)
     }
 }
 
@@ -52,10 +41,14 @@ struct ReviewView: View {
     @State private var failed: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(recorder.recording?.goes ?? []) { g in
+        let r = recorder.recording
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(r?.name ?? "").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text("Switch off any that went wrong. Green is movement, orange is sound.").font(.subheadline).foregroundStyle(Look.dim).padding(.top, 4)
+                if let c = r?.cutShort { Text(c == "no sound" ? "This one has no sound." : "It stopped early: \(c).").font(.subheadline).foregroundStyle(Look.orange).padding(.top, 4) }
+                LazyVStack(spacing: 0) {
+                    ForEach(r?.goes ?? []) { g in
                         VStack(alignment: .leading, spacing: 6) {
                             Toggle(isOn: keep(g)) {
                                 HStack(spacing: 10) {
@@ -67,30 +60,29 @@ struct ReviewView: View {
                             .accessibilityLabel("Keep number \(g.number)")
                             TraceView(trace: recorder.traces[g.number] ?? []).frame(height: 54).opacity(g.keep ? 1 : 0.3).accessibilityHidden(true)
                         }
-                        .listRowSeparatorTint(Look.line)
+                        .padding(.vertical, 12)
+                        Divider()
                     }
-                } header: {
-                    Text("Switch off any that went wrong. Green is movement, orange is sound.").font(.subheadline).foregroundStyle(Look.dim).textCase(nil)
-                } footer: {
-                    if let c = recorder.recording?.cutShort { Text(c == "no sound" ? "This one has no sound." : "It stopped early: \(c).") }
                 }
+                .padding(.top, 10)
             }
-            .listStyle(.plain)
-            .navigationTitle(recorder.recording?.name ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 10) {
-                    BigButton(title: "Bin", filled: false, danger: true) { recorder.discard() }.frame(width: 110)
-                    BigButton(title: "Keep\((recorder.recording?.goes.count ?? 0) > 1 ? " \(recorder.recording?.kept ?? 0)" : "")", action: save)
-                        .disabled(recorder.recording?.kept == 0)
-                        .opacity(recorder.recording?.kept == 0 ? 0.4 : 1)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.white)
-            }
-            .alert("Not saved", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) { Button("OK") {} } message: { Text(failed ?? "") }
+            .foregroundStyle(Look.ink)
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
         }
+        .background(.white)
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 10) {
+                BigButton(title: "Bin", filled: false, danger: true) { recorder.discard() }.frame(width: 110)
+                BigButton(title: (r?.goes.count ?? 0) > 1 ? "Keep \(r?.kept ?? 0)" : "Keep", action: save)
+                    .disabled(r?.kept == 0)
+                    .opacity(r?.kept == 0 ? 0.4 : 1)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.white)
+        }
+        .alert("Not saved", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) { Button("OK") {} } message: { Text(failed ?? "") }
     }
 
     private func keep(_ g: Go) -> Binding<Bool> {
@@ -110,18 +102,23 @@ struct ReviewView: View {
     }
 }
 
+/// Movement above the line, sound below, a stroke for each tenth of a second.
 struct TraceView: View {
     let trace: [Trace]
 
     var body: some View {
-        let first = trace.first?.id ?? 0
-        let top = max(trace.map(\.move).max() ?? 0, 0.3), loud = max(trace.map(\.sound).max() ?? 0, 0.1)
-        Chart(trace) { p in
-            BarMark(x: .value("Time", Double(p.id - first) / 10), yStart: .value("", 0), yEnd: .value("Movement", p.move / top), width: .fixed(1.5)).foregroundStyle(Look.green)
-            BarMark(x: .value("Time", Double(p.id - first) / 10), yStart: .value("", 0), yEnd: .value("Sound", -p.sound / loud), width: .fixed(1.5)).foregroundStyle(Look.orange)
+        Canvas { c, size in
+            guard trace.count > 1 else { return }
+            let top = max(trace.map(\.move).max() ?? 0, 0.3), loud = max(trace.map(\.sound).max() ?? 0, 0.1)
+            let step = size.width / CGFloat(trace.count), mid = size.height / 2
+            var up = Path(), down = Path()
+            for (i, p) in trace.enumerated() {
+                let x = (CGFloat(i) + 0.5) * step
+                up.move(to: CGPoint(x: x, y: mid)); up.addLine(to: CGPoint(x: x, y: mid - mid * p.move / top))
+                down.move(to: CGPoint(x: x, y: mid)); down.addLine(to: CGPoint(x: x, y: mid + mid * p.sound / loud))
+            }
+            c.stroke(up, with: .color(Look.green), lineWidth: max(0.8, step * 0.7))
+            c.stroke(down, with: .color(Look.orange), lineWidth: max(0.8, step * 0.7))
         }
-        .chartYScale(domain: -1...1)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
     }
 }

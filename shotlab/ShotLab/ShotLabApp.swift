@@ -25,12 +25,18 @@ struct RootView: View {
     @State private var tab = Demo.startsOnList ? 1 : 0
 
     var body: some View {
-        TabView(selection: $tab) {
-            Tab("Record", systemImage: "record.circle", value: 0) { SetupView() }
-            Tab("Recordings", systemImage: "list.bullet", value: 1) { RecordingsView { tab = 0 } }
-        }
-        .fullScreenCover(isPresented: Binding(get: { recorder.phase != .idle }, set: { _ in })) {
-            RecordingView()
+        // Swapped, not presented over the top: a cover kept rebuilding itself
+        // when the review came in.
+        ZStack {
+            switch recorder.phase {
+            case .idle:
+                TabView(selection: $tab) {
+                    Tab("Record", systemImage: "record.circle", value: 0) { SetupView() }
+                    Tab("Recordings", systemImage: "list.bullet", value: 1) { RecordingsView { tab = 0 } }
+                }
+            case .review: ReviewView()
+            default: LiveView()
+            }
         }
         .task { await Demo.play(recorder, setup, store) }
     }
