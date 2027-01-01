@@ -36289,10 +36289,10 @@ index 2db83900..69fee56d 100644
 -  )
 -}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..1d41e855 100644
+index 38ea6a7f..b2f4b113 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,411 +1,543 @@
+@@ -1,411 +1,551 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -36512,6 +36512,9 @@ index 38ea6a7f..1d41e855 100644
 -  // a modal left open on hole 5 doesn't reappear on hole 6.
 +  // A hole already in, being carried on with: a shot goes after its last.
 +  const [carryOn, setCarryOn] = useState<number | null>(null)
++  // The hole whose shots are going in: it's done when it's holed and saved, as in
++  // play, whatever its card says.
++  const [entering, setEntering] = useState<number | null>(null)
 +  // Holes finished since a round was gone back to.
 +  const [filled, setFilled] = useState<number[]>([])
    const [pinPlacementOpen, setPinPlacementOpen] = useState(false)
@@ -36625,7 +36628,7 @@ index 38ea6a7f..1d41e855 100644
 -    hasPriorShots: data.shotCount > 0,
 +    // Shots still loading count too: a tee ball put down meanwhile stayed on as
 +    // an extra shot when they arrived.
-+    hasPriorShots: data.shotCount > 0 || data.shotsOutOfReach,
++    hasPriorShots: data.shotCount > 0 || data.shotsOutOfReach || (!!review && !data.shotsLoaded),
 +    gps: !review,
    })
 -
@@ -36793,7 +36796,7 @@ index 38ea6a7f..1d41e855 100644
 +  // no shot accounts for. It's carried on with, as when it was first played.
 +  const strokes = data.shots.length + data.shots.filter((s, i) => s.penalty || actions.shotObs[i]).length
 +  const open = !!lastShot && !lastHoled && ((lastPutt && !!lastSaid?.putt_result) || (data.currentHoleScore?.score ?? 0) > strokes)
-+  const settled = (finished || !!review) && !open && carryOn !== holeNumber
++  const settled = (finished || !!review) && !open && carryOn !== holeNumber && entering !== holeNumber
 +  const editMode = data.shots.length > 0 && (settled || editHole === holeNumber)
 +
 +  // Which played shot is selected in edit mode: the picked one, else the first,
@@ -36825,6 +36828,7 @@ index 38ea6a7f..1d41e855 100644
 +    setPinPlacementOpen(false)
 +    setEditHole(null)
 +    setCarryOn(null)
++    setEntering(null)
 +    setLastChange(null)
 +  }, [holeNumber])
 +  useEffect(() => {
@@ -36971,6 +36975,7 @@ index 38ea6a7f..1d41e855 100644
 +  // Where a shot finished. The unsaved one is written with it.
 +  const finishAt = async (at: LatLng, source: 'tap' | 'gps') => {
 +    haptic('confirm')
++    setEntering(holeNumber)
 +    await keepGuess()
 +    if (await actions.finishAt(at, source, unsaved)) setDraft({})
 +  }
@@ -36994,10 +36999,10 @@ index 38ea6a7f..1d41e855 100644
 +      return true
 +    }
 +    if (by === 'drag') return moveSpot(at)
-+    // On the green: the close-up opens with the ball there, to be put right.
++    // On the green: in close first, as the Green key does, to tap where it finished.
++    // From out here a finger covers half of it.
 +    if (isGreen(at)) {
 +      haptic('confirm')
-+      putts.place(at)
 +      setPuttsOpen(true)
 +      return true
 +    }
@@ -37027,6 +37032,7 @@ index 38ea6a7f..1d41e855 100644
 +  }
 +  const outOfBounds = async () => {
 +    haptic('penalty')
++    setEntering(holeNumber)
 +    await keepGuess()
 +    if (unsaved) {
 +      void actions.saveUnsavedOb(unsaved)
@@ -37034,12 +37040,14 @@ index 38ea6a7f..1d41e855 100644
 +    } else void actions.markLastShotOb()
 +  }
 +  const holeOut = async () => {
++    setEntering(holeNumber)
 +    await keepGuess()
 +    setHoledOut(true)
 +    await actions.finishFrom(unsaved)
 +  }
 +  const holePutts = async () => {
 +    void playCup()
++    setEntering(holeNumber)
 +    await keepGuess()
 +    setQuick(skipCheck)
 +    // A spot saved as on the green is the first putt.
@@ -37144,22 +37152,22 @@ index 38ea6a7f..1d41e855 100644
 +    // Framed as the shot begins: dragging its ball leaves the view alone.
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [holeNumber, fitShot, holeTee?.lat, holeTee?.lng, data.storedPin?.lat, data.storedPin?.lng])
++
  
 -  // Manual ball placement: the player's spot holds until the shot is saved
 -  // (liveBall). The map drag/tap goes through here.
 -  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
- 
--  // The green view (#1381): the mini green key, the view, and its map layers.
 +  const [mapHeading, setMapHeading] = useState(0)
 +  const [windBox, setWindBox] = useState<ScreenBox | null>(null)
 +  // The forecast is for now, so it says nothing about a round from another day.
 +  const playedToday = data.round?.played_at?.slice(0, 10) === todayLocalDate()
 +  const wind = useWind(user?.id, showWind && playedToday ? roundId : undefined, data.tee ?? data.courseCenter ?? null)
-+
+ 
+-  // The green view (#1381): the mini green key, the view, and its map layers.
    const green = useGreenView({
      courseId: data.round?.course_id,
      holes: data.holes,
-@@ -413,8 +545,8 @@ export default function LiveRoundSession({
+@@ -413,8 +553,8 @@ export default function LiveRoundSession({
      holeNumber,
      roundId,
      askWhen: true,
@@ -37170,7 +37178,7 @@ index 38ea6a7f..1d41e855 100644
      previousShots: shotStarts,
      tee: data.tee,
      userId: user?.id,
-@@ -426,131 +558,128 @@ export default function LiveRoundSession({
+@@ -426,131 +566,133 @@ export default function LiveRoundSession({
      onCancelPinPlacement: () => setPinPlacementOpen(false),
    })
  
@@ -37260,7 +37268,11 @@ index 38ea6a7f..1d41e855 100644
 +  // A card filled in before its shots, that they don't add up to, is asked about.
 +  // As it was when the hole was opened: an OB marked since has moved it.
 +  const openedWith = useRef<{ hole: number; score: number } | null>(null)
-+  if (data.currentHoleScore && openedWith.current?.hole !== holeNumber) openedWith.current = { hole: holeNumber, score: data.currentHoleScore.score ?? 0 }
++  if (data.shotsLoaded && data.currentHoleScore && openedWith.current?.hole !== holeNumber) {
++    const s = data.currentHoleScore.score ?? 0
++    // One more than the shots there is a hole left half in, not a score from a card.
++    openedWith.current = { hole: holeNumber, score: data.shots.length > 0 && s === strokes + 1 && !lastHoled ? 0 : s }
++  }
 +  const card = !review ? 0 : review.open.includes(holeNumber) && openedWith.current ? openedWith.current.score : data.currentHoleScore?.score ?? 0
 +  const cardAgrees = card === 0 || card === tally.score
 +  const saveHole = async (...args: Parameters<typeof actions.saveHoleSummary>) => {
@@ -37269,6 +37281,7 @@ index 38ea6a7f..1d41e855 100644
 +      setFilled((f) => [...f, holeNumber])
 +      setEditHole(null)
 +      setCarryOn(null)
++      setEntering(null)
 +      setPickedShotIdx(null)
 +      setHoledOut(false)
 +    }
@@ -37412,7 +37425,7 @@ index 38ea6a7f..1d41e855 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +696,318 @@ export default function LiveRoundSession({
+@@ -567,319 +709,318 @@ export default function LiveRoundSession({
      )
    }
  
@@ -37579,7 +37592,7 @@ index 38ea6a7f..1d41e855 100644
 +          holeCount={data.holeCount}
 +          par={par}
 +          yardsLabel={data.resolvedHole?.yards ? toDisplay(data.resolvedHole.yards) : null}
-+          score={(finished || review) && score > 0 ? score : null}
++          score={review && !editMode ? card || null : (finished || review) && score > 0 ? score : null}
 +          onPrev={() => actions.navigateHole(-1)}
 +          onNext={() => actions.navigateHole(1)}
 +          onLeave={leave}
@@ -38036,7 +38049,7 @@ index 38ea6a7f..1d41e855 100644
        </View>
  
        <HoleModals
-@@ -915,7 +1043,7 @@ export default function LiveRoundSession({
+@@ -915,7 +1056,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -38045,7 +38058,7 @@ index 38ea6a7f..1d41e855 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +1057,6 @@ export default function LiveRoundSession({
+@@ -929,11 +1070,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -38057,7 +38070,7 @@ index 38ea6a7f..1d41e855 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -941,42 +1064,33 @@ export default function LiveRoundSession({
+@@ -941,42 +1077,33 @@ export default function LiveRoundSession({
          confirmLabel="Delete"
          destructive
          onConfirm={() => {
@@ -41858,10 +41871,19 @@ index 1e545535..db4de612 100644
 -  return { wheelRows, autoClub, wheelClub, setClubOverride, wheelOpen, setWheelOpen }
  }
 diff --git a/apps/mobile/components/round/hole/useHoleData.ts b/apps/mobile/components/round/hole/useHoleData.ts
-index 3fd7ffe2..deadacae 100644
+index 3fd7ffe2..4acf971f 100644
 --- a/apps/mobile/components/round/hole/useHoleData.ts
 +++ b/apps/mobile/components/round/hole/useHoleData.ts
-@@ -90,7 +90,7 @@ type CachedRoundData = {
+@@ -72,6 +72,8 @@ export interface UseHoleDataResult {
+   /** This hole has a score but its shots haven't loaded (still loading, or no
+    *  signal and never seen here), so a saved shot would number from zero. */
+   shotsOutOfReach: boolean
++  /** The hole's stored shots have been read: none on screen means none there are. */
++  shotsLoaded: boolean
+   /** Refetches the hole's shots; resolves once the refetch has landed in state. */
+   refreshShots: () => Promise<void>
+   shotNumber: number
+@@ -90,7 +92,7 @@ type CachedRoundData = {
  type LiteShot = Pick<
    Database['public']['Tables']['shots']['Row'],
    'id' | 'club' | 'lie_type' | 'shot_number' | 'start_lat' | 'start_lng' | 'ob' | 'putt_result' | 'putt_distance_ft'
@@ -41870,7 +41892,7 @@ index 3fd7ffe2..deadacae 100644
  
  function payloadOf(row: PendingShot): ShotPayload | null {
    try {
-@@ -426,7 +426,7 @@ export function useHoleData(
+@@ -426,7 +428,7 @@ export function useHoleData(
          const fetchShots = () =>
            supabase
              .from('shots')
@@ -41879,7 +41901,7 @@ index 3fd7ffe2..deadacae 100644
              .eq('hole_score_id', currentHoleScore.id)
              .order('shot_number')
          // Signed in from the stored session (#1005): with this hole cached,
-@@ -574,8 +574,12 @@ export function useHoleData(
+@@ -574,8 +576,12 @@ export function useHoleData(
          start_lat: p.start_lat ?? null,
          start_lng: p.start_lng ?? null,
          ob: p.ob ?? false,
@@ -41892,11 +41914,12 @@ index 3fd7ffe2..deadacae 100644
          aim_lat: p.aim_lat ?? null,
          aim_lng: p.aim_lng ?? null,
          end_lat: p.end_lat ?? null,
-@@ -636,7 +640,9 @@ export function useHoleData(
+@@ -636,7 +642,10 @@ export function useHoleData(
      lastShotHoled: holeShots.lastHoled,
      lastShotPutt: holeShots.lastPutt,
      awaitingEnd: holeShots.awaitingEnd,
 -    shotsOutOfReach: !!currentHoleScore?.score && remote?.holeScoreId !== currentHoleScore.id && !pendingForHole.length,
++    shotsLoaded: !!currentHoleScore && remote?.holeScoreId === currentHoleScore.id,
 +    shotsOutOfReach: !!currentHoleScore?.score && remote?.holeScoreId !== currentHoleScore.id &&
 +      // Only this hole's: for a moment after moving on, the hole before's are still here.
 +      !pendingForHole.some((p) => payloadOf(p)?.hole_score_id === currentHoleScore.id),
@@ -42487,7 +42510,7 @@ index 40367b17..dbe87204 100644
        logDiag('end_round_failed', { msg: err })
        Alert.alert('End round failed', userMessage(err))
 diff --git a/apps/mobile/components/round/hole/useShotActions.ts b/apps/mobile/components/round/hole/useShotActions.ts
-index c5d887a4..31029e5e 100644
+index c5d887a4..9ec0757c 100644
 --- a/apps/mobile/components/round/hole/useShotActions.ts
 +++ b/apps/mobile/components/round/hole/useShotActions.ts
 @@ -3,18 +3,11 @@ import { Alert } from 'react-native'
@@ -42663,7 +42686,7 @@ index c5d887a4..31029e5e 100644
      storedPin,
      roundPin,
      puttCount,
-@@ -182,212 +190,215 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -182,212 +190,217 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    // Guards a double-fire of the end-of-hole save the same way persistShot
    // guards its own — the `saving` state setter commits a tick late.
    const saveSummaryInFlightRef = useRef(false)
@@ -42884,7 +42907,9 @@ index c5d887a4..31029e5e 100644
 +        // Struck rows plus penalty strokes, written whole, never incremented (#839).
 +        score = payload.shot_number + penalties
 +        // Going back to a round, the card's score stands until the hole is checked.
-+        if (review) score = Math.max(score, currentHoleScore.score)
++        // Till it's holed there's a stroke still to come: counted, so a hole left
++        // half in never passes for one that's done.
++        if (review) score = Math.max(row.putt?.made ? score : score + 1, currentHoleScore.score)
 +        // The drive's start IS the tee on a hole the course has none for.
 +        if (payload.shot_number === 1 && currentHole && currentHole.tee_lat == null) void writeTee(row.at)
        }
@@ -43054,7 +43079,7 @@ index c5d887a4..31029e5e 100644
    }
  
    async function persistRoundPin(loc: LatLng) {
-@@ -403,6 +414,12 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -403,6 +416,12 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      setPinPlacementOpen(false)
      await enqueueHoleScorePatch(currentHoleScore, { pin_lat: loc.lat, pin_lng: loc.lng })
      syncPendingShots().catch(() => undefined)
@@ -43067,7 +43092,7 @@ index c5d887a4..31029e5e 100644
    }
  
    async function clearRoundPin() {
-@@ -470,212 +487,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -470,212 +489,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      }
    }
  
@@ -43288,7 +43313,7 @@ index c5d887a4..31029e5e 100644
    }
  
    function navigateHole(delta: number) {
-@@ -720,6 +561,11 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -720,6 +563,11 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
          .then(() => syncPendingShots())
          .catch(() => undefined)
      }
@@ -43300,7 +43325,7 @@ index c5d887a4..31029e5e 100644
      // Next UNFINISHED hole, not holeNumber + 1: after a peek-finish or a
      // shotgun start the following hole may already be done (#940). In order,
      // this is always holeNumber + 1.
-@@ -745,19 +591,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -745,19 +593,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      onAdvanceHole(n, true)
    }
  
@@ -43321,7 +43346,7 @@ index c5d887a4..31029e5e 100644
    }
  
    // Review sheet: the last putt's "Made it" switched off = the hole isn't done
-@@ -782,9 +618,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -782,9 +620,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    async function saveHoleSummary(
      rows: ReviewedRowWithId[],
      summary: { score: number; putts: number; penalties: number },
@@ -43334,7 +43359,7 @@ index c5d887a4..31029e5e 100644
      saveSummaryInFlightRef.current = true
      setSaving(true)
      logDiag('hole_save_start', { hole: currentHole.number, rows: rows.length, score: summary.score })
-@@ -801,48 +637,37 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -801,48 +639,37 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
        logDiag('hole_save_ok', { hole: currentHole.number })
        setRoundState('PLACE_BALL')
        advanceAfterHole()
