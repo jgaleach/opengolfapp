@@ -1,0 +1,14 @@
+total 32
+-rw-r--r--  1 runner  staff  15669 Jan  1 21:52 all.zip
+drwxr-xr-x  3 runner  staff     96 Jan  1 21:50 Recordings
+
+/Users/runner/Library/Developer/CoreSimulator/Devices/064F6907-9872-4D4E-BD90-DB1F79266386/data/Containers/Data/Application/6787DE74-40ED-446F-8045-631EFCBFC078/Documents/Recordings:
+total 0
+drwxr-xr-x  6 runner  staff  192 Jan  1 21:50 2027-01-01 214904 putt
+
+/Users/runner/Library/Developer/CoreSimulator/Devices/064F6907-9872-4D4E-BD90-DB1F79266386/data/Containers/Data/Application/6787DE74-40ED-446F-8045-631EFCBFC078/Documents/Recordings/2027-01-01 214904 putt:
+total 464
+-rw-r--r--  1 runner  staff    1864 Jan  1 21:50 about.json
+-rw-r--r--  1 runner  staff      13 Jan  1 21:49 height.csv
+-rw-r--r--  1 runner  staff  153716 Jan  1 21:49 motion.csv
+-rw-r--r--  1 runner  staff   66716 Jan  1 21:49 sound.m4a

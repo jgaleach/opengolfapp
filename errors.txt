@@ -1,0 +1,11 @@
+DEMO listening, <AVAudioFormat 0x600002143160:  2 ch,  44100 Hz, Float32, deinterleaved>
+DEMO timers stopped
+DEMO engine stopped
+DEMO tap removed
+DEMO sound closed
+DEMO queue empty
+DEMO pictures made
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+DEMO review reached
+DEMO kept
+DEMO zipped

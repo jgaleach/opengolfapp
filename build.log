@@ -1,0 +1,789 @@
+Command line invocation:
+    /Applications/Xcode_26.2.app/Contents/Developer/usr/bin/xcodebuild -project shotlab/ShotLab.xcodeproj -scheme ShotLab -configuration Debug -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath /Users/runner/work/_temp/dd CODE_SIGN_IDENTITY=- build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = -
+    SDKROOT = iphonesimulator26.2
+
+2027-01-01 21:37:13.277 xcodebuild[1771:10409] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'ShotLab' in project 'ShotLab' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.2.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.2.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 8034e9ffb72fd01745120a7a49566402
+Build description path: /Users/runner/work/_temp/dd/Build/Intermediates.noindex/XCBuildData/8034e9ffb72fd01745120a7a49566402.xcbuilddata
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Products
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Products
+
+ClangStatCache /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -o /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Intermediates.noindex
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Intermediates.noindex
+
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab-f4fda0c2586698af1b51626349cf026c-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab-f4fda0c2586698af1b51626349cf026c-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyStaticMetadataFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyMetadataFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-non-framework-target-headers.hmap (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-x86_64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-x86_64.txt
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-arm64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-x86_64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-x86_64.txt
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-arm64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_const_extract_protocols.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftConstValuesFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.LinkFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-OutputFileMap.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_const_extract_protocols.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftConstValuesFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.LinkFileList (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-OutputFileMap.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/Entitlements-Simulated.plist (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    write-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/Entitlements-Simulated.plist
+
+MkDir /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /bin/mkdir -p /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app
+
+ProcessProductPackaging "" /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.com.jgaleach.shotlab";
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent
+
+ProcessProductPackagingDER /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /usr/bin/derq query -f xml -i /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der --raw
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/__preview.dylib normal x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -install_name @rpath/ShotLab.debug.dylib -dead_strip -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/__preview.dylib
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/__preview.dylib normal arm64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -install_name @rpath/ShotLab.debug.dylib -dead_strip -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/__preview.dylib
+
+MkDir /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/unthinned (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /bin/mkdir -p /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /bin/mkdir -p /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/usr/bin/actool /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets --compile /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 26.0 --platform iphonesimulator --bundle-identifier com.jgaleach.shotlab --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CompileAssetCatalogVariant thinned /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/usr/bin/actool /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets --compile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device iphone --minimum-deployment-target 26.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned/Assets.car
+
+
+CreateUniversalBinary /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/__preview.dylib normal arm64\ x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/__preview.dylib /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/__preview.dylib -output /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/__preview.dylib
+
+SwiftDriver ShotLab normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-SwiftDriver -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver ShotLab normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-SwiftDriver -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stddef-C83MKQIU2X24JFUWRXKTYHP23.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ptrauth-786LZYP2B4Z487ZTA7JWBP19F.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftShims-7GF33DNJLRTLR6PL4PFCCVDAH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdbool-788U2CQZIXK3URKQ63MTYCLG5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftShims-7HW9GQSMC44Y0QFM1R2E9VC5C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_AvailabilityInternal-DX5U61YSOZC5ZWKILOOZITZLQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/DeveloperToolsSupport-F3TTNQXJKJY7N01V2BDLC2WCE.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_float-6A9QM2IUTUMSS94NVMWVJLMH5.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/DeveloperToolsSupport-7UGREZKU78WPXKBZPSLO84AL2.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_SwiftConcurrencyShims-GUTRN3HL9752M2ZZDMU1AK3V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_SwiftConcurrencyShims-3ONA7ZDJ1HTHEC6W2M22PROPC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdarg-6MRHSOC680ALFGD6UY44QEON0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ptrcheck-68G392S1OEBL3GKLPCG8K0J8W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_float-BCKFF6SRBAF7X7EM8XLGFNOX5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdarg-BLZU34OSS3YJXL4QOR78A6W3W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stddef-9222XE0SW27VT2U9K7SFGOYHV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ptrauth-2F2U5G96Y47CBQ64KGZHRWX9L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ptrcheck-5XA11YQHUPZKINWFNAROUSC96.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdbool-6ST9JPB8DAMXSNJ0KM49RUN1U.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_AvailabilityInternal-3FZLGNSH5MBTEXTWUVWZ8OQX9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation1-AFI2IEBQPPZMWVXASW2SC2I2S.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation1-50VAOT19055CLN22NPB920MP9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation2-3HYBWD9K5O17MRXP4K1JZM86I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_limits-7YHU3OUAR7QPKBB5WWC4K0OWB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_limits-2J01MZ3J566G3Q9IK6XPWL5UV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation2-EOCX34M0I0Z2UAZ1N2SM4FK8Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdint-5KZDK3XGVZMW9KJBZHIJBMN57.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/sys_types-1URHYAAW2LZKQB7CYGDDZV9Z4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_tgmath-58UPRUSB3Z3QISQ2BS919O7QW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdint-DNEMB4N4NZ0EF0DFF3QJ3X2NC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/sys_types-ERDUF3HMCH1STCERL8GNT6JQB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdatomic-DINO4QTBF68ZR9LBXPUYKGD50.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_intrinsics-BQW37WOPWQ34BATSMHOB0FSVM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation3-EJ4UUR5IVD757GP7VU5OEE3DG.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_stdatomic-8H68E3AM04OHROB4P7YFKUV7S.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_tgmath-8NJPX0TJBHY32DL6PQI08KW55.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_DarwinFoundation3-5QFC0TRPYF08W1XNVGOLSIT32.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_inttypes-B92R95UTEBU2VEP79LTZHDDP6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Darwin-72BNIML2WXR8BFK9VA0IN4VOU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_intrinsics-2CA6QQB9NSES2YAA0L8R86X5I.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_Builtin_inttypes-T9EEDOMFFPR73T67159W4N1C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/simd-7IXTYAA6CKQ0P1Q9H2MEZA6GV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Darwin-DRG45CASRU42UO05VB8ZRUCY2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/MachO-6GRS6KH6PFP9MUJ97KQPST04.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ObjectiveC-D1M2BDPIDARKB4PNMZ9W2DAR8.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/simd-DNYUIQ7JGEDN62Z7SYZN1BS4T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os_object-3QK9OALU49ID6QM721SMZM1AU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/MachO-CYZH9Q6O7GWXA7ON4P3L9371L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Spatial-4Y6WEONGD1XXPB4BSE2FUEMDW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ObjectiveC-MCLIYJI47FSC3ZDLFN9Q3VFT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os_workgroup-ETRM6JSD5INORIBC0X69EBDUU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os_object-3THRJ4I27CIJ734ZZW7KS9DSG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Dispatch-95YMIUNYASQ2H749LM9CCIRZ6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os_workgroup-ABWA6ZWD4C4IW2LYYW0ZWM6L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/dnssd-E0NS0PG940M69C4TP7I1CS04Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreFoundation-BY5XQXYFIPNOCC35RY3M142XM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/XPC-LI0QCLXYP8BMAKHPL0EN7AAT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Dispatch-J22XXANBRCHDU233M2NUH5BJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os-CLN8CR9MU59MA80UBGADBCDML.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreFoundation-BLT61PYIFJW7AJJJPJ7GNPRUB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/XPC-ANU7O1SR4C43XW9T7W159PMVE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CFNetwork-2YKW9JL52G32US5ME2KWMAHE8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreAudioTypes-9UYKSQGR2P3Q2IPIIJRIIWC55.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/os-1B0NX5S2QIK7VDX3NVF1E3OQD.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreAudioTypes-92RZO0U0NDREDWLM5NC7266MA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Security-SNWSPMBFCMGY48ZY8R04RBXQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreGraphics-9F2XNS7RTGCBUOFQGMXIFB6EL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreAudio-V4DBUS442H5AVY8P1TDJ2XRM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreAudio-9F8QTLOYY5FRS88T9VG3XFW8K.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreGraphics-18XEOSOKGHSWB3291UJEQDMG6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Security-5APTHDASIR5JBAPJ74V0VL177.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Spatial-BP5LQKNJ3FW7NGEP14LQAHQBV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreText-8WF5TA7JNS6DYXYLPZZ3GG8Y6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Foundation-BQNDO9EK7HKZQVVK9TXG95S14.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ImageIO-7PLNY7S9KMNZ9Q1Z12R20GYVI.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreText-9PR1CJP941GC22AGRX9WNUEUK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CFNetwork-5A2HVAHLNQVC41IAUD4KYP06P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/ImageIO-E768PFJQ010BV2B8VWNHU9A0B.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Foundation-AF59TA2JP2PVZV2CH70476I7R.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/dnssd-AKWHB9TYLWC89FCTV5OLI5T5S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMIDI-CSOQQ8JYAJFLL4IGLXZD35VUW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UIUtilities-ATNXJTMIDP0XAXA8YF3MCEA24.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Network-6T2FXNW8FCWUHOKT9IR8R6G4R.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_LocationEssentials-EVZDYIEM5KVN255VYNV5OXB3E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UserNotifications-2JZT2RBO0TOC3E5Y9U3HSPQ78.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/OSLog-7ANOKJMX75KPN1MY7XLNQF70K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/OpenGLES-4IV7E69V86N1VJQEN6XBGZZTP.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreTransferable-8PWLVM0ARPMJQRCTMCN3TFY2P.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Network-8SYVFI974NQHQGXJ1TGNVN09W.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/OpenGLES-AYHAFDTKG03HNWATSJLAKKB32.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Accessibility-2OR2NY8BYLLXWA6QN0EYFUO.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/OSLog-DWT2P4IIW9PUAYTMKOO3FM1E1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/FileProvider-5NFJL4D0NA509TXSE65DPD27X.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UserNotifications-9U8C2ZXHS4BJCP7ZXBH2W5S7.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/IOSurface-2JUA23XM4OD3Q4DUBTDVJB32N.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVRouting-49ZCZ2BVDES4JNX2YJ9FYANGH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UIUtilities-9FN0IP32MHR2N4HXTJZE35A8W.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreData-H1EY1OATZNHRRZDQK98PRV54.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/IOSurface-6HR81ALZ4TDMLHS4P4EKG2ENV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Metal-4S9M0QSSFZVEJI008E59IWQ7U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Metal-7JG2DGGAAIQQPZE90E5J9S5AB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Symbols-ESQQ60XC2O38XWFICG78SNE1N.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMIDI-BHJNU6PR4ZBXPHAO7QS7ZJK9Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVRouting-6BLLXUHW6RY03WFQFPLQ46LVY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreVideo-CFNV9KE539AAZG6DXQA109BPT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AudioToolbox-9RBXPN3LBA9MP301GEMEAJOI4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreVideo-523XISXVRIP1L742Q0R224WON.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreData-D8PZ2FEKXKSHJIY2OYYXG5WYZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Symbols-ATIIG7EHNTHOABTH7G4UF1SZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreImage-BOLP9QTFX5UVS1WP28N51474T.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/QuartzCore-3XXWC3AXORJ3OSVQM7YM6WKRK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMedia-B8H0GMYDUICRL78ODGP3IG9NN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/QuartzCore-1AQSHT0I311BQK2EQCANW059.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreImage-5P63LRWN2OBS1Q5OV81BU3LHI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AudioToolbox-BLDXFILV9DUNA2F4OV827WPJT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreLocation-CZIKK0D0UPK1M5ULHGMCDRQXF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftUICore-8QQ03PZJNHGMYIGF82GTFM1F2.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVFAudio-B1FWJ6HWP3IUBV7DQITUK0IK1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/DataDetection-1FU0AD9K24W9JGEILCK2Z5O4H.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UniformTypeIdentifiers-EEQA4ZMBYQ03P9ZZN7GHTIK8X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMotion-DD2Z2C1RGPV66HJXUVTPVU6G5.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftUICore-4DH36RO5L83YWCPTG6YJ3Z270.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/MediaToolbox-CKJVVLLP6WD0CPVWILO5A7CNE.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/_LocationEssentials-9JAW3YQK6H8ZXALFNSMP8X2MI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreTransferable-5BHU1FVQX679RU2D9ROVRMJSY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/Accessibility-4S2WO4FMRPDTSJRXAVYDGRD2M.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreLocation-CG55PALA02QB30WJ2UXOQ0SJ5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/FileProvider-B5L5EVLUTOPF98HRD2M3OTFGS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/DataDetection-C8G303LHXT8GIMIVBIT5Q1B4S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMedia-6II1JJ338Z1ZOG6DY9E3138YU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/CoreMotion-E49SB0KKAMBTH86RE7YO32TU8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UIKit-H4TV94UHT5PQQFT6FO07HQV.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UIKit-AL6KU50RIOJ5033NO5F6AWA63.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVFoundation-CL1DWWNJP2BLSSL6GUH6542T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/UniformTypeIdentifiers-BCF38YOUVU2MYRO14XJ5XNK8O.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVFAudio-87IXBT260551JG0GYOQKR4XON.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/MediaToolbox-9KU6QGXLVF9YCNQ5V43LPQ5CP.pcm
+
+LinkAssetCatalog /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Assets.xcassets (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-linkAssetCatalog --thinned /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app --plist-output /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/AppIcon76x76@2x~ipad.png (in target 'ShotLab' from project 'ShotLab')
+note: Emplaced /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Assets.car (in target 'ShotLab' from project 'ShotLab')
+note: Emplaced /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/AppIcon60x60@2x.png (in target 'ShotLab' from project 'ShotLab')
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/AVFoundation-BJMT2FECXYWN4Y544LMDQ1XLO.pcm
+
+ProcessInfoPlistFile /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Info.plist /Users/runner/work/opengolfapp/opengolfapp/shotlab/Info.plist (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-infoPlistUtility /Users/runner/work/opengolfapp/opengolfapp/shotlab/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/assetcatalog_generated_info.plist -o /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Info.plist
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftUI-824GX57KTPXQWDXGXCWOD6AJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/_temp/dd/ModuleCache.noindex/SwiftUI-TAV9QVVF2PASAC3C8HTAQV83.pcm
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ ShotLab (in target 'ShotLab' from project 'ShotLab')
+EmitSwiftModule normal x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 Compiling\ SetupView.swift,\ ShotLabApp.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/SetupView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/SetupView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 Compiling\ Demo.swift,\ Look.swift,\ Model.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Demo.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Look.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Model.swift (in target 'ShotLab' from project 'ShotLab')
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Demo.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Look.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Model.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 Compiling\ Store.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Store.swift /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Store.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ ShotLab (in target 'ShotLab' from project 'ShotLab')
+
+EmitSwiftModule normal arm64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for ShotLab (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriver\ Compilation\ Requirements ShotLab normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for ShotLab (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriver\ Compilation\ Requirements ShotLab normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+SwiftCompile normal arm64 Compiling\ Demo.swift,\ Look.swift,\ Model.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Demo.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Look.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Model.swift (in target 'ShotLab' from project 'ShotLab')
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Demo.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Look.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Model.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftMergeGeneratedHeaders /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/ShotLab-Swift.h /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-Swift.h /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-Swift.h (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-Swift.h -arch x86_64 /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-Swift.h -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/ShotLab-Swift.h
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Store.swift, GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.swiftmodule /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.swiftdoc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftdoc (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftdoc /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.abi.json /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.abi.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.abi.json /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/x86_64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftdoc (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftdoc /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.abi.json (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.abi.json /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftsourceinfo (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftsourceinfo /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo
+
+Copy /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftsourceinfo (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftsourceinfo /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftCompile normal arm64 Compiling\ Store.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Store.swift /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Store.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 Compiling\ SetupView.swift,\ ShotLabApp.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/SetupView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/SetupView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling SetupView.swift, ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal arm64 Compiling\ Recorder.swift,\ RecordingsView.swift,\ RecordingView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Recorder.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingsView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Recorder.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingsView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal arm64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Demo.swift, Look.swift, Model.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal x86_64 Compiling\ Recorder.swift,\ RecordingsView.swift,\ RecordingView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Recorder.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingsView.swift /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/Recorder.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingsView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/opengolfapp/opengolfapp/shotlab/ShotLab/RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling Store.swift, GeneratedAssetSymbols.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SetupView.swift, ShotLabApp.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Demo.swift, Look.swift, Model.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Recorder.swift, RecordingsView.swift, RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Recorder.swift, RecordingsView.swift, RecordingView.swift (in target 'ShotLab' from project 'ShotLab')
+
+SwiftDriver\ Compilation ShotLab normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-Swift-Compilation -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target x86_64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver\ Compilation ShotLab normal arm64 com.apple.xcode.tools.swift.compiler (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-Swift-Compilation -- /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name ShotLab -Onone -enforce-exclusivity\=checked @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /Users/runner/work/_temp/dd/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -c -j4 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/dd/SDKStatCaches.noindex/iphonesimulator26.2-23C53-f226656cc7df320ded6b3fc53332c9cf.sdkstatcache -output-file-map /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/_temp/dd/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/dd/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-generated-files.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-project-headers.hmap -Xcc -I/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-Swift.h -working-directory /Users/runner/work/opengolfapp/opengolfapp/shotlab -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab.debug.dylib normal x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.LinkFileList -install_name @rpath/ShotLab.debug.dylib -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.swiftmodule @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab.debug.dylib
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab.debug.dylib normal arm64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios26.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.LinkFileList -install_name @rpath/ShotLab.debug.dylib -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.swiftmodule @/Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-x86_64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    construct-stub-executor-link-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab.debug.dylib /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-x86_64.txt
+note: Using stub executor library with Swift entry point. (in target 'ShotLab' from project 'ShotLab')
+
+CreateUniversalBinary /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib normal arm64\ x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab.debug.dylib /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab.debug.dylib -output /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-arm64.txt (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    construct-stub-executor-link-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab.debug.dylib /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'ShotLab' from project 'ShotLab')
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab normal x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios26.0-simulator -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-x86_64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-x86_64.txt -Xlinker -filelist -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-x86_64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab
+
+Ld /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab normal arm64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios26.0-simulator -isysroot /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk -Os -L/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -F/Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab-ExecutorLinkFileList-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.app-Simulated.xcent.der /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab
+
+GenerateDSYMFile /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app.dSYM /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib -o /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app.dSYM
+
+CreateUniversalBinary /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab normal arm64\ x86_64 (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/Binary/ShotLab /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/Binary/ShotLab -output /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab
+
+GenerateDSYMFile /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app.dSYM /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil -q /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab -o /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app.dSYM
+
+CopySwiftLibs /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib --scan-folder /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Frameworks --scan-folder /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/PlugIns --scan-folder /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/SystemExtensions --scan-folder /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name ShotLab --sdk-root /Applications/Xcode_26.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.2.sdk --xcode-version 17C52 --platform-family iOS --deployment-target 26.0 --bundle-identifier com.jgaleach.shotlab --output /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app --target-triple arm64-apple-ios26.0-simulator --target-triple x86_64-apple-ios26.0-simulator --binary-file /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab --dependency-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab_dependency_info.dat --dependency-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftFileList --source-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftFileList --metadata-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/arm64/ShotLab.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/Objects-normal/x86_64/ShotLab.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2027-01-01 21:39:09.683 appintentsmetadataprocessor[3623:16497] Starting appintentsmetadataprocessor export
+2027-01-01 21:39:09.696 appintentsmetadataprocessor[3623:16497] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+AppIntentsSSUTraining (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /Applications/Xcode_26.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Info.plist --temp-dir-path /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ssu --bundle-id com.jgaleach.shotlab --product-path /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app --extracted-metadata-path /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/dd/Build/Intermediates.noindex/ShotLab.build/Debug-iphonesimulator/ShotLab.build/ShotLab.DependencyMetadataFileList --archive-ssu-assets
+2027-01-01 21:39:09.881 appintentsnltrainingprocessor[3630:16525] Parsing options for appintentsnltrainingprocessor
+2027-01-01 21:39:09.882 appintentsnltrainingprocessor[3630:16525] No AppShortcuts found - Skipping.
+
+CodeSign /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/ShotLab.debug.dylib
+
+CodeSign /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/__preview.dylib (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app/__preview.dylib
+
+CodeSign /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app
+
+RegisterExecutionPolicyException /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-RegisterExecutionPolicyException /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app
+
+Validate /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    builtin-validationUtility /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app (in target 'ShotLab' from project 'ShotLab')
+    cd /Users/runner/work/opengolfapp/opengolfapp/shotlab
+    /usr/bin/touch -c /Users/runner/work/_temp/dd/Build/Products/Debug-iphonesimulator/ShotLab.app
+
+** BUILD SUCCEEDED **
+
