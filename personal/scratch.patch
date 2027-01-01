@@ -46643,6 +46643,126 @@ index 00000000..3bc81ab7
 +    "modules": ["OgaGlassModule"]
 +  }
 +}
+diff --git a/apps/mobile/modules/oga-glass/ios/GlassParts.swift b/apps/mobile/modules/oga-glass/ios/GlassParts.swift
+new file mode 100644
+index 00000000..9bbad843
+--- /dev/null
++++ b/apps/mobile/modules/oga-glass/ios/GlassParts.swift
+@@ -0,0 +1,114 @@
++import UIKit
++
++// Apple's own controls in iOS 26's Liquid Glass. Plain UIKit, so they can be
++// tried in a simulator without the rest of the app.
++
++func glassReady() -> Bool {
++  #if compiler(>=6.2)
++  if #available(iOS 26.0, *) { return true }
++  #endif
++  return false
++}
++
++/// Glass to draw in or behind something. `press`: it gives under a finger.
++func setGlass(_ view: UIVisualEffectView, radius: CGFloat, press: Bool, tint: UIColor?) {
++  #if compiler(>=6.2)
++  if #available(iOS 26.0, *) {
++    let effect = UIGlassEffect(style: .regular)
++    effect.isInteractive = press
++    effect.tintColor = tint
++    view.effect = effect
++    let r = UICornerRadius(floatLiteral: Double(radius))
++    view.cornerConfiguration = .corners(topLeftRadius: r, topRightRadius: r, bottomLeftRadius: r, bottomRightRadius: r)
++  }
++  #endif
++}
++
++/// Apple's tab bar by itself: the highlight slides and stretches, and can be
++/// dragged from tab to tab. The app still does the moving between pages.
++final class OgaBar: UIView, UITabBarDelegate {
++  let bar = UITabBar()
++  var onPick: ((Int) -> Void)?
++  var selected = 0 { didSet { show() } }
++
++  override init(frame: CGRect) {
++    super.init(frame: frame)
++    bar.delegate = self
++    addSubview(bar)
++  }
++
++  required init?(coder: NSCoder) { fatalError("not used") }
++
++  func set(labels: [String], symbols: [String]) {
++    bar.items = zip(labels, symbols).enumerated().map { i, pair in
++      UITabBarItem(title: pair.0, image: UIImage(systemName: pair.1), tag: i)
++    }
++    show()
++  }
++
++  private func show() {
++    guard let items = bar.items, items.indices.contains(selected), bar.selectedItem !== items[selected] else { return }
++    bar.selectedItem = items[selected]
++  }
++
++  override func layoutSubviews() {
++    super.layoutSubviews()
++    bar.frame = bounds
++  }
++
++  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
++    let hit = super.hitTest(point, with: event)
++    return hit === self ? nil : hit
++  }
++
++  func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
++    onPick?(item.tag)
++  }
++}
++
++/// A button that grows into its list, as in Apple's apps.
++final class OgaMenu: UIView {
++  let button = UIButton(type: .system)
++  var onPick: ((Int) -> Void)?
++  var options: [String] = [] { didSet { dirty = true } }
++  var selected = 0 { didSet { dirty = true } }
++  var size: CGFloat = 15 { didSet { dirty = true } }
++  private var dirty = true
++
++  override init(frame: CGRect) {
++    super.init(frame: frame)
++    button.showsMenuAsPrimaryAction = true
++    button.preferredMenuElementOrder = .fixed
++    addSubview(button)
++  }
++
++  required init?(coder: NSCoder) { fatalError("not used") }
++
++  override func layoutSubviews() {
++    super.layoutSubviews()
++    button.frame = bounds
++  }
++
++  func refresh() {
++    guard dirty else { return }
++    dirty = false
++    var look = UIButton.Configuration.gray()
++    #if compiler(>=6.2)
++    if #available(iOS 26.0, *) { look = .glass() }
++    #endif
++    look.cornerStyle = .capsule
++    look.baseForegroundColor = .label
++    look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)
++    look.titleLineBreakMode = .byTruncatingTail
++    var words = AttributedString(options.indices.contains(selected) ? options[selected] : "")
++    words.font = UIFont.systemFont(ofSize: size, weight: .semibold)
++    look.attributedTitle = words
++    look.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.72, weight: .bold))
++    look.imagePlacement = .trailing
++    look.imagePadding = 6
++    button.configuration = look
++    button.menu = UIMenu(options: .singleSelection, children: options.enumerated().map { i, name in
++      UIAction(title: name, state: i == selected ? .on : .off) { [weak self] _ in self?.onPick?(i) }
++    })
++  }
++}
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec b/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec
 new file mode 100644
 index 00000000..9b831cdf
@@ -46665,19 +46785,12 @@ index 00000000..9b831cdf
 +end
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
 new file mode 100644
-index 00000000..f8fdce84
+index 00000000..7a652ef9
 --- /dev/null
 +++ b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,149 @@
 +import ExpoModulesCore
 +import UIKit
-+
-+private func glassReady() -> Bool {
-+  #if compiler(>=6.2)
-+  if #available(iOS 26.0, *) { return true }
-+  #endif
-+  return false
-+}
 +
 +public final class OgaGlassModule: Module {
 +  public func definition() -> ModuleDefinition {
@@ -46685,23 +46798,67 @@ index 00000000..f8fdce84
 +
 +    Constant("available") { glassReady() }
 +
++    // The glass itself, behind a control or holding one.
 +    View(OgaGlassView.self) {
 +      Prop("radius") { (view: OgaGlassView, radius: Double) in
 +        view.radius = CGFloat(radius)
++      }
++      Prop("press") { (view: OgaGlassView, press: Bool) in
++        view.press = press
++      }
++      Prop("tint") { (view: OgaGlassView, tint: UIColor?) in
++        view.tint = tint
++      }
++    }
++
++    View(OgaBarView.self) {
++      ViewName("Bar")
++      Events("onTab")
++      Prop("labels") { (view: OgaBarView, labels: [String]) in
++        view.labels = labels
++      }
++      Prop("symbols") { (view: OgaBarView, symbols: [String]) in
++        view.symbols = symbols
++      }
++      Prop("selected") { (view: OgaBarView, selected: Int) in
++        view.part.selected = selected
++      }
++      Prop("color") { (view: OgaBarView, color: UIColor?) in
++        view.part.bar.tintColor = color
++      }
++    }
++
++    View(OgaMenuView.self) {
++      ViewName("Menu")
++      Events("onPick")
++      Prop("options") { (view: OgaMenuView, options: [String]) in
++        view.part.options = options
++      }
++      Prop("selected") { (view: OgaMenuView, selected: Int) in
++        view.part.selected = selected
++      }
++      Prop("size") { (view: OgaMenuView, size: Double) in
++        view.part.size = CGFloat(size)
++      }
++      Prop("label") { (view: OgaMenuView, label: String) in
++        view.part.button.accessibilityLabel = label
++      }
++      OnViewDidUpdateProps { (view: OgaMenuView) in
++        view.part.refresh()
 +      }
 +    }
 +  }
 +}
 +
-+/// Apple's glass, drawn behind a control. It never takes a touch.
 +public final class OgaGlassView: ExpoView {
 +  private let glass = UIVisualEffectView()
 +  private var drawn = false
 +  var radius: CGFloat = 0 { didSet { if radius != oldValue { draw() } } }
++  var press = false { didSet { if press != oldValue { draw() } } }
++  var tint: UIColor? { didSet { if tint != oldValue { draw() } } }
 +
 +  public required init(appContext: AppContext? = nil) {
 +    super.init(appContext: appContext)
-+    isUserInteractionEnabled = false
 +    // The labels over it are always dark, so the glass stays light.
 +    overrideUserInterfaceStyle = .light
 +    glass.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -46728,15 +46885,57 @@ index 00000000..f8fdce84
 +  }
 +
 +  private func draw() {
-+    guard drawn, glassReady() else { return }
-+    #if compiler(>=6.2)
-+    if #available(iOS 26.0, *) {
-+      // No tint: white in the glass made it look like plain white.
-+      glass.effect = UIGlassEffect(style: .regular)
-+      let r = UICornerRadius(floatLiteral: Double(radius))
-+      glass.cornerConfiguration = .corners(topLeftRadius: r, topRightRadius: r, bottomLeftRadius: r, bottomRightRadius: r)
-+    }
-+    #endif
++    guard drawn else { return }
++    setGlass(glass, radius: radius, press: press, tint: tint)
++  }
++
++  // What the control shows goes inside the glass, so it moves with it.
++  public override func mountChildComponentView(_ childComponentView: UIView, index: Int) {
++    glass.contentView.insertSubview(childComponentView, at: index)
++  }
++
++  public override func unmountChildComponentView(_ childComponentView: UIView, index: Int) {
++    childComponentView.removeFromSuperview()
++  }
++}
++
++public final class OgaBarView: ExpoView {
++  let part = OgaBar()
++  let onTab = EventDispatcher()
++  var labels: [String] = [] { didSet { if labels != oldValue { build() } } }
++  var symbols: [String] = [] { didSet { if symbols != oldValue { build() } } }
++
++  public required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    overrideUserInterfaceStyle = .light
++    part.onPick = { [weak self] i in self?.onTab(["index": i]) }
++    addSubview(part)
++  }
++
++  private func build() {
++    if !labels.isEmpty && labels.count == symbols.count { part.set(labels: labels, symbols: symbols) }
++  }
++
++  override public func layoutSubviews() {
++    super.layoutSubviews()
++    part.frame = bounds
++  }
++}
++
++public final class OgaMenuView: ExpoView {
++  let part = OgaMenu()
++  let onPick = EventDispatcher()
++
++  public required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    overrideUserInterfaceStyle = .light
++    part.onPick = { [weak self] i in self?.onPick(["index": i]) }
++    addSubview(part)
++  }
++
++  override public func layoutSubviews() {
++    super.layoutSubviews()
++    part.frame = bounds
 +  }
 +}
 diff --git a/packages/core/src/__tests__/clubs.test.ts b/packages/core/src/__tests__/clubs.test.ts
