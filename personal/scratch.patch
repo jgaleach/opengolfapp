@@ -46772,10 +46772,10 @@ index 00000000..3bc81ab7
 +}
 diff --git a/apps/mobile/modules/oga-glass/ios/GlassParts.swift b/apps/mobile/modules/oga-glass/ios/GlassParts.swift
 new file mode 100644
-index 00000000..ba0ba1dc
+index 00000000..0a834f5b
 --- /dev/null
 +++ b/apps/mobile/modules/oga-glass/ios/GlassParts.swift
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,277 @@
 +import UIKit
 +
 +// Apple's own controls in iOS 26's Liquid Glass. Plain UIKit, so they can be
@@ -46851,6 +46851,13 @@ index 00000000..ba0ba1dc
 +  var options: [String] = [] { didSet { dirty = true } }
 +  var selected = 0 { didSet { dirty = true } }
 +  var size: CGFloat = 15 { didSet { dirty = true } }
++  /// An SF Symbol instead of the chosen words: a list of things to do. Those in
++  /// `marked` have a tick, those in `red` can't be undone.
++  var symbol = "" { didSet { dirty = true } }
++  var marked: [Int] = [] { didSet { dirty = true } }
++  var red: [Int] = [] { didSet { dirty = true } }
++  /// In a settings row: words and arrows with no glass of their own.
++  var plain = false { didSet { dirty = true } }
 +  private var dirty = true
 +
 +  override init(frame: CGRect) {
@@ -46870,25 +46877,181 @@ index 00000000..ba0ba1dc
 +  func refresh() {
 +    guard dirty else { return }
 +    dirty = false
-+    var look = UIButton.Configuration.gray()
++    var look = plain ? UIButton.Configuration.plain() : UIButton.Configuration.gray()
 +    #if compiler(>=6.2)
-+    if #available(iOS 26.0, *) { look = .glass() }
++    if #available(iOS 26.0, *), !plain { look = .glass() }
 +    #endif
 +    look.cornerStyle = .capsule
-+    look.baseForegroundColor = .label
-+    look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)
-+    look.titleLineBreakMode = .byTruncatingTail
-+    var words = AttributedString(options.indices.contains(selected) ? options[selected] : "")
-+    words.font = UIFont.systemFont(ofSize: size, weight: .semibold)
-+    look.attributedTitle = words
-+    look.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.72, weight: .bold))
-+    look.imagePlacement = .trailing
-+    look.imagePadding = 6
++    look.baseForegroundColor = plain ? .secondaryLabel : .label
++    if symbol.isEmpty {
++      look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: plain ? 0 : 12, bottom: 0, trailing: plain ? 0 : 12)
++      look.titleLineBreakMode = .byTruncatingTail
++      var words = AttributedString(options.indices.contains(selected) ? options[selected] : "")
++      words.font = UIFont.systemFont(ofSize: size, weight: plain ? .regular : .semibold)
++      look.attributedTitle = words
++      look.image = UIImage(systemName: plain ? "chevron.up.chevron.down" : "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.72, weight: plain ? .medium : .bold))
++      look.imagePlacement = .trailing
++      look.imagePadding = 6
++      button.contentHorizontalAlignment = plain ? .trailing : .center
++    } else {
++      look.contentInsets = .zero
++      look.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .semibold))
++    }
 +    button.configuration = look
-+    button.menu = UIMenu(options: .singleSelection, children: options.enumerated().map { i, name in
-+      UIAction(title: name, state: i == selected ? .on : .off) { [weak self] _ in self?.onPick?(i) }
++    let picking = symbol.isEmpty
++    button.menu = UIMenu(options: picking ? .singleSelection : [], children: options.enumerated().map { i, name in
++      let on = picking ? i == selected : marked.contains(i)
++      return UIAction(title: name, attributes: red.contains(i) ? .destructive : [], state: on ? .on : .off) { [weak self] _ in self?.onPick?(i) }
 +    })
 +  }
++}
++
++/// Apple's wheel, with its own run-on, clicks and catching mid-spin. One or
++/// more columns; a row can carry a second, lighter word at its right.
++final class OgaWheel: UIView, UIPickerViewDataSource, UIPickerViewDelegate, UIGestureRecognizerDelegate {
++  let picker = UIPickerView()
++  /// A column has come to rest on a new row.
++  var onPick: (([Int]) -> Void)?
++  /// Left alone after a pick, or the chosen row was tapped.
++  var onDone: (() -> Void)?
++  var columns: [[String]] = []
++  var notes: [String] = []
++  var selected: [Int] = []
++  var size: CGFloat = 24
++  /// Seconds left alone after a pick before `onDone`; 0 never.
++  var rest: Double = 0
++  private var drawn: [[String]] = []
++  private var drawnNotes: [String] = []
++  /// The rows last told, so an echo of them doesn't pull a moving wheel back.
++  private var told: [Int] = []
++  private var timer: Timer?
++
++  override init(frame: CGRect) {
++    super.init(frame: frame)
++    picker.dataSource = self
++    picker.delegate = self
++    addSubview(picker)
++    let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
++    tap.cancelsTouchesInView = false
++    tap.delegate = self
++    addGestureRecognizer(tap)
++  }
++
++  required init?(coder: NSCoder) { fatalError("not used") }
++  deinit { timer?.invalidate() }
++
++  override func layoutSubviews() {
++    super.layoutSubviews()
++    picker.frame = bounds
++  }
++
++  override func didMoveToWindow() {
++    super.didMoveToWindow()
++    if window == nil { timer?.invalidate() }
++  }
++
++  func refresh() {
++    let fresh = columns != drawn || notes != drawnNotes
++    if fresh {
++      drawn = columns
++      drawnNotes = notes
++      picker.reloadAllComponents()
++    }
++    guard fresh || selected != told else { return }
++    told = selected
++    for (c, row) in selected.enumerated() where c < drawn.count && drawn[c].indices.contains(row) && picker.selectedRow(inComponent: c) != row {
++      picker.selectRow(row, inComponent: c, animated: !fresh && window != nil)
++    }
++  }
++
++  // A finger down means it isn't finished with.
++  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
++    let hit = super.hitTest(point, with: event)
++    if hit != nil { timer?.invalidate() }
++    return hit
++  }
++
++  func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
++
++  @objc private func tapped(_ g: UITapGestureRecognizer) {
++    if rest > 0 && abs(g.location(in: self).y - bounds.midY) < rowHeight / 2 { onDone?() }
++  }
++
++  private var rowHeight: CGFloat { (size * 1.75).rounded() }
++
++  func numberOfComponents(in pickerView: UIPickerView) -> Int { drawn.count }
++  func pickerView(_ p: UIPickerView, numberOfRowsInComponent c: Int) -> Int { drawn[c].count }
++  func pickerView(_ p: UIPickerView, rowHeightForComponent c: Int) -> CGFloat { rowHeight }
++
++  func pickerView(_ p: UIPickerView, viewForRow row: Int, forComponent c: Int, reusing view: UIView?) -> UIView {
++    let note = c == 0 && notes.indices.contains(row) ? notes[row] : nil
++    let words = UILabel()
++    words.text = drawn[c][row]
++    words.font = .monospacedDigitSystemFont(ofSize: size, weight: .semibold)
++    words.textColor = .label
++    words.textAlignment = .center
++    guard let note else { return words }
++    words.textAlignment = .natural
++    words.adjustsFontSizeToFitWidth = true
++    words.minimumScaleFactor = 0.6
++    let far = UILabel()
++    far.text = note
++    far.font = .monospacedDigitSystemFont(ofSize: max(13, size * 0.6), weight: .regular)
++    far.textColor = .secondaryLabel
++    far.setContentCompressionResistancePriority(.required, for: .horizontal)
++    far.setContentHuggingPriority(.required, for: .horizontal)
++    let line = UIStackView(arrangedSubviews: [words, far])
++    line.spacing = 8
++    line.isLayoutMarginsRelativeArrangement = true
++    line.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
++    line.isAccessibilityElement = true
++    line.accessibilityLabel = note.isEmpty ? drawn[c][row] : "\(drawn[c][row]), \(note)"
++    return line
++  }
++
++  func pickerView(_ p: UIPickerView, didSelectRow row: Int, inComponent c: Int) {
++    told = drawn.indices.map { p.selectedRow(inComponent: $0) }
++    onPick?(told)
++    guard rest > 0 else { return }
++    timer?.invalidate()
++    timer = Timer.scheduledTimer(withTimeInterval: rest, repeats: false) { [weak self] _ in self?.onDone?() }
++  }
++}
++
++/// Apple's two-or-more-way switch: its thumb turns to glass as it slides.
++final class OgaSegments: UIView {
++  let control = UISegmentedControl()
++  var onPick: ((Int) -> Void)?
++  var options: [String] = []
++  var selected = -1
++  var size: CGFloat = 14
++  private var drawn: [String] = []
++
++  override init(frame: CGRect) {
++    super.init(frame: frame)
++    control.apportionsSegmentWidthsByContent = true
++    control.addTarget(self, action: #selector(moved), for: .valueChanged)
++    addSubview(control)
++  }
++
++  required init?(coder: NSCoder) { fatalError("not used") }
++
++  override func layoutSubviews() {
++    super.layoutSubviews()
++    control.frame = bounds
++  }
++
++  func refresh() {
++    control.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: UIColor.label], for: .normal)
++    if options != drawn {
++      drawn = options
++      control.removeAllSegments()
++      for (i, name) in options.enumerated() { control.insertSegment(withTitle: name, at: i, animated: false) }
++    }
++    if control.selectedSegmentIndex != selected { control.selectedSegmentIndex = options.indices.contains(selected) ? selected : UISegmentedControl.noSegment }
++  }
++
++  @objc private func moved() { onPick?(control.selectedSegmentIndex) }
 +}
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec b/apps/mobile/modules/oga-glass/ios/OgaGlass.podspec
 new file mode 100644
@@ -46912,10 +47075,10 @@ index 00000000..9b831cdf
 +end
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
 new file mode 100644
-index 00000000..7a652ef9
+index 00000000..217eaf34
 --- /dev/null
 +++ b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,237 @@
 +import ExpoModulesCore
 +import UIKit
 +
@@ -46970,7 +47133,59 @@ index 00000000..7a652ef9
 +      Prop("label") { (view: OgaMenuView, label: String) in
 +        view.part.button.accessibilityLabel = label
 +      }
++      Prop("symbol") { (view: OgaMenuView, symbol: String?) in
++        view.part.symbol = symbol ?? ""
++      }
++      Prop("marked") { (view: OgaMenuView, marked: [Int]?) in
++        view.part.marked = marked ?? []
++      }
++      Prop("red") { (view: OgaMenuView, red: [Int]?) in
++        view.part.red = red ?? []
++      }
++      Prop("plain") { (view: OgaMenuView, plain: Bool?) in
++        view.part.plain = plain ?? false
++      }
 +      OnViewDidUpdateProps { (view: OgaMenuView) in
++        view.part.refresh()
++      }
++    }
++
++    View(OgaWheelView.self) {
++      ViewName("Wheel")
++      Events("onPick", "onDone")
++      Prop("columns") { (view: OgaWheelView, columns: [[String]]) in
++        view.part.columns = columns
++      }
++      Prop("notes") { (view: OgaWheelView, notes: [String]?) in
++        view.part.notes = notes ?? []
++      }
++      Prop("selected") { (view: OgaWheelView, selected: [Int]) in
++        view.part.selected = selected
++      }
++      Prop("size") { (view: OgaWheelView, size: Double) in
++        view.part.size = CGFloat(size)
++      }
++      Prop("rest") { (view: OgaWheelView, rest: Double?) in
++        view.part.rest = rest ?? 0
++      }
++      OnViewDidUpdateProps { (view: OgaWheelView) in
++        view.part.refresh()
++      }
++    }
++
++    View(OgaSegmentsView.self) {
++      ViewName("Segments")
++      Events("onPick")
++      Prop("options") { (view: OgaSegmentsView, options: [String]) in
++        view.part.options = options
++      }
++      Prop("selected") { (view: OgaSegmentsView, selected: Int) in
++        view.part.selected = selected
++      }
++      Prop("size") { (view: OgaSegmentsView, size: Double) in
++        view.part.size = CGFloat(size)
++      }
++      OnViewDidUpdateProps { (view: OgaSegmentsView) in
 +        view.part.refresh()
 +      }
 +    }
@@ -47051,6 +47266,42 @@ index 00000000..7a652ef9
 +
 +public final class OgaMenuView: ExpoView {
 +  let part = OgaMenu()
++  let onPick = EventDispatcher()
++
++  public required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    overrideUserInterfaceStyle = .light
++    part.onPick = { [weak self] i in self?.onPick(["index": i]) }
++    addSubview(part)
++  }
++
++  override public func layoutSubviews() {
++    super.layoutSubviews()
++    part.frame = bounds
++  }
++}
++
++public final class OgaWheelView: ExpoView {
++  let part = OgaWheel()
++  let onPick = EventDispatcher()
++  let onDone = EventDispatcher()
++
++  public required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    overrideUserInterfaceStyle = .light
++    part.onPick = { [weak self] rows in self?.onPick(["rows": rows]) }
++    part.onDone = { [weak self] in self?.onDone([:]) }
++    addSubview(part)
++  }
++
++  override public func layoutSubviews() {
++    super.layoutSubviews()
++    part.frame = bounds
++  }
++}
++
++public final class OgaSegmentsView: ExpoView {
++  let part = OgaSegments()
 +  let onPick = EventDispatcher()
 +
 +  public required init(appContext: AppContext? = nil) {
