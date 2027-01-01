@@ -1,0 +1,122 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5A0000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShotLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A0000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = ShotLab; sourceTree = "<group>"; };
+		5A0000000000000000000003 = {isa = PBXGroup; children = (5A0000000000000000000002, 5A0000000000000000000004, ); sourceTree = "<group>"; };
+		5A0000000000000000000004 = {isa = PBXGroup; children = (5A0000000000000000000001, ); name = Products; sourceTree = "<group>"; };
+		5A0000000000000000000005 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		5A0000000000000000000006 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		5A0000000000000000000007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		5A0000000000000000000008 /* ShotLab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A0000000000000000000011;
+			buildPhases = (5A0000000000000000000005, 5A0000000000000000000006, 5A0000000000000000000007, );
+			buildRules = ( );
+			dependencies = ( );
+			fileSystemSynchronizedGroups = (5A0000000000000000000002, );
+			name = ShotLab;
+			productName = ShotLab;
+			productReference = 5A0000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		5A0000000000000000000009 = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2620; };
+			buildConfigurationList = 5A0000000000000000000010;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, );
+			mainGroup = 5A0000000000000000000003;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5A0000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (5A0000000000000000000008, );
+		};
+		5A0000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5A0000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		5A0000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Shot Lab";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Outside, each recording saves where you were. It stays on your phone until you share it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "The sound of the strike tells a putt from a practice stroke. It stays on your phone until you share it.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Your movement is what Shot Lab learns from. It stays on your phone until you share it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgaleach.shotlab;
+				PRODUCT_NAME = ShotLab;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5A0000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Shot Lab";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Outside, each recording saves where you were. It stays on your phone until you share it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "The sound of the strike tells a putt from a practice stroke. It stays on your phone until you share it.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Your movement is what Shot Lab learns from. It stays on your phone until you share it.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgaleach.shotlab;
+				PRODUCT_NAME = ShotLab;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5A0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (5A0000000000000000000012, 5A0000000000000000000013, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5A0000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (5A0000000000000000000014, 5A0000000000000000000015, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 5A0000000000000000000009;
+}
