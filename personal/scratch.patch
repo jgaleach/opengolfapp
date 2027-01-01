@@ -46665,20 +46665,16 @@ index 00000000..9b831cdf
 +end
 diff --git a/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
 new file mode 100644
-index 00000000..27812930
+index 00000000..f8fdce84
 --- /dev/null
 +++ b/apps/mobile/modules/oga-glass/ios/OgaGlassModule.swift
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,70 @@
 +import ExpoModulesCore
 +import UIKit
 +
-+/// Early iOS 26 betas lack the initialiser, so ask at run time.
 +private func glassReady() -> Bool {
 +  #if compiler(>=6.2)
-+  if #available(iOS 26.0, *) {
-+    guard let c = NSClassFromString("UIGlassEffect") as? NSObject.Type else { return false }
-+    return c.responds(to: Selector(("effectWithStyle:")))
-+  }
++  if #available(iOS 26.0, *) { return true }
 +  #endif
 +  return false
 +}
@@ -46700,7 +46696,7 @@ index 00000000..27812930
 +/// Apple's glass, drawn behind a control. It never takes a touch.
 +public final class OgaGlassView: ExpoView {
 +  private let glass = UIVisualEffectView()
-+  private var laidOut = false
++  private var drawn = false
 +  var radius: CGFloat = 0 { didSet { if radius != oldValue { draw() } } }
 +
 +  public required init(appContext: AppContext? = nil) {
@@ -46715,15 +46711,24 @@ index 00000000..27812930
 +  override public func layoutSubviews() {
 +    super.layoutSubviews()
 +    glass.frame = bounds
-+    // Set before the first layout, the effect sometimes never shows.
-+    if !laidOut {
-+      laidOut = true
-+      draw()
-+    }
++    drawOnce()
++  }
++
++  override public func didMoveToWindow() {
++    super.didMoveToWindow()
++    // A page that comes back gets its glass afresh.
++    if window == nil { drawn = false } else { drawOnce() }
++  }
++
++  /// Glass set before the view is on screen with a size sometimes never shows.
++  private func drawOnce() {
++    guard !drawn, window != nil, !bounds.isEmpty else { return }
++    drawn = true
++    draw()
 +  }
 +
 +  private func draw() {
-+    guard laidOut, glassReady() else { return }
++    guard drawn, glassReady() else { return }
 +    #if compiler(>=6.2)
 +    if #available(iOS 26.0, *) {
 +      // No tint: white in the glass made it look like plain white.
