@@ -20,7 +20,7 @@ enum Demo {
         recorder.start(setup, pocketFor: 6)
         while recorder.phase != .review { try? await Task.sleep(for: .seconds(0.5)) }
         note("review reached")
-        try? await Task.sleep(for: .seconds(12))
+        try? await Task.sleep(for: .seconds(75))
         recorder.recording?.goes[1].keep = false
         if let r = recorder.recording, let t = recorder.temp { do { try store.keep(r, from: t); recorder.clear(); note("kept") } catch { note("DEMO FAILED \(error)") } }
         do {
