@@ -98,6 +98,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         do { try startSound(dir) } catch {
             // Motion alone is still worth having, but say so.
             recording?.cutShort = "no sound"
+            Demo.note("no sound: \(error)")
             if !Demo.on {
                 stopSensors()
                 discard()
@@ -186,22 +187,28 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         // A go stopped as it began has nothing in it.
         if (recording?.goes.count ?? 0) > 1, let last = recording?.goes.last, last.end - last.start < 3 { recording?.goes.removeLast() }
         for g in recording?.goes ?? [] { traces[g.number] = meter.trace(from: g.start, to: g.end) }
+        Demo.note("pictures made")
         phase = .review
     }
 
     private func stopSensors() {
         timer?.invalidate(); timer = nil
         fake?.invalidate(); fake = nil
+        Demo.note("timers stopped")
         motion.stopDeviceMotionUpdates()
         altimeter.stopRelativeAltitudeUpdates()
         gps.stopUpdatingLocation()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
+        Demo.note("engine stopped")
+        engine?.inputNode.removeTap(onBus: 0)
+        Demo.note("tap removed")
         engine = nil
         meter.closeSound()
+        Demo.note("sound closed")
         queue.waitUntilAllOperationsAreFinished()
+        Demo.note("queue empty")
         motionFile?.close(); heightFile?.close(); gpsFile?.close()
         motionFile = nil; heightFile = nil; gpsFile = nil
         pocketed(false)
@@ -268,6 +275,7 @@ final class Recorder: NSObject, ObservableObject, CLLocationManagerDelegate {
         engine.prepare()
         try engine.start()
         self.engine = engine
+        Demo.note("listening, \(format)")
         let centre = NotificationCenter.default
         observers.append(centre.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] n in
             if n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { self?.finish("interrupted", spoken: nil) }

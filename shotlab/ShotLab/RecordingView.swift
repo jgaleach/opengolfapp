@@ -29,7 +29,7 @@ struct RecordingView: View {
                 Text(recorder.goes == 1 ? "Recording" : "\(n) of \(recorder.goes)").font(.system(size: 64, weight: .bold)).monospacedDigit()
                 TimelineView(.periodic(from: .now, by: 1)) { c in
                     let gone = max(0, Int(c.date.timeIntervalSince(recorder.goStartedAt)))
-                    Text(recorder.seconds > 0 ? "\(max(0, recorder.seconds - gone)) seconds to the next" : "\(gone) seconds").font(.title3).monospacedDigit().foregroundStyle(Look.dim)
+                    Text(recorder.seconds > 0 ? "\(n == recorder.goes ? "Finishes" : "Next") in \(max(0, recorder.seconds - gone))" : "\(gone / 60):\(String(format: "%02d", gone % 60))").font(.title3).monospacedDigit().foregroundStyle(Look.dim)
                 }
                 Text(recorder.recording?.kind.steps ?? "").font(.title3).multilineTextAlignment(.center).padding(.top, 12)
             default: EmptyView()
@@ -58,7 +58,10 @@ struct ReviewView: View {
                     ForEach(recorder.recording?.goes ?? []) { g in
                         VStack(alignment: .leading, spacing: 6) {
                             Toggle(isOn: keep(g)) {
-                                Text("\(g.number)").font(.headline) + Text("   \(Int((g.end - g.start).rounded())) seconds").font(.subheadline).foregroundStyle(Look.dim)
+                                HStack(spacing: 10) {
+                                    Text("\(g.number)").font(.headline)
+                                    Text("\(Int((g.end - g.start).rounded())) seconds").font(.subheadline).foregroundStyle(Look.dim)
+                                }
                             }
                             .tint(Look.green)
                             .accessibilityLabel("Keep number \(g.number)")

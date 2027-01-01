@@ -25,8 +25,8 @@ struct SetupView: View {
                         }
                     }
                     VStack(spacing: 0) {
-                        row("Goes") {
-                            Picker("Goes", selection: $setup.goes) { ForEach([1, 5, 10], id: \.self) { Text($0 == 1 ? "Just one" : "\($0) in a row").tag($0) } }
+                        row("How many") {
+                            Picker("How many", selection: $setup.goes) { ForEach([1, 5, 10], id: \.self) { Text($0 == 1 ? "Just one" : "\($0) in a row").tag($0) } }
                         }
                         if setup.goes > 1 {
                             Divider()
@@ -68,7 +68,7 @@ struct SetupView: View {
         HStack {
             Text(title)
             Spacer()
-            control().labelsHidden().tint(Look.dim)
+            control().labelsHidden().tint(Look.dim).fixedSize()
         }
         .frame(minHeight: 50)
     }
