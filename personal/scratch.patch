@@ -33104,10 +33104,10 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..7d1edf04 100644
+index 5f5b448c..347685ed 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
-@@ -1,64 +1,61 @@
+@@ -1,64 +1,62 @@
 -import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 +import { forwardRef, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
  import { haptic } from '../../lib/haptics'
@@ -33176,7 +33176,8 @@ index 5f5b448c..7d1edf04 100644
 +  shots: LatLng[]
 +  obs: boolean[] | undefined
 +  line: GeoJSON.Feature | null
-+  segments: { id: string; midpoint: LatLng; yards: number }[]
++  strokes: number[] | undefined
++  segments: { id: string; midpoint: LatLng; yards: number; extra: boolean }[]
 +  plates: PlateSide[]
 +}
 +
@@ -33202,7 +33203,7 @@ index 5f5b448c..7d1edf04 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +69,61 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +70,63 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -33234,6 +33235,8 @@ index 5f5b448c..7d1edf04 100644
    ball,
    previousShots,
    previousShotObs,
++  previousStrokes,
++  previousPenalties,
    phase = 'PLACE_BALL',
 -  aimCommitted = false,
 -  putting = false,
@@ -33286,7 +33289,7 @@ index 5f5b448c..7d1edf04 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,102 +132,56 @@ export function HoleMap({
+@@ -130,102 +135,56 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -33411,7 +33414,7 @@ index 5f5b448c..7d1edf04 100644
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,162 +208,19 @@ export function HoleMap({
+@@ -252,162 +211,19 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -33577,7 +33580,7 @@ index 5f5b448c..7d1edf04 100644
      if (ordered.length < 2) return null
      return {
        type: 'Feature' as const,
-@@ -417,7 +230,7 @@ export function HoleMap({
+@@ -417,7 +233,7 @@ export function HoleMap({
          coordinates: ordered.map(toCoord),
        },
      }
@@ -33586,7 +33589,29 @@ index 5f5b448c..7d1edf04 100644
  
    // Per-segment midpoint + distance for the small labels rendered along
    // the breadcrumb. Only segments between fully-resolved waypoint pairs
-@@ -448,7 +261,7 @@ export function HoleMap({
+@@ -426,7 +242,7 @@ export function HoleMap({
+   const previousShotSegments = useMemo(() => {
+     const pts: LatLng[] = [...(previousShots ?? [])]
+     if (ball) pts.push(ball)
+-    const out: { id: string; midpoint: LatLng; yards: number }[] = []
++    const out: HoleTrail['segments'] = []
+     for (let i = 0; i < pts.length - 1; i++) {
+       const a = pts[i]!
+       const b = pts[i + 1]!
+@@ -434,10 +250,11 @@ export function HoleMap({
+         id: `seg-${i}`,
+         midpoint: { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 },
+         yards: Math.round(distanceYards(a, b)),
++        extra: previousPenalties?.[i] === true,
+       })
+     }
+     return out
+-  }, [previousShots, ball?.lat, ball?.lng])
++  }, [previousShots, previousPenalties, ball?.lat, ball?.lng])
+ 
+   // The live crumbs' plates fan apart like the past round's (#1209), clear
+   // of the ball, the aim and the pin; re-solved each time the camera settles.
+@@ -448,7 +265,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -33595,7 +33620,7 @@ index 5f5b448c..7d1edf04 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +274,38 @@ export function HoleMap({
+@@ -461,7 +278,39 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -33609,6 +33634,7 @@ index 5f5b448c..7d1edf04 100644
 +    pin: effectivePin,
 +    shots: previousShots ?? NO_SHOTS,
 +    obs: previousShotObs,
++    strokes: previousStrokes,
 +    line: previousShotsLine,
 +    segments: previousShotSegments,
 +    plates: livePlates,
@@ -33635,7 +33661,7 @@ index 5f5b448c..7d1edf04 100644
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -503,45 +347,76 @@ export function HoleMap({
+@@ -503,45 +352,76 @@ export function HoleMap({
    // spot, not the finger's, so replay the finger's spot as a map tap. Consumed
    // once: a tap that swaps the selection fires both events.
    const lastTouchRef = useRef<[number, number] | null>(null)
@@ -33721,7 +33747,7 @@ index 5f5b448c..7d1edf04 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,68 +425,50 @@ export function HoleMap({
+@@ -550,68 +430,50 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -33817,7 +33843,7 @@ index 5f5b448c..7d1edf04 100644
  
            {/* Bearing intentionally not enabled — drives the magnetometer
                continuously, which costs ~2-4 %/hr over a 4-hour round, and
-@@ -621,7 +478,7 @@ export function HoleMap({
+@@ -621,7 +483,7 @@ export function HoleMap({
                pause the native GPS subscription — see HoleMapProps.showLocationPuck. */}
            {showLocationPuck && <PaperPuck />}
  
@@ -33826,7 +33852,7 @@ index 5f5b448c..7d1edf04 100644
  
            {pastCrumbs ? (
              <BreadcrumbLayers
-@@ -635,76 +492,61 @@ export function HoleMap({
+@@ -635,76 +497,61 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -33848,24 +33874,8 @@ index 5f5b448c..7d1edf04 100644
 -              plates={livePlates}
 -              belowLayerID={effectivePin ? BELOW : undefined}
 -            />
-+            trails.map((t) => (
-+              <BreadcrumbLayers
-+                key={`trail-${t.hole}`}
-+                idPrefix={`h${t.hole}-`}
-+                previousShots={t.shots}
-+                previousShotsLine={t.line}
-+                segments={closeUp?.most ? [] : t.segments}
-+                styleLoaded={styleLoaded}
-+                isPinMode={isPinMode}
-+                toDisplay={toDisplay}
-+                obs={t.obs}
-+                numbers={t.shots.map((_, i) => i + 1)}
-+                plates={t.plates}
-+                belowLayerID={trails.some((x) => x.pin) ? BELOW : undefined}
-+              />
-+            ))
-           )}
- 
+-          )}
+-
 -          {/* Mounted for the whole live hole so the map has it before a Mark; see MarkStamp. */}
 -          {markStamp && !pastCrumbs && (markStamp.hole === holeNumber || ball) && (
 -            <MarkStamp
@@ -33893,8 +33903,24 @@ index 5f5b448c..7d1edf04 100644
 -              live={overlayLive}
 -              dimArc={patternRing}
 -            />
--          )}
--
++            trails.map((t) => (
++              <BreadcrumbLayers
++                key={`trail-${t.hole}`}
++                idPrefix={`h${t.hole}-`}
++                previousShots={t.shots}
++                previousShotsLine={t.line}
++                segments={closeUp?.most ? [] : t.segments}
++                styleLoaded={styleLoaded}
++                isPinMode={isPinMode}
++                toDisplay={toDisplay}
++                obs={t.obs}
++                numbers={t.shots.map((_, i) => t.strokes?.[i] ?? i + 1)}
++                plates={t.plates}
++                belowLayerID={trails.some((x) => x.pin) ? BELOW : undefined}
++              />
++            ))
+           )}
+ 
 -          {styleLoaded && !isPinMode && showAim && ball && aim && pattern && (
 -            <DispersionLayers ball={ball} aim={aim} pattern={pattern} />
 +          {/* The putt's length, on the trail from ball to flag. */}
@@ -33939,7 +33965,7 @@ index 5f5b448c..7d1edf04 100644
                onSelected={tapThrough}
                onDeselected={tapThrough}
                onDragStart={() => haptic('grab')}
-@@ -714,84 +556,11 @@ export function HoleMap({
+@@ -714,84 +561,11 @@ export function HoleMap({
                  if (c) onPlacePin?.(c)
                }}
              >
@@ -34027,7 +34053,7 @@ index 5f5b448c..7d1edf04 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -801,8 +570,8 @@ export function HoleMap({
+@@ -801,8 +575,8 @@ export function HoleMap({
                // (refresh() didn't repaint it), so remount when it changes, as ballKey does.
                key={`ball-${ballKey}-${pastCrumbs?.selectedN ?? ''}`}
                id="ball"
@@ -34038,7 +34064,7 @@ index 5f5b448c..7d1edf04 100644
                onDragStart={() => {
                  if (ballDraggingRef) ballDraggingRef.current = true
                }}
-@@ -825,16 +594,16 @@ export function HoleMap({
+@@ -825,16 +599,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -34059,7 +34085,7 @@ index 5f5b448c..7d1edf04 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,37 +611,59 @@ export function HoleMap({
+@@ -842,37 +616,59 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -34129,7 +34155,7 @@ index 5f5b448c..7d1edf04 100644
    )
  }
  
-@@ -912,7 +703,7 @@ function PaperPuck() {
+@@ -912,7 +708,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -34139,7 +34165,7 @@ index 5f5b448c..7d1edf04 100644
      </>
    )
 diff --git a/apps/mobile/components/round/HoleMap.types.ts b/apps/mobile/components/round/HoleMap.types.ts
-index e8f548ee..2971edad 100644
+index e8f548ee..a228af5a 100644
 --- a/apps/mobile/components/round/HoleMap.types.ts
 +++ b/apps/mobile/components/round/HoleMap.types.ts
 @@ -1,7 +1,7 @@
@@ -34194,7 +34220,18 @@ index e8f548ee..2971edad 100644
    /**
     * Previously-logged shot start positions, in shot order. Rendered as
     * small amber waypoints with a line connecting consecutive points
-@@ -76,47 +55,18 @@ export interface HoleMapProps {
+@@ -58,6 +37,10 @@ export interface HoleMapProps {
+    * Undefined/short arrays are treated as "not OB" — see BreadcrumbLayers.
+    */
+   previousShotObs?: boolean[]
++  /** The stroke each one was, penalties before it counted. */
++  previousStrokes?: number[]
++  /** Those that took a penalty: their leg says +1. */
++  previousPenalties?: boolean[]
+   phase?: HoleMapPhase
+   /**
+    * Latest GPS position. Drives the recenter button (which
+@@ -76,47 +59,18 @@ export interface HoleMapProps {
     * The map itself stays mounted across the whole round — see #264.
     */
    holeNumber: number
@@ -34244,7 +34281,7 @@ index e8f548ee..2971edad 100644
    /**
     * Whether to mount the Mapbox LocationPuck. The puck owns its own
     * native GPS subscription that bypasses expo-location, and setting
-@@ -134,9 +84,6 @@ export interface HoleMapProps {
+@@ -134,9 +88,6 @@ export interface HoleMapProps {
     * reposition, but stray taps while reviewing don't move it (#593).
     */
    tapToPlaceBall?: boolean
@@ -34254,7 +34291,7 @@ index e8f548ee..2971edad 100644
    /**
     * When set, the camera flies here whenever the point changes — independent
     * of `center`/GPS/phase, so it can't be fought by the auto-center-on-GPS
-@@ -151,24 +98,21 @@ export interface HoleMapProps {
+@@ -151,24 +102,21 @@ export interface HoleMapProps {
    /** Frame the whole hole, first point at the bottom (past round: tee →
     *  pin). Re-frames when the points change (hole change). */
    fitHole?: [LatLng, LatLng] | null
@@ -34288,7 +34325,7 @@ index e8f548ee..2971edad 100644
    /** Fires on every camera frame (screen-space overlays re-project). */
    onCameraChanged?: () => void
    /** The map's first full load (style and visible tiles). */
-@@ -191,7 +135,7 @@ export type { PlateSide }
+@@ -191,7 +139,7 @@ export type { PlateSide }
  
  export interface PastCrumbs {
    /** Every placed shot start except the selected one (that's `ball`). */
@@ -34355,7 +34392,7 @@ index 00000000..9ab3cb18
 +  )
 +}
 diff --git a/apps/mobile/components/round/HoleReviewSheet.tsx b/apps/mobile/components/round/HoleReviewSheet.tsx
-index 6529bdcb..bc1328c0 100644
+index 6529bdcb..0e66003f 100644
 --- a/apps/mobile/components/round/HoleReviewSheet.tsx
 +++ b/apps/mobile/components/round/HoleReviewSheet.tsx
 @@ -1,80 +1,32 @@
@@ -34453,7 +34490,7 @@ index 6529bdcb..bc1328c0 100644
  
  export interface HoleReviewSheetProps {
    visible: boolean
-@@ -82,874 +34,184 @@ export interface HoleReviewSheetProps {
+@@ -82,874 +34,185 @@ export interface HoleReviewSheetProps {
    /** Saving the last hole ends the round, so the button says so. */
    isLastHole: boolean
    par: number
@@ -34566,7 +34603,7 @@ index 6529bdcb..bc1328c0 100644
 +  const [asked, setAsked] = useState(false)
 +  useEffect(() => {
 +    // Once asked for, the keys stay while the score is stepped.
-+    if (filled) setAsked(reviewScoreUnchecked(initialRows, holedOut) || scoreBelowShots(holeTally(initialRows).score, initialRows.length) || differs)
++    if (filled) setAsked(reviewScoreUnchecked(initialRows, holedOut) || scoreBelowShots(holeTally(initialRows).score, initialRows.length) || differs || holeTally(initialRows).penalties > 0)
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [filled])
    // A score that is unchecked or can't be saved is never named (#1897).
@@ -34687,10 +34724,11 @@ index 6529bdcb..bc1328c0 100644
 -      })
 -      return
 +  const line = (row: Row, i: number) => {
-+    const extra = row.shotResult === 'ob' ? 'Out of bounds' : row.penalty ? 'Penalty' : null
++    // The penalty stroke, beside how far the shot went; one played again went nowhere.
++    const plus = row.shotResult === 'ob' ? 'Played again, +1' : row.penalty ? '+1' : null
 +    if (isPuttEntry(row.lieType, row.club)) {
 +      const ft = reviewedPuttLengthFt(row)
-+      return { what: ft != null ? `Putt from ${units.toDisplayFt(ft)}` : 'Putt', how: row.puttMade ? 'Holed' : 'Missed' }
++      return { what: ft != null ? `Putt from ${units.toDisplayFt(ft)}` : 'Putt', how: row.puttMade ? 'Holed' : plus ? `Missed, ${plus}` : 'Missed' }
      }
 -    applyEdit(idx, prevRow, nextRow)
 -  }
@@ -34727,7 +34765,7 @@ index 6529bdcb..bc1328c0 100644
 -    // Penalty strokes, and its putt.
 -    setTally((t) => applyReviewRowDelete(t, row))
 +    const yards = reviewedShotYards(rows, i)
-+    return { what: row.club ? formatClubLabel({ club_type: row.club }).replace(/^(\d+)$/, '$1°') : 'No club', how: extra ?? (yards != null ? units.toDisplay(yards) : '') }
++    return { what: row.club ? formatClubLabel({ club_type: row.club }).replace(/^(\d+)$/, '$1°') : 'No club', how: row.shotResult === 'ob' ? plus! : [yards != null ? units.toDisplay(yards) : null, plus].filter(Boolean).join(' ') }
    }
  
    return (
@@ -34898,7 +34936,7 @@ index 6529bdcb..bc1328c0 100644
 +          mark={named > 0 ? <GolfMark toPar={named - par} seed={holeNumber} animate scale={1.05} /> : null}
 +          score={score}
 +          line={[`Hole ${holeNumber}, par ${par}`, `${putts} putt${putts === 1 ? '' : 's'}`, penalties > 0 ? `${penalties} penalt${penalties === 1 ? 'y' : 'ies'}` : null].filter(Boolean).join(', ')}
-+          rows={rows.map((row, i) => ({ key: row._shotId ?? String(row.shotNumber), ...line(row, i) }))}
++          rows={rows.map((row, i) => ({ key: row._shotId ?? String(row.shotNumber), n: i + 1 + holeTally(rows.slice(0, i)).penalties, ...line(row, i) }))}
 +          next={saving ? 'Saving…' : nextLabel ?? (isLastHole ? 'Finish round' : 'Next hole')}
 +          busy={saving}
 +          stuck={below || rows.length === 0}
@@ -35166,7 +35204,7 @@ index 6529bdcb..bc1328c0 100644
 -  const [deleteHeld, setDeleteHeld] = useState(false)
 -
 +/** The finished hole in brief. */
-+function ShortReview({ name, mark, score, line, rows, next, busy, stuck, bottom, onClose, onEdit, onScore, say, onNext }: { name: string; mark: JSX.Element | null; score: number; line: string; rows: { key: string; what: string; how: string }[]; next: string; busy: boolean; /** Not a score that can be saved. */ stuck: boolean; bottom: number; onClose: () => void; onEdit: (i?: number) => void; /** The score needs setting by hand. */ onScore?: (by: 1 | -1) => void; say?: string | null; onNext: () => void }) {
++function ShortReview({ name, mark, score, line, rows, next, busy, stuck, bottom, onClose, onEdit, onScore, say, onNext }: { name: string; mark: JSX.Element | null; score: number; line: string; rows: { key: string; /** The stroke it was. */ n: number; what: string; how: string }[]; next: string; busy: boolean; /** Not a score that can be saved. */ stuck: boolean; bottom: number; onClose: () => void; onEdit: (i?: number) => void; /** The score needs setting by hand. */ onScore?: (by: 1 | -1) => void; say?: string | null; onNext: () => void }) {
    return (
 -    <View style={{ paddingVertical: 12, borderBottomWidth: deleteHeld ? 1.5 : 1, borderColor: deleteHeld ? P.lineStrong : P.line }}>
 -      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 9 }}>
@@ -35427,8 +35465,8 @@ index 6529bdcb..bc1328c0 100644
 -        />
 +      <ScrollView style={{ marginTop: 12, maxHeight: 48 * 6.5 }} bounces={false}>
 +        {rows.map((r, i) => (
-+          <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`Shot ${i + 1}, ${r.what}, ${r.how}`} accessibilityHint="Edits the shots" onPress={() => onEdit(i)} style={({ pressed }) => ({ minHeight: 48, borderTopWidth: 1, borderColor: P.line, flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.5 : 1 })}>
-+            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { width: 28, fontSize: 17, color: P.inkDim }]}>{i + 1}</Text>
++          <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`Shot ${r.n}, ${r.what}, ${r.how}`} accessibilityHint="Edits the shots" onPress={() => onEdit(i)} style={({ pressed }) => ({ minHeight: 48, borderTopWidth: 1, borderColor: P.line, flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.5 : 1 })}>
++            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { width: 28, fontSize: 17, color: P.inkDim }]}>{r.n}</Text>
 +            <Text maxFontSizeMultiplier={FONT_CAP} numberOfLines={1} style={[TYPE.body, { flex: 1, fontSize: 17, color: P.ink }]}>{r.what}</Text>
 +            <Text maxFontSizeMultiplier={FONT_CAP} style={[TYPE.body, { fontSize: 17, color: P.inkDim, marginRight: 12 }]}>{r.how}</Text>
 +            <Chevron />
@@ -36590,10 +36628,10 @@ index 2db83900..69fee56d 100644
 -  )
 -}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..de6e351e 100644
+index 38ea6a7f..25e2e579 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,556 +1,723 @@
+@@ -1,556 +1,777 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -36610,12 +36648,12 @@ index 38ea6a7f..de6e351e 100644
 -  firstShotOrReplay,
    insertedShotStart,
 -  isTeeLineShot,
+-  liveStrokeNumber,
 +  likelyLie,
 +  isPuttShot,
 +  restOfHole,
 +  reviewScoreUnchecked,
 +  todayLocalDate,
-   liveStrokeNumber,
 +  ON_GREEN_YARDS,
 +  onThisHole,
    playedHoleShotIndex,
@@ -36717,7 +36755,7 @@ index 38ea6a7f..de6e351e 100644
 +import { PuttRings, PuttWords } from './PuttRings'
 +import { getAlongPutt, getPaceLines, setAlongPutt } from '../../lib/greenSettings'
 +import { PickedShot, usePickedShot } from './PickedShot'
-+import { PANEL_H, PuttsPanel, ShotPanel } from './ShotEntry'
++import { DropPanel, PANEL_H, PenaltyPanel, PuttsPanel, ShotPanel } from './ShotEntry'
 +import { confirmHoled, PuttEditor, ShotEditor } from './ShotEditor'
 +import { ShotWheels, WHEELS_H } from './ShotWheels'
 +import { TapHint } from './TapHint'
@@ -36725,6 +36763,8 @@ index 38ea6a7f..de6e351e 100644
  
 +// Keys over the map stand clear of the credits along its bottom edge.
 +const KEYS_BOTTOM = 36
++// Two shots this near (yards) were hit from the same spot.
++const SAME_SPOT = 3
 +// "My ball is here" needs a fix from the last half minute (#720).
 +const FRESH_FIX_MS = 30_000
 +const NONE: LatLng[] = []
@@ -36754,17 +36794,6 @@ index 38ea6a7f..de6e351e 100644
 +  /** A round already played, gone back to. The hole works as it does the first
 +   *  time; what's around it (its card, the way out) is the round page's. */
 +  review?: RoundReview
-+}
-+
-+export interface RoundReview {
-+  /** Whose strokes gained the shots show; null where the round has none. */
-+  who: SgBenchmark | null
-+  /** The holes with shots still to put in. */
-+  open: readonly number[]
-+  /** The shot to open on. */
-+  shotId: string | null
-+  onLeave: () => void
-+  onOpenCard: () => void
  }
  
 -// Resident live-round screen. Owns the MapView for the full round so
@@ -36780,6 +36809,17 @@ index 38ea6a7f..de6e351e 100644
 -  onRoundCompleted,
 -}: LiveRoundSessionProps) {
 -  const isPastMode = mode === 'past'
++export interface RoundReview {
++  /** Whose strokes gained the shots show; null where the round has none. */
++  who: SgBenchmark | null
++  /** The holes with shots still to put in. */
++  open: readonly number[]
++  /** The shot to open on. */
++  shotId: string | null
++  onLeave: () => void
++  onOpenCard: () => void
++}
++
 +// Entering a round's shots, while it's played or afterwards (#personal). One
 +// tap per shot: where it finished, which is where the next one starts. GPS
 +// shows the player on the map and can place a ball, only when asked.
@@ -37040,7 +37080,9 @@ index 38ea6a7f..de6e351e 100644
 +  // was filled in leads on to the next to fill in.
 +  const nextOpen = (review?.open.includes(holeNumber) && review.open.find((n) => n > holeNumber && !filled.includes(n))) || null
  
++  const openedWith = useRef<{ hole: number; score: number } | null>(null)
    const actions = useShotActions({
++    cardScore: () => (openedWith.current?.hole === holeNumber ? openedWith.current.score : 0),
      id: roundId,
      user,
      holeNumber,
@@ -37098,7 +37140,10 @@ index 38ea6a7f..de6e351e 100644
 +  const lastHoled = lastPutt && lastSaid?.putt_result === 'made'
 +  // Not holed yet: a putt missed with none after it, or strokes on the card that
 +  // no shot accounts for. It's carried on with, as when it was first played.
-+  const strokes = data.shots.length + data.shots.filter((s, i) => s.penalty || actions.shotObs[i]).length
++  const strokes = data.shots.length + actions.penalties.filter(Boolean).length
++  // The stroke each shot was, the penalties before it counted.
++  const strokeNo = (i: number) => i + 1 + actions.penalties.slice(0, i).filter(Boolean).length
++  const obs = actions.penalties.map((p) => p === 'again')
 +  const open = !!lastShot && !lastHoled && ((lastPutt && !!lastSaid?.putt_result) || (data.currentHoleScore?.score ?? 0) > strokes)
 +  const settled = (finished || !!review) && !open && carryOn !== holeNumber && entering !== holeNumber
 +  const editMode = data.shots.length > 0 && (settled || editHole === holeNumber)
@@ -37116,10 +37161,7 @@ index 38ea6a7f..de6e351e 100644
 +  latest.current = actions
 +  const [paceLines, setPaceLines] = useState(false)
 +  const [alongPutt, setAlong] = useState(true)
-   useEffect(() => {
--    if (holePar == null) return
--    setOverlayMode(teeShot ? 'tee' : 'appr')
--  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
++  useEffect(() => {
 +    void getPaceLines().then(setPaceLines)
 +    void getAlongPutt().then(setAlong)
 +  }, [])
@@ -37143,13 +37185,17 @@ index 38ea6a7f..de6e351e 100644
 +    setCarryOn(null)
 +    setEntering(null)
 +    setLastChange(null)
++    setTrouble(null)
 +  }, [holeNumber])
 +  useEffect(() => {
 +    setPickedShotIdx((i) => (i == null ? null : Math.min(i, Math.max(0, data.shots.length - 1))))
 +  }, [data.shots.length])
 +  // Opened on a shot tapped elsewhere: that one, even on a hole not finished.
 +  const wanted = useRef(review?.shotId ?? null)
-+  useEffect(() => {
+   useEffect(() => {
+-    if (holePar == null) return
+-    setOverlayMode(teeShot ? 'tee' : 'appr')
+-  }, [holeNumber, teeShot, holePar, editMode, activeShotIdx])
 +    const i = wanted.current ? data.shots.findIndex((s) => s.id === wanted.current) : -1
 +    if (i < 0) return
 +    wanted.current = null
@@ -37199,13 +37245,16 @@ index 38ea6a7f..de6e351e 100644
 -    editMode, selected: activeShot?.captured, puttingLive: onGreenLive,
 +  // The shot being entered: one with no row yet (the tee shot, a replay after
 +  // OB), else the hole's last saved one.
-+  const saved = state.ball ? null : data.shots[data.shots.length - 1] ?? null
-+  const spot = state.ball ?? saved?.start ?? null
++  // A shot to be played again is waited for even after the app was closed.
++  const again = !editMode && actions.penalties[data.shots.length - 1] === 'again' ? data.shots[data.shots.length - 1]!.start : null
++  const waiting = state.ball ?? again
++  const saved = waiting ? null : data.shots[data.shots.length - 1] ?? null
++  const spot = waiting ?? saved?.start ?? null
 +  const first = data.shots.length - (saved ? 1 : 0) === 0
 +  const toPinYards = spot && pin ? distanceYards(spot, pin) : null
 +  const said = saved ? { club: saved.captured.club, lie: saved.captured.lie_type as LieType | null, ...actions.details[saved.id] } : draft
 +  // Played again after OB: from the same spot, so the same lie.
-+  const replayed = state.ball ? data.shots[data.shots.length - 1] : undefined
++  const replayed = waiting ? data.shots[data.shots.length - 1] : undefined
 +  const lie: LieType = said.lie ?? (replayed ? (replayed.captured.lie_type as LieType | null) ?? likelyLie(data.shots.length === 1, toPinYards) : likelyLie(first, toPinYards))
 +  const { byClub } = useClubDistances(user?.id)
 +  const { bag } = useUserBag({ seedIfEmpty: true })
@@ -37219,11 +37268,7 @@ index 38ea6a7f..de6e351e 100644
 +  const club = said.club ?? guess
 +  // Which of the hole's shots is being entered, counting from 0.
 +  const shotAt = data.shots.length - (saved ? 1 : 0)
-+  const shotKey = `${holeNumber}:${shotAt}`
-+  // Shots that took a penalty drop, saved with the hole.
-+  const [penalties, setPenalties] = useState<string[]>([])
-+  const penaltyAt = data.shots.map((s, i) => s.penalty === true || penalties.includes(`${holeNumber}:${i}`))
-+  const unsaved: UnsavedShot | null = state.ball ? { at: state.ball, club, lie } : null
++  const unsaved: UnsavedShot | null = waiting ? { at: waiting, club, lie } : null
 +  // A spot tapped on the green is the first putt, not a shot to the green.
 +  const onGreenSpot = !!saved && lie === 'green'
 +  // Looking back at a hole already in shows all of it, not its green.
@@ -37301,6 +37346,10 @@ index 38ea6a7f..de6e351e 100644
 +  const onMapSpot = async (at: LatLng, by: 'tap' | 'drag') => {
 +    if (editMode) return handleEditModeMove(at, by)
 +    if (actions.saving) return false
++    if (trouble) {
++      if (trouble.step === 'drop' && by === 'tap') void penalise('drop', at)
++      return false
++    }
 +    // No tee on the map: the first tap says where the hole started.
 +    if (!spot) {
 +      state.dispatchBall({ type: 'placed', at, by })
@@ -37328,6 +37377,7 @@ index 38ea6a7f..de6e351e 100644
 +      Alert.alert('No GPS yet', 'Waiting for your position. Try again in a moment, or tap the map.')
 +      return
 +    }
++    if (trouble?.step === 'drop') return void penalise('drop', here, 'gps')
 +    if (spot && distanceYards(here, spot) < 10) {
 +      if (!saved) state.dispatchBall({ type: 'placed', at: here, by: 'drag' })
 +      else Alert.alert('You’re still at that shot', 'Walk to your ball first, or tap the map where it finished.')
@@ -37339,18 +37389,46 @@ index 38ea6a7f..de6e351e 100644
 +  }
 +  const undo = () => {
 +    haptic('toggleOff')
-+    // A replay waiting after OB: undo the OB itself.
-+    if (state.ball && data.shots.length > 0) void actions.markLastShotOb()
-+    else if (saved && data.shots.length > 1) void actions.deleteShot(saved.id)
++    void actions.undoSpot()
 +  }
-+  const outOfBounds = async () => {
+ 
+-  // Near the pin GPS is off by the whole putt: the player taps the ball instead
+-  // (owner, 2026-11-28). Same radius that makes a Mark a putt.
+-  const markPin = data.roundPin ?? data.storedPin ?? null
+-  const tapToMark = !isPastMode && tapToMarkNearPin({
+-    shotsThisHole: totalShotsThisHole, ballSource: finalState.ballSource, ball: finalState.ball, pin: markPin,
+-  })
+-  // Arriving there, close in on the player once per shot, as the GPS key does;
+-  // a later pinch stays the player's. Keyed so GPS jitter across the 30 yd
+-  // line doesn't recentre again.
+-  const tapRecentredRef = useRef<string | null>(null)
++  // A shot that found trouble. Every relief there is for one stroke ends in one
++  // of two ways: played again from the same spot (stroke and distance, allowed
++  // at any time and all there is for a ball lost or out of bounds), or dropped.
++  const [trouble, setTrouble] = useState<{ step: 'ask' | 'drop'; lying: boolean } | null>(null)
++  const before = shotAt > 0 ? data.shots[shotAt - 1] : undefined
++  // The ball itself can be what's in trouble, where it has been put down already:
++  // then the shot before takes the stroke, and nothing was hit from there.
++  const canLie = !!saved && !!before && !actions.penalties[shotAt - 1]
++  const penalise = async (how: 'again' | 'drop', at?: LatLng, source: 'tap' | 'gps' = 'tap') => {
++    if (actions.saving || !spot) return
 +    haptic('penalty')
++    const lying = trouble?.lying && saved && before
++    setTrouble(null)
 +    setEntering(holeNumber)
++    if (lying) {
++      const d = actions.details[before.id]
++      const to = how === 'again' ? before.start : at!
++      const from = (d?.lie ?? before.captured.lie_type) as LieType | null
++      // One stroke keeps a ball unplayable in a bunker in the bunker (Rule 19.3a).
++      const dropped = isGreen(to) ? 'green' : lie === 'sand' ? 'sand' : 'rough'
++      await actions.relieve(before.id, saved.id, to, source, how === 'again' ? from ?? likelyLie(shotAt === 1, pin ? distanceYards(to, pin) : null) : dropped, how)
++      return
++    }
 +    await keepGuess()
-+    if (unsaved) {
-+      void actions.saveUnsavedOb(unsaved)
-+      setDraft({})
-+    } else void actions.markLastShotOb()
++    const current = unsaved ?? saved!.id
++    const ok = how === 'again' ? await actions.playAgain(current) : await actions.dropAt(at!, source, isGreen(at!) ? 'green' : 'rough', current)
++    if (ok) setDraft({})
 +  }
 +  const holeOut = async () => {
 +    setEntering(holeNumber)
@@ -37369,17 +37447,7 @@ index 38ea6a7f..de6e351e 100644
 +    setPuttsOpen(false)
 +    setDraft({})
 +  }
- 
--  // Near the pin GPS is off by the whole putt: the player taps the ball instead
--  // (owner, 2026-11-28). Same radius that makes a Mark a putt.
--  const markPin = data.roundPin ?? data.storedPin ?? null
--  const tapToMark = !isPastMode && tapToMarkNearPin({
--    shotsThisHole: totalShotsThisHole, ballSource: finalState.ballSource, ball: finalState.ball, pin: markPin,
--  })
--  // Arriving there, close in on the player once per shot, as the GPS key does;
--  // a later pinch stays the player's. Keyed so GPS jitter across the 30 yd
--  // line doesn't recentre again.
--  const tapRecentredRef = useRef<string | null>(null)
++
 +  // A miss that stops inside 2 ft: the next one is counted in, after a moment
 +  // to see it and put it right. Only where the ball was tapped, never a typed length.
 +  const tapIn = tapIns && putting && putts.missed.length > 0 && putts.current != null && putts.current.ft == null && putts.ft != null && putts.ft <= TAP_IN_FT && !actions.saving
@@ -37456,6 +37524,35 @@ index 38ea6a7f..de6e351e 100644
 -  // Manual ball placement: the player's spot holds until the shot is saved
 -  // (liveBall). The map drag/tap goes through here.
 -  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
++  // A penalty on a shot already in. One played again needs the shot that replaced
++  // it, from the same spot: put in after it where there is none.
++  const changePenalty = async (to: 'again' | 'drop') => {
++    if (!activeShot || activeShotIdx == null || adding) return
++    const id = activeShot.id
++    const was = actions.penalties[activeShotIdx] ?? null
++    const next = was === to ? null : to
++    // Worked out from here: each write lands before the last one has been drawn.
++    const score = data.currentHoleScore?.score ?? 0
++    const after = data.shots[activeShotIdx + 1]
++    haptic(next ? 'penalty' : 'toggleOff')
++    setAdding(true)
++    let extra: string | false = false
++    if (next === 'again' && after && distanceYards(activeShot.start, after.start) > SAME_SPOT) {
++      extra = await actions.insertShot(id, activeShot.start)
++      if (!extra) return setAdding(false)
++      await actions.setShotDetail(extra, { club: activeDetail?.club ?? null, lie: activeDetail?.lie ?? null, ...(activePutt && { putt_distance_ft: activeDetail?.putt_distance_ft ?? null, distance_to_target: null, ...missed(activeShot.start, after.start) }) })
++    }
++    if (await latest.current.setPenalty(id, next, settled ? score + (next ? 1 : 0) - (was ? 1 : 0) + (extra ? 1 : 0) : 'count')) {
++      setLastChange(() => async () => {
++        if (extra && !(await latest.current.deleteShot(extra))) return
++        await latest.current.setPenalty(id, was, settled ? score : 'count')
++      })
++    }
++    setAdding(false)
++  }
+ 
+-  // The green view (#1381): the mini green key, the view, and its map layers.
+-  const green = useGreenView({
 +  const center = useMemo(() => data.tee ?? data.courseCenter ?? spot ?? FALLBACK_CENTER, [data.tee?.lat, data.tee?.lng, data.courseCenter?.lat, data.courseCenter?.lng])
 +  // From the tee the whole hole is in view; after that, the ball and what's left.
 +  const holeTee = data.resolvedHole?.teeLat != null && data.resolvedHole.teeLng != null ? { lat: data.resolvedHole.teeLat, lng: data.resolvedHole.teeLng } : data.tee
@@ -37468,9 +37565,7 @@ index 38ea6a7f..de6e351e 100644
 +    // Framed as the shot begins: dragging its ball leaves the view alone.
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [holeNumber, fitShot, holeTee?.lat, holeTee?.lng, data.storedPin?.lat, data.storedPin?.lng])
- 
--  // The green view (#1381): the mini green key, the view, and its map layers.
--  const green = useGreenView({
++
 +
 +  const [mapHeading, setMapHeading] = useState(0)
 +  const [windBox, setWindBox] = useState<ScreenBox | null>(null)
@@ -37563,12 +37658,12 @@ index 38ea6a7f..de6e351e 100644
 +        shot_number: i + 1,
 +        start_lat: s.start.lat,
 +        start_lng: s.start.lng,
-+        ob: actions.shotObs[i] === true,
-+        penalty: s.penalty === true,
++        ob: actions.penalties[i] === 'again',
++        penalty: actions.penalties[i] === 'drop',
 +      } as unknown as ShotRow
 +    })
 +    return new Map(holeShotValues(data.currentHole, hs, rows, review.who).shots.flatMap((s) => (s.sg == null ? [] : [[s.id, s.sg] as const])))
-+  }, [review?.who, data.currentHoleScore, data.currentHole, data.shots, actions.details, actions.shotObs, pin, open])
++  }, [review?.who, data.currentHoleScore, data.currentHole, data.shots, actions.details, actions.penalties, pin, open])
 +  // Every shot numbered and tappable, as on a finished round's map.
 +  const editCrumbs = useMemo<PastCrumbs | undefined>(() => {
 +    if (!editMode || activeShotIdx == null) return undefined
@@ -37578,17 +37673,17 @@ index 38ea6a7f..de6e351e 100644
 +    return {
 +      crumbs: others.map(({ x, i }) => {
 +        const club = actions.details[x.id]?.club ?? x.captured.club
-+        return { at: x.start, n: i + 1, ob: actions.shotObs[i] === true, club: club && !isPuttShot(actions.details[x.id]?.lie ?? x.captured.lie_type) ? shortClubLabel({ club_type: club }) : null, sg: sgOf.get(x.id) ?? null, plate: picked.plates[others.findIndex((o) => o.i === i)] }
++        return { at: x.start, n: strokeNo(i), ob: actions.penalties[i] === 'again', club: club && !isPuttShot(actions.details[x.id]?.lie ?? x.captured.lie_type) ? shortClubLabel({ club_type: club }) : null, sg: sgOf.get(x.id) ?? null, plate: picked.plates[others.findIndex((o) => o.i === i)] }
 +      }),
 +      path: [...data.shots.map((x) => x.start), ...(pin ? [pin] : [])],
 +      segment: on && to ? [on.start, to] : null,
-+      selectedN: activeShotIdx + 1,
++      selectedN: strokeNo(activeShotIdx),
 +      onSelect: (i) => {
 +        haptic('tick')
 +        setPickedShotIdx(others[i]?.i ?? 0)
 +      },
 +    }
-+  }, [editMode, activeShotIdx, data.shots, pin, actions.details, actions.shotObs, sgOf, picked.plates])
++  }, [editMode, activeShotIdx, data.shots, pin, actions.details, actions.penalties, sgOf, picked.plates])
 +  const puttLabel = putts.ft != null ? toDisplayFt(putts.ft) : null
 +  const lastMiss = putts.last && putts.current && pin ? missWords(missOf(putts.last.at, putts.current.at, pin)) : null
  
@@ -37596,9 +37691,7 @@ index 38ea6a7f..de6e351e 100644
 -  // tips cover the dock, and gone 3 s after it shows whatever the aim does.
 -  const aimHintShown = finalState.aimHintVisible && coach.steps == null
 -  const { setAimHintVisible } = finalState
-+  const reviewed = useSummaryRows(state.roundState, data, actions.shotObs, actions.details)
-+  const taken = penaltyAt.join()
-+  const summaryRows = useMemo(() => reviewed.map((row, i) => (penaltyAt[i] ? { ...row, penalty: true } : row)), [reviewed, taken])
++  const summaryRows = useSummaryRows(state.roundState, data, actions.penalties, actions.details)
 +  // A hole putted out with nothing odd about it skips the check: saved, and on
 +  // to the next tee with a note of it. The last hole keeps it, as it ends the round.
 +  const [quick, setQuick] = useState(false)
@@ -37606,7 +37699,6 @@ index 38ea6a7f..de6e351e 100644
 +  const tally = holeTally(summaryRows)
 +  // A card filled in before its shots, that they don't add up to, is asked about.
 +  // As it was when the hole was opened: an OB marked since has moved it.
-+  const openedWith = useRef<{ hole: number; score: number } | null>(null)
 +  if (data.shotsLoaded && data.currentHoleScore && openedWith.current?.hole !== holeNumber) {
 +    const s = data.currentHoleScore.score ?? 0
 +    // One more than the shots there is a hole left half in, not a score from a card.
@@ -37689,6 +37781,7 @@ index 38ea6a7f..de6e351e 100644
 +      if (idle.black) idle.wake()
 +      else if (data.loading || data.error || !data.currentHoleScore || reviewOpen) return false
 +      else if (green.view) green.close()
++      else if (trouble) setTrouble(null)
        else if (pinPlacementOpen) setPinPlacementOpen(false)
 -      else if (editingUnsaved && finalState.roundState === 'PLACE_BALL') finalState.setRoundState('SUMMARY')
 -      else if (finalState.roundState !== 'SET_AIM') setActiveDialog('leave')
@@ -37760,11 +37853,11 @@ index 38ea6a7f..de6e351e 100644
 -    setEditHole(holeNumber)
 -    actions.editHoleOnMap()
 -  }
-+  }, [pinPlacementOpen, data, reviewOpen, idle.black, green.view]))
++  }, [pinPlacementOpen, data, reviewOpen, idle.black, green.view, trouble]))
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +734,321 @@ export default function LiveRoundSession({
+@@ -567,319 +788,347 @@ export default function LiveRoundSession({
      )
    }
  
@@ -37773,6 +37866,7 @@ index 38ea6a7f..de6e351e 100644
 +  // (the ball on the map is then the putt's own spot).
 +  const trail = editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting && spot ? [...(onGreenSpot ? shotStarts.slice(0, data.shots.length - played.length) : [...beforeSpot, spot]), ...putts.missed.map((m) => m.at)] : beforeSpot
 +  const score = data.currentHoleScore.score
++  const wheelsAway = putting || trouble != null
    return (
 -    <CoachProvider>
      <View style={{ flex: 1, backgroundColor: P.chrome }} {...bothTouchProps(idle.touchProps, keysIdle.touchProps)}>
@@ -37943,8 +38037,10 @@ index 38ea6a7f..de6e351e 100644
 +            } }] : []),
 +            ...(spot && pin && !putting && !editMode && !reviewOpen ? [
 +              { label: 'Holed it from here', onPress: () => void holeOut() },
-+              // A drop: the stroke is this shot's, and the map takes where it was dropped.
-+              { label: 'Penalty stroke', on: saved?.penalty === true || penalties.includes(shotKey), onPress: () => (saved?.penalty ? void actions.setShotFlag(saved.id, 'penalty', false) : setPenalties((p) => (p.includes(shotKey) ? p.filter((k) => k !== shotKey) : [...p, shotKey]))) },
++            ] : []),
++            // One that leaves the ball where it is, as for moving it: the shot before carries it.
++            ...(!editMode && !reviewOpen && !trouble && saved && before && actions.penalties[shotAt - 1] !== 'again' ? [
++              { label: 'Add a penalty stroke', on: actions.penalties[shotAt - 1] === 'drop', onPress: () => void actions.setPenalty(before.id, actions.penalties[shotAt - 1] ? null : 'drop', 'count') },
 +            ] : []),
 +            ...(!editMode && !reviewOpen && data.shots.length > (saved && !putting ? 1 : 0) ? [{ label: 'Change an earlier shot', onPress: () => {
 +              setPickedShotIdx(Math.max(0, data.shots.length - 2))
@@ -38022,7 +38118,9 @@ index 38ea6a7f..de6e351e 100644
 +                previousShots={editMode ? NONE : trail}
 +                pastCrumbs={editCrumbs}
 +                trailToPin={editMode ? activeShotIdx == null || activeShotIdx === data.shots.length - 1 : putting && (putts.current != null || missReach != null)}
-+                previousShotObs={actions.shotObs.slice(0, trail.length)}
++                previousShotObs={obs.slice(0, trail.length)}
++                previousStrokes={trail.map((_, i) => strokeNo(i))}
++                previousPenalties={actions.penalties.slice(0, trail.length).map(Boolean)}
 +                gpsPosition={onCourse ? state.gpsPosition : null}
 +                courseCenter={data.courseCenter}
 +                holeNumber={holeNumber}
@@ -38071,7 +38169,8 @@ index 38ea6a7f..de6e351e 100644
 +                  on={picked}
 +                  crumbs={editCrumbs?.crumbs ?? NO_CRUMBS}
 +                  at={activeShot.start}
-+                  n={activeShotIdx + 1}
++                  to={strokeNo(activeShotIdx + 1)}
++                  extra={!!actions.penalties[activeShotIdx]}
 +                  next={data.shots[activeShotIdx + 1]?.start ?? null}
 +                  prev={data.shots[activeShotIdx - 1]?.start ?? null}
 +                  pin={pin}
@@ -38101,7 +38200,8 @@ index 38ea6a7f..de6e351e 100644
 +                  </Key>
 +                </View>
 +              )}
-+              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} />}
++              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && !trouble && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} />}
++              {trouble?.step === 'drop' && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} text="Tap where you dropped" also="No nearer the hole" />}
 +              {/* In on the green, the same question: where on it. */}
 +              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} also={missReach == null ? 'Drag anywhere to move the pin' : undefined} />}
 +              {!reviewOpen && (
@@ -38134,7 +38234,7 @@ index 38ea6a7f..de6e351e 100644
 +                  <ShotEditor
 +                    pos={activeShotIdx}
 +                    count={data.shots.length}
-+                    title={`Shot ${activeShotIdx + 1} of ${data.shots.length}`}
++                    title={`Shot ${strokeNo(activeShotIdx)} of ${strokes}`}
 +                    toGo={pin && !activePutt ? toDisplay(Math.round(distanceYards(activeShot.start, pin))) : null}
 +                    sg={sgOf.get(activeShot.id) ?? null}
 +                    onUndo={lastChange && (() => {
@@ -38151,8 +38251,10 @@ index 38ea6a7f..de6e351e 100644
 +                      activePutt
 +                        ? { label: 'It wasn’t a putt', onPress: () => change(activeShot.id, { ...NOT_A_PUTT, club: guessClub({ clubs: wheel, toPinYards: pin ? distanceYards(activeShot.start, pin) : null, lie: 'rough', par, lastTee }), distance_to_target: pin ? Math.round(distanceYards(activeShot.start, pin)) : null }) }
 +                        : { label: 'It was a putt', onPress: () => change(activeShot.id, { lie: 'green', club: 'putter', distance_to_target: null, putt_distance_ft: pin ? puttFeet(activeShot.start, pin) : null, ...puttSaid(activeShotIdx === data.shots.length - 1) }) },
-+                      { label: 'Out of bounds', on: actions.shotObs[activeShotIdx] === true, onPress: () => void actions.setShotFlag(activeShot.id, 'ob', !actions.shotObs[activeShotIdx]) },
-+                      { label: 'Penalty stroke', on: activeShot.penalty === true, onPress: () => void actions.setShotFlag(activeShot.id, 'penalty', !activeShot.penalty) },
++                      ...(activePutt && activeDetail?.putt_result === 'made' ? [] : [
++                        { label: 'Penalty: played again', on: obs[activeShotIdx] === true, onPress: () => void changePenalty('again') },
++                        { label: 'Penalty: dropped', on: actions.penalties[activeShotIdx] === 'drop', onPress: () => void changePenalty('drop') },
++                      ]),
 +                      { label: 'Remove this shot', danger: true, onPress: () => setDeleteShotId(activeShot.id) },
 +                    ]}
 +                    done={
@@ -38313,9 +38415,27 @@ index 38ea6a7f..de6e351e 100644
 -          onKeyColumns={setKeyColumns}
 -          onRulerDrawer={setRulerDrawer}
 -        />
++              ) : trouble?.step === 'drop' ? (
++                <DropPanel
++                  lines={trouble.lying && lie === 'sand'
++                    ? [['In the bunker', 'Back in line with the hole, or within two club-lengths. Dropping outside it is 2 strokes.']]
++                    : [['Penalty area', 'Back in line with the hole and where it went in. Red stakes: or within two club-lengths.'], ['Unplayable', 'Back in line with the hole, or within two club-lengths.']]}
++                  onCancel={() => setTrouble(null)}
++                />
++              ) : trouble ? (
++                <PenaltyPanel
++                  title="Penalty, 1 stroke"
++                  which={canLie ? { labels: [`Shot ${strokeNo(shotAt - 1)}, lying here`, `Shot ${strokeNo(shotAt)}, from here`], on: trouble.lying ? 0 : 1, onPick: (i) => setTrouble({ step: 'ask', lying: i === 0 }) } : undefined}
++                  again={trouble.lying ? `From where shot ${strokeNo(shotAt - 1)} was hit` : 'Same spot. Lost, out of bounds or your choice'}
++                  drop={trouble.lying && lie === 'sand' ? 'In the bunker' : 'Penalty area or unplayable'}
++                  busy={actions.saving}
++                  onAgain={() => void penalise('again')}
++                  onDrop={() => setTrouble({ step: 'drop', lying: trouble.lying })}
++                  onCancel={() => setTrouble(null)}
++                />
 +              ) : (
 +                <ShotPanel
-+                  stroke={liveStrokeNumber(beforeSpot.length, actions.shotObs, false) + penaltyAt.slice(0, shotAt).filter(Boolean).length}
++                  stroke={strokeNo(shotAt)}
 +                  toPin={shownYards == null ? null : toDisplay(Math.round(shownYards))}
 +                  note={note && note.hole !== holeNumber && data.shots.length === 0 ? (
 +                    <HoleNote
@@ -38329,9 +38449,8 @@ index 38ea6a7f..de6e351e 100644
 +                  ) : null}
 +                  saving={actions.saving}
 +                  canUndo={data.shots.length > (saved ? 1 : 0)}
-+                  obBusy={actions.obBusy}
 +                  onUndo={undo}
-+                  onOb={() => void outOfBounds()}
++                  onPenalty={() => setTrouble({ step: 'ask', lying: false })}
 +                  onGreen={() => {
 +                    haptic('confirm')
 +                    setPuttsOpen(true)
@@ -38344,10 +38463,10 @@ index 38ea6a7f..de6e351e 100644
 +                  pick to give. */}
 +              {spot && pin && !editMode && !pinPlacementOpen && (
 +                <View
-+                  pointerEvents={putting ? 'none' : 'auto'}
-+                  accessibilityElementsHidden={putting}
-+                  importantForAccessibility={putting ? 'no-hide-descendants' : 'auto'}
-+                  style={{ position: 'absolute', left: MARGIN, right: MARGIN, bottom: insets.bottom + 7, opacity: putting ? 0 : 1, zIndex: putting ? -1 : 1 }}
++                  pointerEvents={wheelsAway ? 'none' : 'auto'}
++                  accessibilityElementsHidden={wheelsAway}
++                  importantForAccessibility={wheelsAway ? 'no-hide-descendants' : 'auto'}
++                  style={{ position: 'absolute', left: MARGIN, right: MARGIN, bottom: insets.bottom + 7, opacity: wheelsAway ? 0 : 1, zIndex: wheelsAway ? -1 : 1 }}
 +                >
 +                  <ShotWheels
 +                    clubs={wheel}
@@ -38391,7 +38510,7 @@ index 38ea6a7f..de6e351e 100644
        </View>
  
        <HoleModals
-@@ -915,7 +1084,7 @@ export default function LiveRoundSession({
+@@ -915,7 +1164,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -38400,7 +38519,7 @@ index 38ea6a7f..de6e351e 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +1098,6 @@ export default function LiveRoundSession({
+@@ -929,11 +1178,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -38412,12 +38531,19 @@ index 38ea6a7f..de6e351e 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -941,42 +1105,33 @@ export default function LiveRoundSession({
+@@ -941,42 +1185,39 @@ export default function LiveRoundSession({
          confirmLabel="Delete"
          destructive
          onConfirm={() => {
+-          if (deleteShotId) void actions.deleteShot(deleteShotId)
 +          setLastChange(null)
-           if (deleteShotId) void actions.deleteShot(deleteShotId)
++          const i = data.shots.findIndex((x) => x.id === deleteShotId)
++          const from = data.shots[i - 1]
++          // The one that replaced a shot played again: without it, there was no penalty.
++          const replay = from && obs[i - 1] && distanceYards(from.start, data.shots[i]!.start) <= SAME_SPOT
++          if (deleteShotId) void actions.deleteShot(deleteShotId).then((ok) => {
++            if (ok && replay) void latest.current.setPenalty(from.id, null, settled ? score - 2 : 'count')
++          })
            setDeleteShotId(null)
          }}
          onCancel={() => setDeleteShotId(null)}
@@ -40214,10 +40340,10 @@ index 430a027e..00000000
 -}
 diff --git a/apps/mobile/components/round/PickedShot.tsx b/apps/mobile/components/round/PickedShot.tsx
 new file mode 100644
-index 00000000..b085fb9e
+index 00000000..1dc2221a
 --- /dev/null
 +++ b/apps/mobile/components/round/PickedShot.tsx
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,67 @@
 +import { useCallback, useMemo, useRef, useState } from 'react'
 +import { SG_BENCHMARK_VS, formatClubLabel, formatDistance, formatPuttDistance, plateWidth, shotLegReadout, type DistanceUnit, type SgBenchmark } from '@oga/core'
 +import { distanceYards } from '../../lib/maps'
@@ -40239,12 +40365,14 @@ index 00000000..b085fb9e
 +}
 +
 +/** The picked shot on the map: how far it went, with what, and its strokes gained. */
-+export function PickedShot({ on, crumbs, at, n, next, prev, pin, putt, puttFt, club, sg, who, unit, corner }: {
++export function PickedShot({ on, crumbs, at, to, extra = false, next, prev, pin, putt, puttFt, club, sg, who, unit, corner }: {
 +  on: ReturnType<typeof usePickedShot>
 +  crumbs: PastCrumbs['crumbs']
 +  at: LatLng
-+  /** Its number on the hole, from 1. */
-+  n: number
++  /** The stroke it led to; unused on the last. */
++  to: number
++  /** It took a penalty stroke. */
++  extra?: boolean
 +  next: LatLng | null
 +  prev: LatLng | null
 +  pin: LatLng
@@ -40259,9 +40387,11 @@ index 00000000..b085fb9e
 +  const end = next ?? pin
 +  const leg = shotLegReadout({ legYards: distanceYards(at, end), toPin: !next, putt, savedPuttFt: puttFt })
 +  const [value = '', units = ''] = (leg.puttFt != null ? formatPuttDistance(leg.puttFt, unit) : formatDistance(leg.yards, unit, 1)).split(' ')
++  // Played again, it got nowhere.
++  const again = extra && next != null && distanceYards(at, next) < 3
 +  const markers = useMemo(() => [...crumbs.map((c) => c.at), pin], [crumbs, pin])
 +  const widths = useMemo(() => crumbs.map((c) => plateWidth(c.n, crumbLabel(c))), [crumbs])
-+  const to = next ? `to shot ${n + 1}` : 'to the pin'
++  const where = `${extra && !again ? '+1, ' : ''}${next ? `to shot ${to}` : 'to the pin'}`
 +  return (
 +    <ShotCallout
 +      projectRef={on.projectRef}
@@ -40274,9 +40404,9 @@ index 00000000..b085fb9e
 +      plateWidths={widths}
 +      onPlates={on.onPlates}
 +      avoidCorner={corner}
-+      value={value}
-+      unit={units}
-+      sub={club && !putt ? `${formatClubLabel({ club_type: club })} · ${to}` : to}
++      value={again ? '+1' : value}
++      unit={again ? 'played again' : units}
++      sub={club && !putt ? `${formatClubLabel({ club_type: club })} · ${where}` : where}
 +      sg={sg != null && who ? { value: sg, vs: SG_BENCHMARK_VS[who] } : null}
 +    />
 +  )
@@ -40520,10 +40650,10 @@ index 00000000..abe94649
 +}
 diff --git a/apps/mobile/components/round/ShotEntry.tsx b/apps/mobile/components/round/ShotEntry.tsx
 new file mode 100644
-index 00000000..ac2c3ccf
+index 00000000..e40ca967
 --- /dev/null
 +++ b/apps/mobile/components/round/ShotEntry.tsx
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,187 @@
 +import { Alert, Pressable, Text, View } from 'react-native'
 +import type { Putting } from './hole/usePutting'
 +import { useUnits } from '../../hooks/useUnits'
@@ -40550,16 +40680,16 @@ index 00000000..ac2c3ccf
 +
 +/** One shot: how far is left, and what it was hit from and with. The map takes
 + *  where it finished. */
-+export function ShotPanel({ stroke, toPin, note, saving, canUndo, obBusy, onUndo, onOb, onGreen, children }: {
++export function ShotPanel({ stroke, toPin, note, saving, canUndo, onUndo, onPenalty, onGreen, children }: {
 +  stroke: number
 +  toPin: string | null
 +  /** The hole just finished, where Undo goes: a tee has nothing to undo. */
 +  note?: React.ReactNode
 +  saving: boolean
 +  canUndo: boolean
-+  obBusy: boolean
 +  onUndo: () => void
-+  onOb: () => void
++  /** It ended in trouble: a stroke, and played again or dropped. */
++  onPenalty: () => void
 +  /** It finished on the green. */
 +  onGreen: () => void
 +  /** The wheels. */
@@ -40573,8 +40703,8 @@ index 00000000..ac2c3ccf
 +        action={
 +          <View style={{ flexDirection: 'row', gap: 6 }}>
 +            {canUndo ? <SmallKey label="Undo" a11y="Undo the last spot" onPress={onUndo} disabled={saving} /> : note}
-+            <Key accessibilityLabel="Out of bounds" onPress={onOb} disabled={saving || obBusy} pressHaptic={false} faceStyle={{ width: 48, height: 44 }}>
-+              <KeyText disabled={saving || obBusy}>OB</KeyText>
++            <Key accessibilityLabel="Penalty" onPress={onPenalty} disabled={saving} faceStyle={{ width: 72, height: 44 }}>
++              <KeyText disabled={saving}>Penalty</KeyText>
 +            </Key>
 +            <Key accessibilityLabel="On the green" onPress={onGreen} disabled={saving} faceStyle={{ width: 66, height: 44 }}>
 +              <KeyText bold disabled={saving} style={saving ? undefined : { color: P.forest }}>Green</KeyText>
@@ -40583,6 +40713,59 @@ index 00000000..ac2c3ccf
 +        }
 +      />
 +      {children}
++    </View>
++  )
++}
++
++/** What a penalty was for: every one of them costs a stroke here, and ends with
++ *  the ball played again from the same spot (stroke and distance) or dropped. */
++export function PenaltyPanel({ title, which, again, drop, busy, onAgain, onDrop, onCancel }: {
++  title: string
++  /** With the ball already put down: whether it lies in trouble there, or the shot hit from there found some. */
++  which?: { labels: [string, string]; on: 0 | 1; onPick: (i: 0 | 1) => void }
++  again: string
++  drop: string
++  busy: boolean
++  onAgain: () => void
++  onDrop: () => void
++  onCancel: () => void
++}) {
++  const choice = (name: string, says: string, onPress: () => void) => (
++    <Key accessibilityLabel={`${name}. ${says}`} onPress={onPress} disabled={busy} style={{ flex: 1 }} faceStyle={{ height: which ? 78 : 92, paddingHorizontal: 8, gap: 2 }}>
++      <KeyText bold size={17} disabled={busy}>{name}</KeyText>
++      <Text maxFontSizeMultiplier={1.15} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={[TYPE.body, { fontSize: 13, lineHeight: 17, textAlign: 'center', color: P.inkDim }]}>{says}</Text>
++    </Key>
++  )
++  return (
++    <View style={{ gap: 6, minHeight: PANEL_H }}>
++      <Head title={title} action={<SmallKey label="Cancel" onPress={onCancel} disabled={busy} />} />
++      {which && (
++        <View style={{ flexDirection: 'row', gap: GAP }}>
++          {which.labels.map((label, i) => (
++            <Key key={label} accessibilityLabel={which.on === i ? `${label}, chosen` : label} onPress={() => which.onPick(i as 0 | 1)} style={{ flex: 1 }} faceStyle={{ height: 38, ...(which.on === i && { borderColor: P.ink, borderWidth: 1.5 }) }}>
++              <KeyText size={14} bold={which.on === i}>{label}</KeyText>
++            </Key>
++          ))}
++        </View>
++      )}
++      <View style={{ flexDirection: 'row', gap: GAP }}>
++        {choice('Play again', again, onAgain)}
++        {choice('Drop', drop, onDrop)}
++      </View>
++    </View>
++  )
++}
++
++/** Waiting for the drop to be tapped, with where it may be. */
++export function DropPanel({ lines, onCancel }: { lines: [string, string][]; onCancel: () => void }) {
++  return (
++    <View style={{ gap: 6, minHeight: PANEL_H }}>
++      <Head title="Drop, 1 stroke" action={<SmallKey label="Cancel" onPress={onCancel} />} />
++      {lines.map(([name, says]) => (
++        <Text key={name} maxFontSizeMultiplier={1.15} style={[TYPE.body, { fontSize: 14, lineHeight: 19, color: P.inkDim }]}>
++          <Text style={[TYPE.bodyBold, { color: P.ink }]}>{name}</Text>{`  ${says}`}
++        </Text>
++      ))}
 +    </View>
 +  )
 +}
@@ -45118,7 +45301,7 @@ index 40367b17..dbe87204 100644
        logDiag('end_round_failed', { msg: err })
        Alert.alert('End round failed', userMessage(err))
 diff --git a/apps/mobile/components/round/hole/useShotActions.ts b/apps/mobile/components/round/hole/useShotActions.ts
-index c5d887a4..544e3814 100644
+index c5d887a4..da443fa3 100644
 --- a/apps/mobile/components/round/hole/useShotActions.ts
 +++ b/apps/mobile/components/round/hole/useShotActions.ts
 @@ -3,20 +3,14 @@ import { Alert } from 'react-native'
@@ -45146,7 +45329,7 @@ index c5d887a4..544e3814 100644
  } from '@oga/core'
  import { supabase, userMessage } from '../../../lib/supabase'
  import {
-@@ -33,7 +27,7 @@ import {
+@@ -33,21 +27,17 @@ import {
  import { syncPendingShots } from '../../../lib/sync'
  import { distanceYards } from '../../../lib/maps'
  import type { LatLng } from '../HoleMap'
@@ -45155,7 +45338,11 @@ index c5d887a4..544e3814 100644
  import type { UseHoleDataResult } from './useHoleData'
  import type { UseHoleStateResult } from './useHoleState'
  import { writeHoleSummary } from './saveHoleSummary'
-@@ -44,10 +38,6 @@ interface UseShotActionsInput {
+ import { useRoundEnd, type UseRoundEndResult } from './useRoundEnd'
+-import { useShotEdits, type UseShotEditsResult } from './useShotEdits'
++import { useShotEdits, type Penalty, type UseShotEditsResult } from './useShotEdits'
+ 
+ interface UseShotActionsInput {
    id: string | undefined
    user: User | null
    holeNumber: number
@@ -45166,12 +45353,14 @@ index c5d887a4..544e3814 100644
    data: UseHoleDataResult
    state: UseHoleStateResult
    // Component-level UI state setters.
-@@ -72,38 +62,56 @@ interface UseShotActionsInput {
+@@ -72,38 +62,68 @@ interface UseShotActionsInput {
    // route, and a replace onto it is a tab JUMP_TO that keeps the mounted
    // screen, so the live session stayed up on a completed round (#909).
    onRoundCompleted: () => void
 +  /** A finished round being gone back to: the next hole with shots still to put in. */
 +  review?: { next: number | null }
++  /** The score the card had when a hole was gone back to; 0 with none. */
++  cardScore: () => number
 +}
 +
 +/** What the player said about a shot: its club and lie, both changeable. */
@@ -45210,12 +45399,22 @@ index c5d887a4..544e3814 100644
 +  finishAt: (at: LatLng, source: StartSource, current: UnsavedShot | null) => Promise<boolean>
 +  /** A club or lie picked for a saved shot. */
 +  setShotDetail: (shotId: string, detail: ShotDetail) => Promise<void>
-+  /** A saved shot's OB or penalty drop, with the stroke it costs. */
-+  setShotFlag: (shotId: string, flag: 'ob' | 'penalty', on: boolean) => Promise<void>
++  /** A saved shot's penalty, or none. `score` is what the hole's comes to;
++   *  'count' counts it from the shots, as while it's being entered. */
++  setPenalty: (shotId: string, to: Penalty | null, score: number | 'count') => Promise<boolean>
++  /** The current shot took a penalty and was played again, or dropped at `at`.
++   *  `current` is that shot when it isn't saved yet, else its id. */
++  playAgain: (current: UnsavedShot | string) => Promise<boolean>
++  dropAt: (at: LatLng, source: StartSource, lie: LieType, current: UnsavedShot | string) => Promise<boolean>
++  /** The same, for a ball already put down where it finished: the shot before
++   *  it takes the penalty, and the ball moves to where it's played from. */
++  relieve: (shotId: string, ballId: string, at: LatLng, source: StartSource, lie: LieType | null, how: Penalty) => Promise<boolean>
++  /** The last spot, taken back, with the penalty that led to it. */
++  undoSpot: () => Promise<void>
++  /** Each shot's penalty, one apiece. */
++  penalties: (Penalty | null)[]
 +  /** Picks this phone has written that the loaded shots may not show yet. */
 +  details: Readonly<Record<string, ShotDetail>>
-+  /** The unsaved shot went out of bounds: saved with its penalty, to be played again from there. */
-+  saveUnsavedOb: (current: UnsavedShot) => Promise<void>
 +  /** The hole's putts, in order, the last one holed; then the hole check opens.
 +   *  `saved` are the shots already stored on the green, first putt first: rewritten, and any left over removed. */
 +  savePutts: (putts: readonly PlacedPutt[], saved: readonly string[], current: UnsavedShot | null) => Promise<void>
@@ -45239,7 +45438,7 @@ index c5d887a4..544e3814 100644
    // Dismiss the summary back to the live map so the player can fix ball
    // positions (add / re-place a shot) before reopening the review.
    editHoleOnMap: () => void
-@@ -112,12 +120,19 @@ export interface UseShotActionsResult extends UseShotEditsResult, UseRoundEndRes
+@@ -112,12 +132,19 @@ export interface UseShotActionsResult extends UseShotEditsResult, UseRoundEndRes
    unholeLastPutt: (shotId: string) => Promise<boolean>
  }
  
@@ -45260,11 +45459,12 @@ index c5d887a4..544e3814 100644
      data,
      state,
      setPinPlacementOpen,
-@@ -125,11 +140,10 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -125,11 +152,11 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      onHoleChange,
      onAdvanceHole,
      onRoundCompleted,
 +    review,
++    cardScore,
    } = input
 -  type Mark = { hole: number; shot: number; yards: number; at: LatLng }
 -  const [mark, setMark] = useState<Mark | null>(null)
@@ -45274,15 +45474,24 @@ index c5d887a4..544e3814 100644
    // Ref-based in-flight gate. The `saving` state setter is async, so
    // a fast double-tap on the Save button can fire `persistShot` twice
    // before React commits the next render — both calls see `saving`
-@@ -139,22 +153,17 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -139,22 +166,24 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    // saved this visit (lastSavedShotLocalIdRef ends it), or one already ended
    // from the stored shots. Stops a re-Mark from moving that end again.
    const resumeEndSpentRef = useRef<string | null>(null)
 -  // How the last Mark got its spot (#1873), held to the shot's save: fixes
 -  // arriving after the Mark would change what the ball state says.
 -  const markSourceRef = useRef<StartSource | null>(null)
-   const edits = useShotEdits({ user, data, dispatchBall: state.dispatchBall })
-   const { shotObs } = edits
+-  const edits = useShotEdits({ user, data, dispatchBall: state.dispatchBall })
+-  const { shotObs } = edits
++  // What this phone last wrote, which the loaded shots can lag behind.
++  const [flags, setFlags] = useState<Record<string, Penalty | null>>({})
++  const penalties = useMemo(
++    () => data.shots.map((s): Penalty | null => (flags[s.id] !== undefined ? flags[s.id]! : s.ob ? 'again' : s.penalty ? 'drop' : null)),
++    [data.shots, flags],
++  )
++  const penaltyOf = (shotId: string) => penalties[data.shots.findIndex((s) => s.id === shotId)] ?? null
++  const taken = penalties.filter(Boolean).length
++  const edits = useShotEdits({ user, data, penaltyOf })
    const roundEnd = useRoundEnd({ user, round: data.round, setActiveDialog, onRoundCompleted })
    const { handleEndRound } = roundEnd
  
@@ -45297,7 +45506,15 @@ index c5d887a4..544e3814 100644
      storedPin,
      roundPin,
      puttCount,
-@@ -182,212 +191,217 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -174,220 +203,279 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+       .sort((a, b) => a - b)
+   }, [effectiveHoles, holeScores, holeNumber])
+   const nextUnfinished = unfinishedOthers.find((n) => n > holeNumber)
+-  // Penalty strokes already recorded on THIS hole (scoped to one
+-  // hole_score_id — never round-wide). A stroke-and-distance OB has no shot
+-  // row of its own, so anywhere a struck-row count becomes hole_scores.score
+-  // has to add these back or the OB chip's bump is silently reverted (#839).
+-  const holeObStrokes = shotObs.filter(Boolean).length
    // Guards a double-fire of the end-of-hole save the same way persistShot
    // guards its own — the `saving` state setter commits a tick late.
    const saveSummaryInFlightRef = useRef(false)
@@ -45339,7 +45556,7 @@ index c5d887a4..544e3814 100644
 +    source: StartSource | null
 +    club: string | null
 +    lie: LieType | null
-+    ob?: boolean
++    penalty?: Penalty | null
 +    putt?: PuttEntry
 +  }
 +
@@ -45414,11 +45631,40 @@ index c5d887a4..544e3814 100644
 -      aim_offset_yards:
 -        meta?.aimOffsetInches != null ? aimOffsetInchesToYards(meta.aimOffsetInches) : null,
 -      notes: meta?.notes ?? null,
-+      shot_result: row.ob ? 'ob' : null,
-+      penalty: false,
-+      ob: !!row.ob,
++      ...penaltyFields(row.penalty ?? null),
 +      ...puttFields(putt),
-+    }
+     }
+   }
+ 
+-  async function persistShot(
+-    meta: ShotLoggerValue | null,
+-    opts?: { forceAim?: boolean; ball?: LatLng },
+-  ) {
+-    if (persistShotInFlightRef.current) return
++  // `shot_result` says it too: the review's rows have no `ob` of their own (#839).
++  const penaltyFields = (to: Penalty | null) => ({ ob: to === 'again', penalty: to === 'drop', shot_result: to === 'again' ? 'ob' : null })
++
++  // On a shot already in, the way it flew is only replaced by 'ob', or 'ob' by nothing.
++  const flagged = (shotId: string, to: Penalty | null) => {
++    const { shot_result, ...rest } = penaltyFields(to)
++    return to === 'again' || penaltyOf(shotId) === 'again' ? { ...rest, shot_result } : rest
++  }
++
++  /** The hole's score as its shots now stand, written whole, never incremented
++   *  (#839): each one struck, and each penalty stroke. */
++  function scoreFor(struck: number, penaltyStrokes: number, holed: boolean): number {
++    const score = struck + penaltyStrokes
++    // Going back to a round, the card's score stands until the hole is checked.
++    // Till it's holed there's a stroke still to come: counted, so a hole left
++    // half in never passes for one that's done.
++    return review ? Math.max(holed ? score : score + 1, cardScore()) : score
++  }
++  async function writeScore(score: number, penaltyStrokes: number) {
++    if (!currentHoleScore) return
++    const to = { score, penalties: penaltyStrokes }
++    setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, ...to } : hs)))
++    await enqueueHoleScorePatch(currentHoleScore, to).catch(() => undefined)
++    syncPendingShots().catch(() => undefined)
 +  }
 +
 +  function puttFields(putt: PuttEntry | undefined) {
@@ -45428,17 +45674,12 @@ index c5d887a4..544e3814 100644
 +      putt_result: putt ? combinedPuttResult({ made: putt.made, distance: putt.distance ?? null, direction: putt.direction ?? null }) : null,
 +      putt_distance_result: missed ? putt.distance ?? null : null,
 +      putt_direction_result: missed ? putt.direction ?? null : null,
-     }
-   }
- 
--  async function persistShot(
--    meta: ShotLoggerValue | null,
--    opts?: { forceAim?: boolean; ball?: LatLng },
--  ) {
--    if (persistShotInFlightRef.current) return
++    }
++  }
++
 +  /** Saves rows in order on the phone, each one's start ending the shot before
 +   *  it. False (alert shown) if nothing was saved. */
-+  async function saveRows(rows: readonly Row[]): Promise<boolean> {
++  async function saveRows(rows: readonly Row[], before = taken): Promise<boolean> {
 +    if (persistShotInFlightRef.current || !currentHoleScore || rows.length === 0) return false
      if (data.shotsOutOfReach) {
        data.refreshShots() // Signal may be back: the next try reads the hole again.
@@ -45499,7 +45740,7 @@ index c5d887a4..544e3814 100644
 -          putts: newPutts,
 -        }).catch(() => undefined)
 +      let putts = puttCount
-+      let penalties = holeObStrokes + shots.filter((s, i) => s.penalty && !shotObs[i]).length
++      let strokes = before
 +      let score = currentHoleScore.score
 +      for (const [i, row] of rows.entries()) {
 +        const payload = payloadFor(row, shotNumber + i)
@@ -45508,28 +45749,23 @@ index c5d887a4..544e3814 100644
 +        const localId = await insertPendingShot(payload)
 +        lastSavedShotLocalIdRef.current = localId
 +        resumeEndSpentRef.current = payload.hole_score_id
-+        logDiag('shot_saved', { shotNumber: payload.shot_number, localId, putt: !!row.putt, ob: !!row.ob })
++        logDiag('shot_saved', { shotNumber: payload.shot_number, localId, putt: !!row.putt, penalty: row.penalty ?? null })
 +        setPendingForHole((prev) => [
 +          ...prev,
 +          { local_id: localId, remote_id: null, status: 'pending', payload: JSON.stringify(payload), created_at: Date.now() },
 +        ])
 +        if (isPuttShot(payload.lie_type)) putts += 1
-+        if (row.ob) penalties += 1
-+        // Struck rows plus penalty strokes, written whole, never incremented (#839).
-+        score = payload.shot_number + penalties
-+        // Going back to a round, the card's score stands until the hole is checked.
-+        // Till it's holed there's a stroke still to come: counted, so a hole left
-+        // half in never passes for one that's done.
-+        if (review) score = Math.max(row.putt?.made ? score : score + 1, currentHoleScore.score)
++        if (row.penalty) strokes += 1
++        score = scoreFor(payload.shot_number, strokes, !!row.putt?.made)
 +        // The drive's start IS the tee on a hole the course has none for.
 +        if (payload.shot_number === 1 && currentHole && currentHole.tee_lat == null) void writeTee(row.at)
        }
 -      // Background sync — don't await.
 +      // The shot being entered now has a row: nothing is waiting unsaved.
 +      dispatchBall({ type: 'holeChanged' })
-+      setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, score, putts } : hs)))
++      setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, score, putts, penalties: strokes } : hs)))
 +      // Queued, so an offline stretch can't lose it (#226); before the sync, so this run sends it.
-+      await enqueueHoleScorePatch(currentHoleScore, { score, putts }).catch(() => undefined)
++      await enqueueHoleScorePatch(currentHoleScore, { score, putts, penalties: strokes }).catch(() => undefined)
        syncPendingShots().catch(() => undefined)
 -      setHoleScores((prev) =>
 -        prev.map((hs) =>
@@ -45579,7 +45815,7 @@ index c5d887a4..544e3814 100644
 -      breakDirectionHorizontal: v.breakDirectionHorizontal,
 -      aimOffsetInches: v.aimOffsetInches,
 -      notes: v.notes,
-+  const unsavedRow = (s: UnsavedShot, ob = false): Row => ({ at: s.at, source: null, club: s.club ?? null, lie: s.lie ?? null, ob })
++  const unsavedRow = (s: UnsavedShot, penalty: Penalty | null = null): Row => ({ at: s.at, source: null, club: s.club ?? null, lie: s.lie ?? null, penalty })
 +
 +  async function finishAt(at: LatLng, source: StartSource, current: UnsavedShot | null): Promise<boolean> {
 +    // Saved on its likeliest lie, which the player changes with a tap. A spot on
@@ -45590,8 +45826,70 @@ index c5d887a4..544e3814 100644
 +    return saveRows(current ? [unsavedRow(current), next] : [next])
 +  }
 +
-+  async function saveUnsavedOb(current: UnsavedShot) {
-+    if (await saveRows([unsavedRow(current, true)])) dispatchBall({ type: 'obSet', start: current.at })
++  async function setPenalty(shotId: string, to: Penalty | null, score: number | 'count'): Promise<boolean> {
++    if (!currentHoleScore || !(await patchShot(shotId, flagged(shotId, to)))) return false
++    const now = taken - (penaltyOf(shotId) ? 1 : 0) + (to ? 1 : 0)
++    setFlags((f) => ({ ...f, [shotId]: to }))
++    await writeScore(score === 'count' ? scoreFor(shots.length, now, false) : Math.max(0, score), now)
++    return true
++  }
++
++  async function playAgain(current: UnsavedShot | string): Promise<boolean> {
++    const at = typeof current === 'string' ? shots.find((s) => s.id === current)?.start : current.at
++    if (!at) return false
++    if (!(await (typeof current === 'string' ? setPenalty(current, 'again', 'count') : saveRows([unsavedRow(current, 'again')])))) return false
++    dispatchBall({ type: 'obSet', start: at })
++    return true
++  }
++
++  async function dropAt(at: LatLng, source: StartSource, lie: LieType, current: UnsavedShot | string): Promise<boolean> {
++    const next: Row = { at, source, club: null, lie }
++    if (typeof current !== 'string') return saveRows([unsavedRow(current, 'drop'), next])
++    if (!(await patchShot(current, flagged(current, 'drop')))) return false
++    setFlags((f) => ({ ...f, [current]: 'drop' }))
++    if (await saveRows([next], taken + 1)) return true
++    setFlags((f) => ({ ...f, [current]: null }))
++    void patchShot(current, flagged(current, null))
++    return false
++  }
++
++  async function relieve(shotId: string, ballId: string, at: LatLng, source: StartSource, lie: LieType | null, how: Penalty): Promise<boolean> {
++    const pin = roundPin ?? storedPin
++    const moved = { start_lat: at.lat, start_lng: at.lng, start_source: source, distance_to_target: pin ? Math.round(distanceYards(at, pin)) : null }
++    if (!(await patchShot(ballId, { ...moved, lie_type: lie, club: null }))) return false
++    setDetails((d) => ({ ...d, [ballId]: { ...d[ballId], lie, club: null } }))
++    if (!(await patchShot(shotId, { ...flagged(shotId, how), end_lat: at.lat, end_lng: at.lng }))) return false
++    setFlags((f) => ({ ...f, [shotId]: how }))
++    await writeScore(scoreFor(shots.length, taken + 1, false), taken + 1)
++    return true
++  }
++
++  async function undoSpot() {
++    const n = shots.length
++    const last = shots[n - 1]
++    if (!last) return
++    // Waiting to be played again: only the penalty is taken back.
++    if (penalties[n - 1] === 'again') {
++      if (await setPenalty(last.id, null, 'count')) dispatchBall({ type: 'holeChanged' })
++      return
+     }
+-    await persistShot(meta)
+-    // Made IS the hole-out (#791 step 4): the putt that drops ends the hole,
+-    // so go straight to the end-of-hole summary rather than back to PLACE_BALL.
+-    // A miss falls through — persistShot already returned to PLACE_BALL for the
+-    // next putt. The "On the green" chip is gated on totalShotsThisHole > 0
+-    // (MapBottomChrome), so a putt is never the hole's first shot: shots
+-    // is ≥1 here and finishHole opens the summary, never the empty-hole advance.
+-    if (v.puttMade === true && !data.shotsOutOfReach) finishHole()
++    const before = shots[n - 2]
++    if (!(await edits.deleteShot(last.id))) return
++    const led = before && penalties[n - 2] ? 1 : 0
++    if (before && led) {
++      if (!(await patchShot(before.id, flagged(before.id, null)))) return
++      setFlags((f) => ({ ...f, [before.id]: null }))
++    }
++    const left = taken - led - (penalties[n - 1] ? 1 : 0)
++    await writeScore(scoreFor(n - 1, left, false), left)
 +  }
 +
 +  async function setShotDetail(shotId: string, detail: ShotDetail) {
@@ -45635,20 +45933,6 @@ index c5d887a4..544e3814 100644
 +    }
 +  }
 +
-+  async function setShotFlag(shotId: string, flag: 'ob' | 'penalty', on: boolean) {
-+    if (!currentHoleScore) return
-+    if (!(await patchShot(shotId, flag === 'ob' ? { ob: on, shot_result: on ? 'ob' : null } : { penalty: on }))) return
-+    if (flag === 'ob') edits.noteOb(shotId, on)
-+    // One stroke for a shot, whether it's out of bounds, a drop or said to be both.
-+    const i = shots.findIndex((s) => s.id === shotId)
-+    if (flag === 'ob' ? shots[i]?.penalty : shotObs[i]) return
-+    const score = Math.max(0, currentHoleScore.score + (on ? 1 : -1))
-+    const penalties = Math.max(0, (currentHoleScore.penalties ?? 0) + (on ? 1 : -1))
-+    setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, score, penalties } : hs)))
-+    await enqueueHoleScorePatch(currentHoleScore, { score, penalties }).catch(() => undefined)
-+    syncPendingShots().catch(() => undefined)
-+  }
-+
 +  async function savePutts(putts: readonly PlacedPutt[], saved: readonly string[], current: UnsavedShot | null) {
 +    const pin = roundPin ?? storedPin
 +    if (!pin || putts.length === 0) return
@@ -45664,15 +45948,7 @@ index c5d887a4..544e3814 100644
 +      const before = shots[shots.findIndex((s) => s.id === kept[0]) - 1]
 +      if (before && !(await patchShot(before.id, { end_lat: putts[0]!.at.lat, end_lng: putts[0]!.at.lng }))) return
 +      rows.splice(0, kept.length)
-     }
--    await persistShot(meta)
--    // Made IS the hole-out (#791 step 4): the putt that drops ends the hole,
--    // so go straight to the end-of-hole summary rather than back to PLACE_BALL.
--    // A miss falls through — persistShot already returned to PLACE_BALL for the
--    // next putt. The "On the green" chip is gated on totalShotsThisHole > 0
--    // (MapBottomChrome), so a putt is never the hole's first shot: shots
--    // is ≥1 here and finishHole opens the summary, never the empty-hole advance.
--    if (v.puttMade === true && !data.shotsOutOfReach) finishHole()
++    }
 +    // Fewer putts than before: the last ones go.
 +    for (const id of saved.slice(putts.length).reverse()) if (!(await edits.deleteShot(id))) return
 +    const all = current ? [unsavedRow(current), ...rows] : rows
@@ -45690,7 +45966,7 @@ index c5d887a4..544e3814 100644
    }
  
    async function persistRoundPin(loc: LatLng) {
-@@ -400,9 +414,25 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -400,9 +488,25 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
            : hs,
        ),
      )
@@ -45716,7 +45992,7 @@ index c5d887a4..544e3814 100644
    }
  
    async function clearRoundPin() {
-@@ -470,212 +500,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -470,212 +574,36 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      }
    }
  
@@ -45937,7 +46213,7 @@ index c5d887a4..544e3814 100644
    }
  
    function navigateHole(delta: number) {
-@@ -720,6 +574,11 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -720,6 +648,11 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
          .then(() => syncPendingShots())
          .catch(() => undefined)
      }
@@ -45949,7 +46225,7 @@ index c5d887a4..544e3814 100644
      // Next UNFINISHED hole, not holeNumber + 1: after a peek-finish or a
      // shotgun start the following hole may already be done (#940). In order,
      // this is always holeNumber + 1.
-@@ -745,19 +604,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -745,19 +678,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
      onAdvanceHole(n, true)
    }
  
@@ -45970,7 +46246,7 @@ index c5d887a4..544e3814 100644
    }
  
    // Review sheet: the last putt's "Made it" switched off = the hole isn't done
-@@ -782,9 +631,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -782,9 +705,9 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
    async function saveHoleSummary(
      rows: ReviewedRowWithId[],
      summary: { score: number; putts: number; penalties: number },
@@ -45983,7 +46259,7 @@ index c5d887a4..544e3814 100644
      saveSummaryInFlightRef.current = true
      setSaving(true)
      logDiag('hole_save_start', { hole: currentHole.number, rows: rows.length, score: summary.score })
-@@ -801,48 +650,37 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
+@@ -801,48 +724,41 @@ export function useShotActions(input: UseShotActionsInput): UseShotActionsResult
        logDiag('hole_save_ok', { hole: currentHole.number })
        setRoundState('PLACE_BALL')
        advanceAfterHole()
@@ -46027,9 +46303,13 @@ index c5d887a4..544e3814 100644
 -    skipAim,
 +    finishAt,
 +    setShotDetail,
-+    setShotFlag,
++    setPenalty,
++    playAgain,
++    dropAt,
++    relieve,
++    undoSpot,
++    penalties,
 +    details,
-+    saveUnsavedOb,
 +    savePutts,
 +    finishFrom,
      navigateHole,
@@ -46044,10 +46324,47 @@ index c5d887a4..544e3814 100644
      editHoleOnMap,
      unholeLastPutt,
 diff --git a/apps/mobile/components/round/hole/useShotEdits.ts b/apps/mobile/components/round/hole/useShotEdits.ts
-index 956531cd..45b021dc 100644
+index 956531cd..127978e8 100644
 --- a/apps/mobile/components/round/hole/useShotEdits.ts
 +++ b/apps/mobile/components/round/hole/useShotEdits.ts
-@@ -35,7 +35,7 @@ export interface UseShotEditsResult {
+@@ -1,8 +1,8 @@
+-import { useMemo, useRef, useState, type Dispatch } from 'react'
++import { useRef } from 'react'
+ import { Alert } from 'react-native'
+ import { uuid } from 'expo-modules-core'
+ import type { User } from '@supabase/supabase-js'
+-import { isPuttShot, projectShotMove, startSourceAfterMove, type LiveBallEvent } from '@oga/core'
++import { isPuttShot, projectShotMove, startSourceAfterMove } from '@oga/core'
+ import { supabase, timeoutError, userMessage } from '../../../lib/supabase'
+ import {
+   deletePendingShotById,
+@@ -12,7 +12,6 @@ import {
+   queueInsertedShot,
+   queuedAddPayload,
+   removeLocalShotAndRenumber,
+-  setPendingShotOb,
+   upsertReviewedShot,
+   type ShotPayload,
+ } from '../../../lib/db'
+@@ -23,10 +22,15 @@ import type { UseHoleDataResult } from './useHoleData'
+ interface UseShotEditsInput {
+   user: User | null
+   data: UseHoleDataResult
+-  // markLastShotOb puts the ball on the OB shot's start, and Undo hands it back to GPS.
+-  dispatchBall: Dispatch<LiveBallEvent>
++  /** Whether a shot carries a penalty stroke, and which kind, as last written here. */
++  penaltyOf: (shotId: string) => Penalty | null
+ }
+ 
++/** One penalty stroke, and where the next shot is played from: the same spot
++ *  (stroke and distance, Rules 17.1d(1), 18 and 19.2a) or where the ball was
++ *  dropped (17.1d(2)-(3), 19.2b-c). A stroke added with no drop is a 'drop' too. */
++export type Penalty = 'again' | 'drop'
++
+ export interface UseShotEditsResult {
+   // Online-first single-shot delete: flush pending, call the delete_shot RPC,
+   // refresh the hole's shot state. Returns true on success, false (with an
+@@ -35,7 +39,7 @@ export interface UseShotEditsResult {
    // Insert after an existing shot (#1114), saved on the phone first so it works
    // without signal: the sync replays it through the insert_shot RPC. Resolves
    // once the shot is on screen; false (alert shown) if the phone couldn't save it.
@@ -46056,16 +46373,90 @@ index 956531cd..45b021dc 100644
    // Online-first single-shot reposition: recompute start coords (+
    // distance_to_target via projectShotMove) and write them directly.
    // Returns true on success, false (with an alert already shown) on
-@@ -61,6 +61,8 @@ export interface UseShotEditsResult {
-   // reading the fetched flags directly would let it re-seed the score ticker
-   // to the struck count during the window before a just-written OB refetches.
-   shotObs: boolean[]
-+  /** An OB flag written elsewhere, known here before the shots are read again. */
-+  noteOb: (shotId: string, ob: boolean) => void
+@@ -45,22 +49,6 @@ export interface UseShotEditsResult {
+     newStart: { lat: number; lng: number },
+     by: 'tap' | 'drag',
+   ) => Promise<boolean>
+-  // Online-first toggle of the OB flag on this hole's most recent shot, plus
+-  // its stroke-and-distance bookkeeping (#839). See the implementation for
+-  // why it writes two representations of the same fact.
+-  markLastShotOb: () => Promise<void>
+-  // Whether that most recent shot is currently flagged OB — the chip's
+-  // set-vs-undo label. Exposed from here rather than read off the fetched
+-  // data directly so the label and the toggle's direction can never disagree
+-  // (they share one source, including the just-written optimistic value).
+-  lastShotIsOb: boolean
+-  obBusy: boolean
+-  // The same OB truth for EVERY shot on the hole, index-aligned with
+-  // data.shots. Exposed for the same reason
+-  // lastShotIsOb is: the end-of-hole summary seeds its rows from this, and
+-  // reading the fetched flags directly would let it re-seed the score ticker
+-  // to the struck count during the window before a just-written OB refetches.
+-  shotObs: boolean[]
  }
  
  function payloadId(raw: string): string | undefined {
-@@ -135,7 +137,7 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+@@ -73,7 +61,7 @@ function payloadId(raw: string): string | undefined {
+ 
+ // Online-first edits to shots already logged on the current hole: delete,
+ // move, and the OB toggle. Split out of useShotActions (#1015).
+-export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): UseShotEditsResult {
++export function useShotEdits({ user, data, penaltyOf }: UseShotEditsInput): UseShotEditsResult {
+   const {
+     currentHoleScore,
+     setHoleScores,
+@@ -84,45 +72,6 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+     roundPin,
+     shots,
+   } = data
+-  // Serializes OB toggles: blocks a tap that arrives while one is in flight,
+-  // and (because the hole_scores write below is awaited inside the same
+-  // window) guarantees a set→undo pair reaches the server in the order it was
+-  // issued rather than in whatever order two unordered writes happen to land.
+-  const obInFlightRef = useRef(false)
+-  // Mirrors obInFlightRef for the OB key's busy state (#1112).
+-  const [obBusy, setObBusy] = useState(false)
+-  // The OB flag we last WROTE for a shot, which outranks the fetched value
+-  // until the refetch catches up. The fetched flag (`data.shots[i].ob`) only
+-  // refreshes when the post-write `refreshShots` round-trip lands — an RTT after the
+-  // write resolved and the in-flight gate released. Reading the fetched value
+-  // in that window is what made the penalty chargeable twice: a second tap
+-  // recomputed `next = true` against stale data, the update matched its (still
+-  // ob=true) row so the 0-row guard passed, and the score took a second +1.
+-  // Ref = the synchronous truth the next toggle's direction is computed from
+-  // (a state setter commits a tick late, which is the whole double-tap
+-  // problem); state = the render-visible mirror, so the chip's label flips the
+-  // instant the write succeeds instead of an RTT later. Same ref-for-decisions
+-  // / state-for-render split as persistShotInFlightRef vs `saving` above.
+-  // Keyed on the shot id, so it simply stops applying once a newer shot is
+-  // logged, and needs no explicit invalidation: by the time the refetch lands
+-  // it agrees with the fetched value anyway.
+-  const obOverrideRef = useRef<{ shotId: string; ob: boolean } | null>(null)
+-  const [obOverride, setObOverride] = useState<{
+-    shotId: string
+-    ob: boolean
+-  } | null>(null)
+-  // Effective OB flag per shot on this hole, index-aligned with
+-  // data.shots: our own last write for a shot outranks the fetched value
+-  // until the refetch catches up (see obOverrideRef above). One array so the
+-  // chip's label and every score term below read the same truth.
+-  // Memoized so consumers can use it as a dependency (the end-of-hole
+-  // summary rebuilds its rows off it) without recomputing every render.
+-  const shotObs = useMemo(
+-    () =>
+-      shots.map((s) => (obOverride?.shotId === s.id ? obOverride.ob : s.ob)),
+-    [shots, obOverride],
+-  )
+-
+   // refreshShots only refetches SHOTS; delete_shot / insert_shot also re-tally
+   // hole_scores server-side, and that row is fetched by a separate effect
+   // refreshShots doesn't trigger. Refetch it so the scorecard score follows.
+@@ -131,11 +80,12 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+     if (!hsId) return
+     const { data: updatedHs } = await supabase.from('hole_scores').select('*').eq('id', hsId).single()
+     if (updatedHs) setHoleScores((prev) => prev.map((hs) => (hs.id === hsId ? { ...hs, ...updatedHs } : hs)))
++    return updatedHs
+   }
  
    // One insert at a time: a double tap would add two shots.
    const insertInFlightRef = useRef(false)
@@ -46074,7 +46465,7 @@ index 956531cd..45b021dc 100644
      if (!user || !currentHoleScore) return false
      const after = shots.find((s) => s.id === afterShotId)
      if (!after || insertInFlightRef.current) return false
-@@ -170,7 +172,7 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+@@ -170,7 +120,7 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
        // already on screen from the queue.
        void data.refreshShots()
        logDiag('insert_ok', { shotNumber: payload.shot_number })
@@ -46083,30 +46474,172 @@ index 956531cd..45b021dc 100644
      } catch (e) {
        if (__DEV__) console.warn('[hole/insertShot]', (e as Error)?.message)
        logDiag('insert_failed', { msg: e })
-@@ -455,7 +457,8 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
-       // the ball goes back there and holds against GPS. Undo hands the ball
-       // back to GPS, or the next Mark would save the OB start again (#1090).
-       if (next && start) dispatchBall({ type: 'obSet', start })
--      else if (!next) dispatchBall({ type: 'obUndone' })
-+      // Taken back: nothing is waiting to be played again from there.
-+      else if (!next) dispatchBall({ type: 'holeChanged' })
-       logDiag('ob_ok', { set: next, ballSnapped: !!(next && start) })
-     } catch (e) {
-       if (__DEV__) console.warn('[hole/markLastShotOb]', (e as Error)?.message)
-@@ -478,5 +481,10 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
-   // penalty.
-   const lastShotIsOb = shotObs[shotObs.length - 1] ?? false
+@@ -183,6 +133,7 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
  
+   async function deleteShot(shotId: string): Promise<boolean> {
+     logDiag('delete_start')
++    const penalty = penaltyOf(shotId)
+     try {
+       // Flush any not-yet-synced shots so the target has a server row to delete.
+       // Stalled network: stop here rather than wait out the write too (#1112).
+@@ -199,8 +150,8 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+         // The server never had the shot, so it won't re-tally: queue the score
+         // one lower, or the earlier queued score (with this stroke) drains.
+         if (currentHoleScore) {
+-          // An OB row also carries its rowless penalty stroke: two, as delete_shot (0054).
+-          const strokes = shotObs[shots.findIndex((s) => s.id === shotId)] ? 2 : 1
++          // A shot that took a penalty goes with its stroke: two.
++          const strokes = penalty ? 2 : 1
+           const nextScore = Math.max(0, currentHoleScore.score - strokes)
+           setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, score: nextScore } : hs)))
+           await enqueueHoleScorePatch(currentHoleScore, { score: nextScore })
+@@ -209,7 +160,16 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+       } else await removeLocalShotAndRenumber(shotId)
+       data.refreshShots()
+       // Only the server's delete_shot changed its row; the read would undo the queued score above.
+-      if (deleted !== false) await refreshHoleScore()
++      if (deleted !== false) {
++        const row = await refreshHoleScore()
++        // delete_shot takes off the penalty stroke of a shot played again, not a drop's.
++        if (row && penalty === 'drop' && currentHoleScore) {
++          const score = Math.max(0, (row.score ?? 0) - 1)
++          setHoleScores((prev) => prev.map((hs) => (hs.id === currentHoleScore.id ? { ...hs, score } : hs)))
++          await enqueueHoleScorePatch(currentHoleScore, { score })
++          syncPendingShots().catch(() => undefined)
++        }
++      }
+       return true
+     } catch (e) {
+       if (__DEV__) console.warn('[hole/deleteShot]', (e as Error)?.message)
+@@ -358,125 +318,5 @@ export function useShotEdits({ user, data, dispatchBall }: UseShotEditsInput): U
+     }
+   }
+ 
+-  // Live out-of-bounds (#839). The affordance can exist at all because
+-  // persistShot writes the shot row on confirmAim/skipAim — BEFORE the ball
+-  // is struck — with `start` = the ball the player just marked. So when a
+-  // shot flies OB the player is still standing at that shot's origin, and
+-  // stroke-and-distance is nothing more than "flag it, charge the stroke,
+-  // put the ball back where it was".
+-  //
+-  // Online-first, exactly like its siblings deleteShot / moveShot: flush the
+-  // pending queue so the target has a server row, write it directly, and fail
+-  // visibly on a 0-row response rather than pretending it worked. Second tap
+-  // undoes.
+-  async function markLastShotOb() {
+-    if (!user || !currentHoleScore) return
+-    if (obInFlightRef.current) return
+-    // The hole's most recent shot. #852's up-front id stamp is what puts a
+-    // just-saved (still pending) shot in data.shots at all — its payload
+-    // carries the client id from the moment it is queued, so the shot the
+-    // player is standing at IS the last entry here. No id is derived or minted.
+-    const idx = shots.length - 1
+-    const last = shots[idx]
+-    if (!last) return
+-    const shotId = last.id
+-    const start = last.start
+-    // Direction comes from the last value WE WROTE when there is one for this
+-    // shot, never from the possibly-stale fetched value — see obOverrideRef.
+-    const currentlyOb =
+-      obOverrideRef.current?.shotId === shotId
+-        ? obOverrideRef.current.ob
+-        : last.ob
+-    const next = !currentlyOb
+-    obInFlightRef.current = true
+-    setObBusy(true)
+-    logDiag('ob_start', { set: next, idx })
+-    try {
+-      // Flush first (mirrors moveShot): the client id is stable, so once the
+-      // shot has synced the update below hits the real row instead of 0 rows.
+-      // Stalled network: stop here rather than wait out the write too (#1112).
+-      if ((await syncPendingShots()).timedOut) throw timeoutError()
+-      const { data: updatedRows, error } = await supabase
+-        .from('shots')
+-        // BOTH representations of the same fact, deliberately:
+-        //   `ob`          — what the SG engine reads (sg-calculator charges
+-        //                   an OB shot exactly −2, stroke and distance).
+-        //   `shot_result` — what round-trips through ReviewedShotRow, the row
+-        //                   type the end-of-hole review sheet is built from,
+-        //                   which has NO `ob` field at all. The score ticker
+-        //                   can only see the penalty through this string.
+-        // buildPayload derives the boolean from the string on the way in, so
+-        // writing both keeps one consistent fact rather than two sources of
+-        // truth. Clearing restores shot_result to null: SHOT_RESULTS is
+-        // single-select, so 'ob' had already displaced any ball-flight result
+-        // and there is nothing to restore it from — undo is lossy that way.
+-        .update({ ob: next, shot_result: next ? 'ob' : null })
+-        .eq('id', shotId)
+-        .eq('user_id', user.id)
+-        .select('id')
+-      if (error) throw error
+-      // Matched 0 rows: error === null with empty data (same silent-success
+-      // shape moveShot guards against, #710). Surface it instead of leaving
+-      // the player believing the penalty was recorded.
+-      if (!updatedRows || updatedRows.length === 0) {
+-        if (__DEV__) console.warn('[hole/markLastShotOb] update matched 0 rows', shotId)
+-        logDiag('ob_failed', { set: next, msg: '0 rows' })
+-        Alert.alert(
+-          "Couldn't record that penalty",
+-          'Marking a shot OB needs a connection. Try again when you’re back online.',
+-        )
+-        return
+-      }
+-      // The write landed — record it as the authoritative flag for this shot
+-      // BEFORE anything can be tapped again, so the next toggle reverses it
+-      // instead of repeating it. The ref is what the decision above reads; the
+-      // state mirror is what re-renders the chip's label.
+-      obOverrideRef.current = { shotId, ob: next }
+-      setObOverride({ shotId, ob: next })
+-      // Patch the local queue copy too. saveHoleSummary pairs each reviewed
+-      // row back to its LOCAL payload first and only falls back to the remote
+-      // row — so without this the stale local `ob: false` would erase the flag
+-      // at the very next end-of-hole save.
+-      await setPendingShotOb(shotId, next).catch(() => undefined)
+-      // Score ±1 for the penalty stroke, mirrored optimistically the way
+-      // persistShot does. Queued (#226): the drain merges a hole's patches in
+-      // enqueue order, so a set-then-undo reaches the server as the last tap,
+-      // never whichever request happened to arrive last.
+-      const nextScore = Math.max(0, currentHoleScore.score + (next ? 1 : -1))
+-      setHoleScores((prev) =>
+-        prev.map((hs) =>
+-          hs.id === currentHoleScore.id ? { ...hs, score: nextScore } : hs,
+-        ),
+-      )
+-      await enqueueHoleScorePatch(currentHoleScore, { score: nextScore })
+-      syncPendingShots().catch(() => undefined)
+-      data.refreshShots()
+-      // Stroke and distance: the replay starts where the OB shot started, so
+-      // the ball goes back there and holds against GPS. Undo hands the ball
+-      // back to GPS, or the next Mark would save the OB start again (#1090).
+-      if (next && start) dispatchBall({ type: 'obSet', start })
+-      else if (!next) dispatchBall({ type: 'obUndone' })
+-      logDiag('ob_ok', { set: next, ballSnapped: !!(next && start) })
+-    } catch (e) {
+-      if (__DEV__) console.warn('[hole/markLastShotOb]', (e as Error)?.message)
+-      logDiag('ob_failed', { set: next, msg: e })
+-      Alert.alert(
+-        "Couldn't record that penalty",
+-        'Marking a shot OB needs a connection. Try again when you’re back online.',
+-      )
+-    } finally {
+-      obInFlightRef.current = false
+-      setObBusy(false)
+-    }
+-  }
+-
+-  // The chip's label, read off the SAME shotObs array markLastShotOb resolves
+-  // the toggle's direction from: our own last write for this shot wins over
+-  // the fetched value until the refetch catches up. Sharing one rule is the
+-  // point — a label saying "Last shot went OB" while the handler would treat
+-  // it as an undo (or vice versa) is exactly how a second tap became a second
+-  // penalty.
+-  const lastShotIsOb = shotObs[shotObs.length - 1] ?? false
+-
 -  return { deleteShot, insertShot, moveShot, markLastShotOb, lastShotIsOb, obBusy, shotObs }
-+  const noteOb = (shotId: string, ob: boolean) => {
-+    obOverrideRef.current = { shotId, ob }
-+    setObOverride({ shotId, ob })
-+  }
-+
-+  return { noteOb, deleteShot, insertShot, moveShot, markLastShotOb, lastShotIsOb, obBusy, shotObs }
++  return { deleteShot, insertShot, moveShot }
  }
 diff --git a/apps/mobile/components/round/hole/useSummaryRows.ts b/apps/mobile/components/round/hole/useSummaryRows.ts
-index 53e34f76..dd7ec7f7 100644
+index 53e34f76..e2a6728a 100644
 --- a/apps/mobile/components/round/hole/useSummaryRows.ts
 +++ b/apps/mobile/components/round/hole/useSummaryRows.ts
 @@ -1,9 +1,8 @@
@@ -46121,19 +46654,31 @@ index 53e34f76..dd7ec7f7 100644
  
  // End-of-hole review rows. Built from the shots placed live (their start
  // coords, in order) via the shared @oga/core inference — same call the web
-@@ -18,8 +17,8 @@ export function useSummaryRows(
+@@ -13,13 +12,13 @@ import type { UseHoleDataResult } from './useHoleData'
+ // degrade to ~0 rather than exploding off [0,0].
+ //
+ // LiveRoundSession calls it below useShotActions: the OB seeding needs its
+-// shotObs.
++// penalties.
+ export function useSummaryRows(
    roundState: RoundState,
    data: UseHoleDataResult,
-   shotObs: boolean[],
+-  shotObs: boolean[],
 -  bag: ReturnType<typeof useUserBag>['bag'],
 -  byClub: ReturnType<typeof useClubDispersion>['byClub'],
++  penalties: UseShotActionsResult['penalties'],
 +  /** Clubs and lies this phone just wrote, which the loaded shots can lag behind. */
 +  details: UseShotActionsResult['details'],
  ) {
    return useMemo(() => {
      if (roundState !== 'SUMMARY') return []
-@@ -40,31 +39,31 @@ export function useSummaryRows(
-     // reason the chip's label is (see LiveRoundSession's OB props): the fetched flags
+@@ -36,35 +35,34 @@ export function useSummaryRows(
+     // (which sources shot_result from the reviewed row, never from the stored
+     // one) writes null over the 'ob' the chip wrote.
+     //
+-    // Read off `shotObs`, not data.shots[i].ob, for the same
+-    // reason the chip's label is (see LiveRoundSession's OB props): the fetched flags
++    // Read off `penalties`, not the shots' own flags: those
      // lag our own write by a refetch, and finishing the hole inside that
      // window would seed the sheet without the penalty.
 -    // The club guess matches the same typical distances the wheel shows (#1052).
@@ -46160,7 +46705,7 @@ index 53e34f76..dd7ec7f7 100644
 +    return withoutClubGuesses(
 +      applyCapturedShots(
 +        withReplays(
-+          buildInitialRows(pts, par, pin.lat, pin.lng).map((r, i) => (shotObs[i] ? { ...r, shotResult: 'ob' as const } : r)),
++          buildInitialRows(pts, par, pin.lat, pin.lng).map((r, i) => (penalties[i] ? { ...r, ...(penalties[i] === 'again' && { shotResult: 'ob' as const }), penalty: penalties[i] === 'drop' } : r)),
          ),
 +        captured,
        ),
@@ -46170,9 +46715,10 @@ index 53e34f76..dd7ec7f7 100644
    }, [
      roundState,
      data.shots,
-     shotObs,
+-    shotObs,
 -    bag,
 -    byClub,
++    penalties,
 +    details,
      data.roundPin,
      data.storedPin,
@@ -47457,7 +48003,7 @@ index 5168c9f1..00000000
 -  )
 -}
 diff --git a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
-index 8a6e50af..b657a0c9 100644
+index 8a6e50af..8c9d0efb 100644
 --- a/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
 +++ b/apps/mobile/components/round/markers/BreadcrumbLayers.tsx
 @@ -1,7 +1,7 @@
@@ -47469,6 +48015,15 @@ index 8a6e50af..b657a0c9 100644
  import type { LatLng, PlateSide } from '../HoleMap.types'
  import { TYPE } from '../../../lib/typography'
  import { P } from '../../paper/tokens'
+@@ -20,7 +20,7 @@ interface BreadcrumbLayersProps {
+   previousShots: LatLng[]
+   previousShotsLine: GeoJSON.Feature | null
+   /** Each leg's distance at its midpoint (the live round; the past round passes none). */
+-  segments: { id: string; midpoint: LatLng; yards: number }[]
++  segments: { id: string; midpoint: LatLng; yards: number; /** It took a penalty stroke. */ extra?: boolean }[]
+   styleLoaded: boolean
+   isPinMode: boolean
+   toDisplay: (yards: number) => string
 @@ -37,16 +37,20 @@ interface BreadcrumbLayersProps {
    plates?: (PlateSide | undefined)[]
    /** The past round's short club label per entry (#737); unset = number only. */
@@ -47504,6 +48059,15 @@ index 8a6e50af..b657a0c9 100644
  }: BreadcrumbLayersProps) {
    const waypointFeatures = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
      const coords = previousShots.map(toCoord)
+@@ -104,7 +110,7 @@ export function BreadcrumbLayers({
+       // ("0 yd" over shot 1 right after Confirm aim, "2 yd" on the green).
+       features: segments.filter((s) => s.yards >= 10).map((s) => ({
+         type: 'Feature',
+-        properties: { label: toDisplay(s.yards) },
++        properties: { label: s.extra ? `${toDisplay(s.yards)} +1` : toDisplay(s.yards) },
+         geometry: { type: 'Point', coordinates: toCoord(s.midpoint) },
+       })),
+     }),
 @@ -121,33 +127,31 @@ export function BreadcrumbLayers({
    return (
      <>
@@ -50829,7 +51393,7 @@ index 00000000..6c3e6781
 +}
 diff --git a/apps/mobile/components/round/past/ShotByShot.tsx b/apps/mobile/components/round/past/ShotByShot.tsx
 new file mode 100644
-index 00000000..8460591e
+index 00000000..181425b4
 --- /dev/null
 +++ b/apps/mobile/components/round/past/ShotByShot.tsx
 @@ -0,0 +1,67 @@
@@ -50869,7 +51433,7 @@ index 00000000..8460591e
 +
 +export function shotDetail({ row }: ShotValue): string {
 +  const lie = isPuttShot(row.lie_type) ? null : row.lie_type ? LIE_TYPE_LABELS[row.lie_type as LieType] : null
-+  return [lie, row.ob ? 'Out of bounds' : row.penalty ? 'Penalty' : null].filter(Boolean).join(', ')
++  return [lie, row.ob ? 'played again, +1' : row.penalty ? 'penalty, +1' : null].filter(Boolean).join(', ').replace(/^p/, 'P')
 +}
 +
 +export function ShotRowLine({ shot, detail, unit, max, onPress }: { shot: ShotValue; detail: string; unit: DistanceUnit; max: number; onPress: () => void }) {
@@ -53032,10 +53596,38 @@ index 00000000..42fe801f
 +  return list
 +}
 diff --git a/apps/mobile/lib/db.ts b/apps/mobile/lib/db.ts
-index 23f3b3db..8fc388eb 100644
+index 23f3b3db..d9a76b7b 100644
 --- a/apps/mobile/lib/db.ts
 +++ b/apps/mobile/lib/db.ts
-@@ -564,6 +564,14 @@ export async function deleteShotInsert(clientId: string): Promise<void> {
+@@ -275,27 +275,6 @@ export async function setLocalShotEnd(
+   return row.status === 'pending' ? 'queued' : 'synced'
+ }
+ 
+-/**
+- * Rewrites BOTH out-of-bounds representations on a locally-queued shot —
+- * pending OR already synced — keyed on the client-generated payload id.
+- *
+- * The live OB chip (#839) writes the server row directly, but that write is
+- * not the last word: `saveHoleSummary` pairs each reviewed row back to its
+- * LOCAL payload first (`allShotsForHoleScore`, which includes synced rows)
+- * and only falls back to the remote row. A server-only write would therefore
+- * be overwritten by the stale local `ob: false` at the very next end-of-hole
+- * save.
+- */
+-export async function setPendingShotOb(
+-  clientId: string,
+-  ob: boolean,
+-): Promise<void> {
+-  // Clearing restores shot_result to null rather than to whatever ball-flight
+-  // result was there before — SHOT_RESULTS is single-select, so 'ob' had
+-  // already replaced any prior value and there is nothing to restore it from.
+-  await mirrorLocalShot(clientId, { ob, shot_result: ob ? 'ob' : null })
+-}
+-
+ // Copies a write the server already took onto the shot's local row (pending
+ // or synced), so a later re-queue of the full payload (the review's save, an
+ // unhole) can't send the old values back. Status is left alone: the server
+@@ -564,6 +543,14 @@ export async function deleteShotInsert(clientId: string): Promise<void> {
  
  export type HoleScorePatch = Database['public']['Tables']['hole_scores']['Update']
  
@@ -53050,7 +53642,7 @@ index 23f3b3db..8fc388eb 100644
  export interface PendingHoleScorePatch {
    local_id: number
    hole_score_id: string
-@@ -582,7 +590,7 @@ export async function enqueueHoleScorePatch(
+@@ -582,7 +569,7 @@ export async function enqueueHoleScorePatch(
      `INSERT INTO pending_hole_score_patches (hole_score_id, round_id, patch) VALUES (?, ?, ?)`,
      holeScore.id,
      holeScore.round_id,
@@ -54920,6 +55512,62 @@ index 1b6c8654..6186d93e 100644
    })
  
    it('returns junk unchanged', () => {
+diff --git a/packages/core/src/__tests__/penalties.test.ts b/packages/core/src/__tests__/penalties.test.ts
+new file mode 100644
+index 00000000..6b118c5f
+--- /dev/null
++++ b/packages/core/src/__tests__/penalties.test.ts
+@@ -0,0 +1,50 @@
++import { describe, expect, it } from 'vitest'
++import { inferHoleStats } from '../holeInference'
++import { penaltyStrokes } from '../round'
++import { perShotSG } from '../sg-calculator'
++
++// Rules of Golf 2023: 17.1d, 18.1, 18.2 and 19.2. One stroke each; the next
++// shot is played from the same spot, or from where the ball was dropped.
++type Kind = 'again' | 'drop' | null
++const row = (n: number, lie: string, kind: Kind = null) => ({ shot_number: n, lie_type: lie, ob: kind === 'again', penalty: kind === 'drop' })
++const stats = (rows: ReturnType<typeof row>[], par = 4) => inferHoleStats(rows, par, true)
++
++describe('penalty strokes', () => {
++  it('counts one a shot', () => {
++    expect(penaltyStrokes([row(1, 'tee', 'again'), row(2, 'tee', 'drop'), row(3, 'rough')])).toBe(2)
++  })
++  it('tee shot in the water, dropped on the fairway, on the green in 4: no fairway, no green', () => {
++    expect(stats([row(1, 'tee', 'drop'), row(2, 'fairway'), row(3, 'green'), row(4, 'green')])).toEqual({ fairway: false, gir: false })
++  })
++  it('tee shot out of bounds, played again: no fairway, no green', () => {
++    expect(stats([row(1, 'tee', 'again'), row(2, 'tee'), row(3, 'fairway'), row(4, 'green')])).toEqual({ fairway: false, gir: false })
++  })
++  it('a drop can still leave a par 5 green hit in regulation', () => {
++    expect(stats([row(1, 'tee', 'drop'), row(2, 'fairway'), row(3, 'green')], 5).gir).toBe(true)
++  })
++  it('a penalty after the ball was on the green leaves the green hit', () => {
++    expect(stats([row(1, 'tee'), row(2, 'fairway'), row(3, 'green', 'drop'), row(4, 'green')])).toEqual({ fairway: true, gir: true })
++  })
++})
++
++describe('strokes gained adds up to the strokes taken', () => {
++  const at = (yards: number) => ({ startLat: 55.9 + yards / 121700, startLng: -3.29 })
++  const shot = (n: number, yards: number, lie: string, kind: Kind, last = false) =>
++    ({ shotNumber: n, par: 4, lieType: lie, distanceToTarget: yards, ob: kind === 'again', penalty: kind === 'drop', isLastShot: last, ...at(yards), ...(lie === 'green' && { puttDistanceFt: yards * 3, puttResult: last ? 'made' : 'short' }) }) as never
++  const total = (shots: never[]) => perShotSG(shots, 5).reduce((t, s) => t + s!.sg, 0)
++  const clean = total([shot(1, 380, 'tee', null), shot(2, 150, 'fairway', null), shot(3, 6, 'green', null, true)])
++
++  // Whatever route, a hole's total is what was expected from the tee less the strokes: two more strokes cost two.
++  it('played again: the stroke and the distance', () => {
++    const t = total([shot(1, 380, 'tee', 'again'), shot(2, 380, 'tee', null), shot(3, 150, 'fairway', null), shot(4, 6, 'green', null, true)])
++    expect(t).toBeCloseTo(clean - 2, 6)
++  })
++  it('dropped: the stroke, and the ground lost', () => {
++    const t = total([shot(1, 380, 'tee', 'drop'), shot(2, 180, 'rough', null), shot(3, 6, 'green', null, true)])
++    expect(t).toBeCloseTo(clean - 1, 6)
++  })
++  it('two in a row', () => {
++    const t = total([shot(1, 380, 'tee', 'again'), shot(2, 380, 'tee', 'drop'), shot(3, 180, 'rough', null), shot(4, 6, 'green', null, true)])
++    expect(t).toBeCloseTo(clean - 3, 6)
++  })
++})
 diff --git a/packages/core/src/__tests__/round.test.ts b/packages/core/src/__tests__/round.test.ts
 index 3185c331..647931f7 100644
 --- a/packages/core/src/__tests__/round.test.ts
@@ -56910,13 +57558,15 @@ index 00000000..3a147a41
 +  return (w.length ? w : words(name)).slice(0, 2).join(' ')
 +}
 diff --git a/packages/core/src/finish-round.ts b/packages/core/src/finish-round.ts
-index af69372b..5128d8be 100644
+index af69372b..46c763a2 100644
 --- a/packages/core/src/finish-round.ts
 +++ b/packages/core/src/finish-round.ts
-@@ -3,6 +3,7 @@ import { adjustedScore, calculateDifferential } from './handicap'
+@@ -2,7 +2,8 @@ import type { Database } from '@oga/supabase'
+ import { adjustedScore, calculateDifferential } from './handicap'
  import { resolveCourseTee, resolveHole } from './hole-tees'
  import { inferHoleStats } from './holeInference'
- import { handicapHoleCount, obCount, playedRowsForDifferential } from './round'
+-import { handicapHoleCount, obCount, playedRowsForDifferential } from './round'
++import { handicapHoleCount, penaltyStrokes, playedRowsForDifferential } from './round'
 +import { SG_BENCHMARK_HANDICAP } from './sg-scratch'
  import { computeRoundSG, type RoundSGResult, type SGCategoryKey } from './sg'
  import type { SGBreakdown } from './types'
@@ -56938,6 +57588,34 @@ index af69372b..5128d8be 100644
    const differential = roundDifferential({
      tee,
      roundHoleCount: input.roundHoleCount,
+@@ -138,13 +140,13 @@ export function holesAsPlayed(
+ // Stale stamped zeros (#711): round creation pre-inserts every hole with score
+ // 0 and live play writes the score online only, so an offline stretch loses it
+ // while the shots sync later. Live stamping defines score = struck rows +
+-// stroke-and-distance penalties (#839), so a score-0 hole with shots gets
++// penalty strokes (#839), so a score-0 hole with shots gets
+ // exactly what the online write would have stored.
+ export function repairStampedZeros(holeScores: HoleScoreRow[], shots: ShotRow[]): HoleScoreRow[] {
+   return holeScores.map((hs) => {
+     if (hs.score !== 0) return hs
+     const own = shots.filter((s) => s.hole_score_id === hs.id)
+-    return own.length > 0 ? { ...hs, score: own.length + obCount(own) } : hs
++    return own.length > 0 ? { ...hs, score: own.length + penaltyStrokes(own) } : hs
+   })
+ }
+ 
+@@ -165,9 +167,9 @@ export function inferHoleStatUpserts(
+     const hole = holesById.get(hs.hole_id)
+     if (!hole) return hs
+     const own = shots.filter((s) => s.hole_score_id === hs.id)
+-    const holedOut = own.length + obCount(own) === hs.score
++    const holedOut = own.length + penaltyStrokes(own) === hs.score
+     const inferred = inferHoleStats(
+-      own.map((s) => ({ shot_number: s.shot_number, lie_type: s.lie_type, ob: s.ob })),
++      own.map((s) => ({ shot_number: s.shot_number, lie_type: s.lie_type, ob: s.ob, penalty: s.penalty })),
+       hole.par,
+       holedOut,
+     )
 diff --git a/packages/core/src/google-tiles.test.ts b/packages/core/src/google-tiles.test.ts
 new file mode 100644
 index 00000000..6cf536ea
@@ -57171,6 +57849,73 @@ index 318d56c2..d9c4ece4 100644
        'would average from the same spot. A positive number means you ' +
        'gained strokes on the field; negative means you lost them. Use it to ' +
        'see which part of your game is costing you the most.',
+diff --git a/packages/core/src/hole-review-save.ts b/packages/core/src/hole-review-save.ts
+index 9b44c1f1..3c817d4c 100644
+--- a/packages/core/src/hole-review-save.ts
++++ b/packages/core/src/hole-review-save.ts
+@@ -159,6 +159,7 @@ export function holeTallyPatch(
+       // Required: shot_number is not the stroke number on an OB hole, so
+       // inferGir needs the penalty strokes to size its thresholds (#839).
+       shotResult: r.shotResult,
++      penalty: r.penalty,
+     })),
+     par,
+     holedOutByScore(rows, summary.score),
+diff --git a/packages/core/src/holeInference.ts b/packages/core/src/holeInference.ts
+index fece2c54..ad5bf6c1 100644
+--- a/packages/core/src/holeInference.ts
++++ b/packages/core/src/holeInference.ts
+@@ -18,6 +18,8 @@ export interface HoleInferred {
+ interface ShotBase {
+   shot_number: number
+   lie_type: string | null
++  /** It took a penalty drop (Rules 17, 19): a stroke with no row, as an OB's. */
++  penalty?: boolean | null
+ }
+ 
+ /** The OB flag, in either of the two row shapes `obCount` accepts: raw
+@@ -60,6 +62,8 @@ function inferFairway(
+   // only when we KNOW it holed out — otherwise it's a partially-logged
+   // hole and the fairway is simply unknown (#669).
+   if (shots.length === 1) return holedOut ? false : null
++  // Dropped on the fairway after a penalty isn't a fairway hit.
++  if (shots.some((s) => s.shot_number === 1 && s.penalty)) return false
+   const shot2 = shots.find((s) => s.shot_number === 2)
+   if (!shot2) return null
+   return shot2.lie_type === 'fairway'
+@@ -78,7 +82,9 @@ function inferGir(
+   // shot_number against a stroke budget, so each needs the penalty strokes
+   // added back — without it a par-4 tee-OB + re-tee + green-start shot 3 reads
+   // as a GIR when the ball actually arrived on stroke 3 against a budget of 2.
+-  const obs = obCount(shots)
++  // A drop's stroke counts the same; one taken after the ball was on the green
++  // doesn't change when it got there.
++  const before = (n: number) => shots.filter((s) => s.shot_number < n && (s.penalty || obCount([s]) > 0)).length
+   // lie_type is the start lie, so shot N starting on the green means the
+   // ball reached the green on stroke N-1 (+ obs penalty strokes). GIR = on
+   // green in (par-2) strokes → the first green-start shot must be number
+@@ -86,7 +92,10 @@ function inferGir(
+   const greenNumbers = shots
+     .filter((s) => s.lie_type === 'green')
+     .map((s) => s.shot_number)
+-  if (greenNumbers.length > 0) return Math.min(...greenNumbers) <= par - 1 - obs
++  if (greenNumbers.length > 0) {
++    const first = Math.min(...greenNumbers)
++    return first + before(first) <= par - 1
++  }
+   // No shot ever STARTED on the green — the ball still reached it only by
+   // holing out from off the green (ace, chip-in, holed approach). The cup
+   // is on the green, so the ball got there ON the holing stroke itself:
+@@ -94,7 +103,8 @@ function inferGir(
+   // than the green-start branch — a chip-in for par (stroke par-1) is NOT
+   // a GIR, which the old dead `shot_result === 'holed'` branch got wrong.
+   if (holedOut) {
+-    return Math.max(...shots.map((s) => s.shot_number)) <= par - 2 - obs
++    const last = Math.max(...shots.map((s) => s.shot_number))
++    return last + before(last) <= par - 2
+   }
+   return false
+ }
 diff --git a/packages/core/src/home-summary.ts b/packages/core/src/home-summary.ts
 index 7e09eca6..1eff6e40 100644
 --- a/packages/core/src/home-summary.ts
@@ -57753,10 +58498,23 @@ index 00000000..965c5fb1
 +/** A ring's radius in points at a zoom: it doubles with each one. */
 +export const ringPixels = (ft: number, zoom: number, lat: number): number => (ft * FT * 2 ** zoom) / (78271.517 * Math.cos((lat * Math.PI) / 180))
 diff --git a/packages/core/src/round.ts b/packages/core/src/round.ts
-index d111ab19..0f55f1d4 100644
+index d111ab19..eb24b4ce 100644
 --- a/packages/core/src/round.ts
 +++ b/packages/core/src/round.ts
-@@ -657,7 +657,8 @@ export function reviewedRowToShotFields(
+@@ -363,6 +363,12 @@ export function obCount(
+   return rows.reduce((n, r) => (r.ob || r.shotResult === 'ob' ? n + 1 : n), 0)
+ }
+ 
++/** The strokes a hole's shots can't show: one for each that took a penalty,
++ *  played again (stroke and distance) or dropped. */
++export function penaltyStrokes(rows: ReadonlyArray<{ ob?: boolean | null; penalty?: boolean | null }>): number {
++  return rows.filter((r) => r.ob || r.penalty).length
++}
++
+ // Gate for computing a WHS-style score differential: only a fully-played
+ // round qualifies. Returns the played (score > 0) rows when they cover every
+ // hole of the round, else null — a partial round must produce NO differential,
+@@ -657,7 +663,8 @@ export function reviewedRowToShotFields(
      end_lat: finishUnknown ? null : row.endLat,
      end_lng: finishUnknown ? null : row.endLng,
      distance_to_target: isPutt ? null : Math.round(row.distanceToPin),
@@ -57766,7 +58524,7 @@ index d111ab19..0f55f1d4 100644
      lie_type: row.lieType,
      lie_slope: null,
      lie_slope_forward: isPutt ? null : row.lieSlopeForward ?? null,
-@@ -713,6 +714,9 @@ export interface CapturedShot {
+@@ -713,6 +720,9 @@ export interface CapturedShot {
    putt_result: string | null
    /** The putt length the round saved. Optional: offline caches written before it was read lack it. */
    putt_distance_ft?: number | null
@@ -57776,7 +58534,7 @@ index d111ab19..0f55f1d4 100644
  }
  
  // buildInitialRows guesses club and lie from distance alone, and only calls a
-@@ -741,11 +745,22 @@ export function applyCapturedShots(
+@@ -741,11 +751,22 @@ export function applyCapturedShots(
      if (isPuttEntry(next.lieType, next.club)) {
        next.puttMade = c.putt_result === 'made' ? true : undefined
        if (c.putt_distance_ft != null) next.puttLengthFt = c.putt_distance_ft
