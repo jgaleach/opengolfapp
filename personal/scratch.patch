@@ -33117,7 +33117,7 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..0d10c3c4 100644
+index 5f5b448c..f50f21de 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
 @@ -1,64 +1,60 @@
@@ -33234,7 +33234,7 @@ index 5f5b448c..0d10c3c4 100644
 +const HoleCamera = memo(forwardRef<Mapbox.Camera, { lat: number; lng: number }>(function HoleCamera({ lat, lng }, ref) {
 +  const settings = useMemo(() => ({ centerCoordinate: [lng, lat] as [number, number], zoomLevel: 17, pitch: 0 }), [lat, lng])
 +  // Past the last pictures they're only enlarged, which a putt's last few feet need.
-+  return <Mapbox.Camera ref={ref} defaultSettings={settings} maxZoomLevel={PUTT_ZOOM} />
++  return <Mapbox.Camera ref={ref} defaultSettings={settings} maxZoomLevel={PUTT_ZOOM + 2} />
 +}))
 +
 +function HoleMapView({
@@ -36562,10 +36562,10 @@ index 2db83900..69fee56d 100644
 -  )
 -}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..5af728e3 100644
+index 38ea6a7f..b960e07f 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,556 +1,711 @@
+@@ -1,556 +1,723 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -36602,6 +36602,7 @@ index 38ea6a7f..5af728e3 100644
 +  missCamera,
 +  missViewFt,
 +  puttLength,
++  type PuttSpot,
 +  missOf,
 +  missWords,
 +  pointInRing,
@@ -37374,10 +37375,7 @@ index 38ea6a7f..5af728e3 100644
 +    }, 900)
 +    return () => clearTimeout(t)
 +  }, [tapIn, putts.current])
- 
--  // Manual ball placement: the player's spot holds until the shot is saved
--  // (liveBall). The map drag/tap goes through here.
--  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
++
 +  // Edit mode: a marker drag moves the shot. Done waits for a move in flight (#1113).
 +  const moveInFlightRef = useRef<Promise<boolean> | null>(null)
 +  const handleEditModeMove = async (loc: LatLng, by: 'tap' | 'drag') => {
@@ -37426,7 +37424,10 @@ index 38ea6a7f..5af728e3 100644
 +    }
 +    setAdding(false)
 +  }
-+
+ 
+-  // Manual ball placement: the player's spot holds until the shot is saved
+-  // (liveBall). The map drag/tap goes through here.
+-  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
 +  const center = useMemo(() => data.tee ?? data.courseCenter ?? spot ?? FALLBACK_CENTER, [data.tee?.lat, data.tee?.lng, data.courseCenter?.lat, data.courseCenter?.lng])
 +  // From the tee the whole hole is in view; after that, the ball and what's left.
 +  const holeTee = data.resolvedHole?.teeLat != null && data.resolvedHole.teeLng != null ? { lat: data.resolvedHole.teeLat, lng: data.resolvedHole.teeLng } : data.tee
@@ -37497,15 +37498,26 @@ index 38ea6a7f..5af728e3 100644
 +    // Framed as it opens: moving the pin or the ball leaves the view alone.
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +  }, [putting, editMode && activePutt, green.ring, holeNumber])
-+  // After a miss, in round the hole on the same map.
-+  const missReach = putting && putts.last && pin ? missViewFt(puttLength(putts.last, pin), putts.current ? puttLength(putts.current, pin) : 0) : null
++  // After a miss, in round the hole on the same map: as it's entered, and looking
++  // back at it.
++  const puttAt = (i: number): PuttSpot | null => {
++    const s = data.shots[i]
++    const d = s && actions.details[s.id]
++    if (!s || !isPuttShot(d?.lie ?? s.captured.lie_type)) return null
++    return { at: s.start, ft: d?.putt_distance_ft ?? s.captured.putt_distance_ft ?? undefined }
++  }
++  const lookingBack = editMode && activePutt && activeShotIdx != null
++  const missFrom = putting ? putts.last : lookingBack ? puttAt(activeShotIdx - 1) : null
++  const missAt = putting ? putts.current : lookingBack ? puttAt(activeShotIdx) : null
++  const puttN = putting ? putts.missed.length : activeShotIdx
++  const missReach = missFrom && pin ? missViewFt(puttLength(missFrom, pin), missAt ? puttLength(missAt, pin) : 0) : null
 +  const closeUp = useMemo(() => {
-+    if (missReach == null || !putts.last || !pin) return greenView
-+    return { ...missCamera({ from: putts.last, stopped: putts.current, pin, along: alongPutt, green: greenView?.heading ?? 0 }), id: `putt${putts.missed.length}${alongPutt ? 'along' : ''}${pin.lat},${pin.lng}` }
++    if (missReach == null || !missFrom || !pin) return greenView
++    return { ...missCamera({ from: missFrom, stopped: missAt, pin, along: alongPutt, green: greenView?.heading ?? 0 }), id: `putt${puttN}${alongPutt ? 'along' : ''}${pin.lat},${pin.lng}` }
 +    // The ball moves over a still map, until it has to show more. Once the flag is
 +    // let go the map settles round it again, with the hole in the middle.
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
-+  }, [greenView, missReach, putts.missed.length, alongPutt, pin?.lat, pin?.lng])
++  }, [greenView, missReach, puttN, missFrom?.at.lat, missFrom?.at.lng, alongPutt, pin?.lat, pin?.lng])
 +  const picked = usePickedShot()
 +  // Each shot's strokes gained, once the round has them.
 +  const sgOf = useMemo(() => {
@@ -37724,14 +37736,14 @@ index 38ea6a7f..5af728e3 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +722,318 @@ export default function LiveRoundSession({
+@@ -567,319 +734,321 @@ export default function LiveRoundSession({
      )
    }
  
 +  const beforeSpot = saved ? shotStarts.slice(0, -1) : shotStarts
 +  // The path so far. While putting it runs on from the shot that found the green
 +  // (the ball on the map is then the putt's own spot).
-+  const trail = editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting && !onGreenSpot && spot ? [...beforeSpot, spot] : beforeSpot
++  const trail = editMode ? shotStarts.slice(0, activeShotIdx ?? undefined) : putting && spot ? [...(onGreenSpot ? shotStarts.slice(0, data.shots.length - played.length) : [...beforeSpot, spot]), ...putts.missed.map((m) => m.at)] : beforeSpot
 +  const score = data.currentHoleScore.score
    return (
 -    <CoachProvider>
@@ -37981,7 +37993,7 @@ index 38ea6a7f..5af728e3 100644
 +                puttLabel={putts.ft != null && putts.ft >= 15 ? puttLabel : null}
 +                previousShots={editMode ? NONE : trail}
 +                pastCrumbs={editCrumbs}
-+                trailToPin={editMode ? activeShotIdx == null || activeShotIdx === data.shots.length - 1 : putting && putts.current != null}
++                trailToPin={editMode ? activeShotIdx == null || activeShotIdx === data.shots.length - 1 : putting && (putts.current != null || missReach != null)}
 +                previousShotObs={actions.shotObs.slice(0, trail.length)}
 +                gpsPosition={onCourse ? state.gpsPosition : null}
 +                courseCenter={data.courseCenter}
@@ -37997,7 +38009,7 @@ index 38ea6a7f..5af728e3 100644
 +                wayfinderBottom={{ clear: KEYS_BOTTOM + 60 }}
 +                onSetBall={onMapSpot}
 +                ballDraggingRef={state.ballDraggingRef}
-+                flagDrag={closeUp && !reviewOpen ? { ring: green.ring, approach: green.approach, ballFt: putting ? putts.current?.ft ?? null : null } : null}
++                flagDrag={closeUp && missReach == null && !reviewOpen ? { ring: green.ring, approach: green.approach, ballFt: putting ? putts.current?.ft ?? null : null } : null}
 +                onPlacePin={(c) => {
 +                  haptic('confirm')
 +                  // On a hole already in, it can be put back.
@@ -38008,7 +38020,7 @@ index 38ea6a7f..5af728e3 100644
 +                chrome={wind && showWind && windBox ? [windBox] : undefined}
 +                onHeading={setMapHeading}
 +              />
-+              {wind && showWind && !(putting && putts.last) && (
++              {wind && showWind && missReach == null && (
 +                <Animated.View
 +                  pointerEvents="none"
 +                  style={[{ position: 'absolute', top: 12, right: 10 }, keysFade]}
@@ -38044,9 +38056,26 @@ index 38ea6a7f..5af728e3 100644
 +                />
 +              )}
 +              {missReach != null && alongPutt && <PuttWords />}
++              {missReach != null && !reviewOpen && (
++                <View style={{ position: 'absolute', top: 10, right: MARGIN }}>
++                  <Key
++                    accessibilityLabel={alongPutt ? 'Turn to the green view' : 'Turn to the putt view'}
++                    onPress={() => {
++                      haptic('toggleOn')
++                      setAlong(!alongPutt)
++                      void setAlongPutt(!alongPutt)
++                    }}
++                    glass
++                    faceStyle={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 }}
++                  >
++                    <Icon.turn size={20} color={P.ink} />
++                    <KeyText size={14} bold>{alongPutt ? 'Green view' : 'Putt view'}</KeyText>
++                  </Key>
++                </View>
++              )}
 +              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} />}
 +              {/* In on the green, the same question: where on it. */}
-+              {putting && !putts.current && pin && <TapHint bottom={missReach != null ? 32 : KEYS_BOTTOM} also="Drag the flag to move the pin" />}
++              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} also={missReach == null ? 'Drag the flag to move the pin' : undefined} />}
 +              {!reviewOpen && (
 +                <Animated.View
 +                  pointerEvents="box-none"
@@ -38060,20 +38089,6 @@ index 38ea6a7f..5af728e3 100644
 +                    )}
 +                  </View>
 +                  <View pointerEvents="box-none" style={{ gap: GAP, alignItems: lefty ? 'flex-start' : 'flex-end' }}>
-+                    {missReach != null && (
-+                      <Key
-+                        accessibilityLabel={alongPutt ? 'Turn the green back' : 'Look along the putt'}
-+                        onPress={() => {
-+                          haptic('toggleOn')
-+                          setAlong(!alongPutt)
-+                          void setAlongPutt(!alongPutt)
-+                        }}
-+                        glass
-+                        faceStyle={{ width: 48, height: 48 }}
-+                      >
-+                        <Icon.turn size={24} color={P.ink} />
-+                      </Key>
-+                    )}
 +                    {onCourse && !putting && (
 +                      <Key accessibilityLabel="Show where I am" onPress={() => recenterRef.current?.()} glass faceStyle={{ width: 48, height: 48 }}>
 +                        <Icon.gps size={24} color={P.ink} />
@@ -38348,7 +38363,7 @@ index 38ea6a7f..5af728e3 100644
        </View>
  
        <HoleModals
-@@ -915,7 +1069,7 @@ export default function LiveRoundSession({
+@@ -915,7 +1084,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -38357,7 +38372,7 @@ index 38ea6a7f..5af728e3 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +1083,6 @@ export default function LiveRoundSession({
+@@ -929,11 +1098,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -38369,7 +38384,7 @@ index 38ea6a7f..5af728e3 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -941,42 +1090,33 @@ export default function LiveRoundSession({
+@@ -941,42 +1105,33 @@ export default function LiveRoundSession({
          confirmLabel="Delete"
          destructive
          onConfirm={() => {
@@ -40240,14 +40255,14 @@ index 00000000..b085fb9e
 +}
 diff --git a/apps/mobile/components/round/PuttRings.tsx b/apps/mobile/components/round/PuttRings.tsx
 new file mode 100644
-index 00000000..a8eec73e
+index 00000000..d15af5ba
 --- /dev/null
 +++ b/apps/mobile/components/round/PuttRings.tsx
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,62 @@
 +import { useMemo } from 'react'
 +import { Text, View } from 'react-native'
 +import Mapbox from '@rnmapbox/maps'
-+import { missViewFt, ringAround, ringStepFt, type GeoPoint } from '@oga/core'
++import { missViewFt, ringPixels, ringAround, ringStepFt, type GeoPoint } from '@oga/core'
 +import { TYPE } from '../../lib/typography'
 +import { BELOW } from './green/GreenMapLayers'
 +
@@ -40261,17 +40276,26 @@ index 00000000..a8eec73e
 +    () => Array.from({ length: Math.max(1, Math.floor(missViewFt(0, reach) / step)) }, (_, i) => {
 +      const ft = (i + 1) * step
 +      const line = ringAround(pin, ft)
-+      return { ft, line, label: line[Math.round((((up + 135) % 360) / 360) * 64)]! }
++      return { ft, label: line[Math.round((((up + 135) % 360) / 360) * 64)]! }
 +    }),
 +    [pin, step, reach, up],
 +  )
 +  return (
 +    <>
-+      {rings.map((r) => (
-+        <Mapbox.ShapeSource key={`r${r.ft}`} id={`putt-ring-${r.ft}`} shape={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.line.map(coord) } }}>
-+          <Mapbox.LineLayer id={`putt-ring-line-${r.ft}`} belowLayerID={BELOW} style={{ lineColor: '#FFFFFF', lineOpacity: 0.55, lineWidth: 1.2 }} />
-+        </Mapbox.ShapeSource>
-+      ))}
++      {/* True circles, sized by the zoom: a ring drawn as a line of points shows its corners this close. */}
++      <Mapbox.ShapeSource id="putt-rings" shape={{ type: 'FeatureCollection', features: rings.map((r) => ({ type: 'Feature', properties: { ft: r.ft }, geometry: { type: 'Point', coordinates: coord(pin) } })) }}>
++        <Mapbox.CircleLayer
++          id="putt-rings-layer"
++          belowLayerID={BELOW}
++          style={{
++            circleRadius: ['interpolate', ['exponential', 2], ['zoom'], 0, ['*', ['get', 'ft'], ringPixels(1, 0, pin.lat)], 24, ['*', ['get', 'ft'], ringPixels(1, 24, pin.lat)]],
++            circleColor: 'rgba(0,0,0,0)',
++            circleStrokeColor: '#FFFFFF',
++            circleStrokeOpacity: 0.6,
++            circleStrokeWidth: 1.2,
++          }}
++        />
++      </Mapbox.ShapeSource>
 +      {rings.map((r) => (
 +        <Mapbox.MarkerView key={`n${r.ft}`} id={`putt-ring-n-${r.ft}`} coordinate={coord(r.label)} allowOverlap allowOverlapWithPuck pointerEvents="none">
 +          <View pointerEvents="none">
@@ -57380,12 +57404,12 @@ index 00000000..b5ac464e
 +})
 diff --git a/packages/core/src/putt-entry.test.ts b/packages/core/src/putt-entry.test.ts
 new file mode 100644
-index 00000000..b2bf6edf
+index 00000000..f78bdb9a
 --- /dev/null
 +++ b/packages/core/src/putt-entry.test.ts
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,143 @@
 +import { describe, expect, it } from 'vitest'
-+import { mapScreen, missCamera, ringAround, restOfHole, aroundHole, fromAroundHole, greenCloseUp, holeFrame, missOf, missViewFt, missWords, puttEntries, puttLength, stepLength, withLength, zoomFor } from './putt-entry'
++import { ringPixels, mapScreen, missCamera, ringAround, restOfHole, aroundHole, fromAroundHole, greenCloseUp, holeFrame, missOf, missViewFt, missWords, puttEntries, puttLength, stepLength, withLength, zoomFor } from './putt-entry'
 +
 +const pin = { lat: 55.907, lng: -3.29 }
 +// Feet east and north of the pin.
@@ -57507,16 +57531,32 @@ index 00000000..b2bf6edf
 +    const [edge] = mapScreen({ ...c, zoom: zoomFor(c.yards, 390, pin.lat, c.most), heading: 0 }, size).toScreen(ft(6, 0))
 +    expect(edge).toBeLessThan(390)
 +  })
++  it('sizes a ring as the map does, at any zoom', () => {
++    for (const zoom of [19, 21.3, 23]) expect(mapScreen({ at: pin, zoom, heading: 0 }, size).toScreen(ft(6, 0))[0] - 195).toBeCloseTo(ringPixels(6, zoom, pin.lat), 1)
++  })
++  it('brings a putt in from the foot of the screen wherever it was hit from', () => {
++    for (let deg = 0; deg < 360; deg += 15) {
++      const from = { at: ft(30 * Math.sin((deg * Math.PI) / 180), 30 * Math.cos((deg * Math.PI) / 180)) }
++      const c = missCamera({ from, stopped: null, pin, along: true, green: 10 })
++      const v = mapScreen({ ...c, zoom: zoomFor(c.yards, 390, pin.lat, c.most) }, size)
++      const [x, y] = v.toScreen(from.at)
++      expect(x).toBeCloseTo(195, 0)
++      expect(y).toBeGreaterThan(size.h)
++      // A ball the words call long and right is up and to the right.
++      const ball = v.toGeo(240, 200)
++      expect(missOf(from.at, ball, pin)).toEqual({ distance: 'long', direction: 'right' })
++    }
++  })
 +  it('draws rings the right size', () => {
 +    for (const p of ringAround(pin, 6)) expect(aroundHole(p, ft(0, -20), pin).past ** 2 + aroundHole(p, ft(0, -20), pin).right ** 2).toBeCloseTo(36, 1)
 +  })
 +})
 diff --git a/packages/core/src/putt-entry.ts b/packages/core/src/putt-entry.ts
 new file mode 100644
-index 00000000..5ca87cac
+index 00000000..965c5fb1
 --- /dev/null
 +++ b/packages/core/src/putt-entry.ts
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,167 @@
 +// Putting from the map (#personal): where the ball lay on a close-up of the
 +// green gives a putt its length; where a miss stopped gives the next length and
 +// how it missed. A length the player set by hand always wins.
@@ -57681,6 +57721,9 @@ index 00000000..5ca87cac
 +    return { lat: pin.lat + (r * Math.cos(a)) / M, lng: pin.lng + (r * Math.sin(a)) / (M * Math.cos((pin.lat * Math.PI) / 180)) }
 +  })
 +}
++
++/** A ring's radius in points at a zoom: it doubles with each one. */
++export const ringPixels = (ft: number, zoom: number, lat: number): number => (ft * FT * 2 ** zoom) / (78271.517 * Math.cos((lat * Math.PI) / 180))
 diff --git a/packages/core/src/round.ts b/packages/core/src/round.ts
 index d111ab19..0f55f1d4 100644
 --- a/packages/core/src/round.ts
