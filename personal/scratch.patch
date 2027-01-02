@@ -32344,13 +32344,12 @@ index 34ffd2e5..00000000
 -
 diff --git a/apps/mobile/components/round/FlagDrag.tsx b/apps/mobile/components/round/FlagDrag.tsx
 new file mode 100644
-index 00000000..fb27f439
+index 00000000..15a1dd03
 --- /dev/null
 +++ b/apps/mobile/components/round/FlagDrag.tsx
-@@ -0,0 +1,174 @@
-+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+@@ -0,0 +1,161 @@
++import { useEffect, useImperativeHandle, useMemo, useRef, useState, type MutableRefObject, type Ref } from 'react'
 +import { Text, View } from 'react-native'
-+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 +import Svg, { Circle, G, Line, Polygon } from 'react-native-svg'
 +import { greenFrame, mapScreen, pinSheet, puttFeet, type CameraSpot, type GeoPoint } from '@oga/core'
 +import { useUnits } from '../../hooks/useUnits'
@@ -32376,18 +32375,26 @@ index 00000000..fb27f439
 +}
 +
 +const PACE_M = 0.9144
-+// The touch round the flag, from its cup: the cloth is up and to the right.
-+const BOX = { left: 20, top: 54, w: 66, h: 72 }
-+// Held, the cup rides this far above the finger, so it's seen going in.
++// A finger that starts on the flag would hide it: the cup rides up this far above.
 +const LIFT = 46
 +const FLAG = 40
 +
++/** One finger on the map, told by the map's own gesture. */
++export interface FlagDragHandle {
++  start: (x: number, y: number) => void
++  move: (x: number, y: number) => void
++  /** False = a second finger came down: it was a pinch, and nothing moves.
++   *  Says whether anything was held. */
++  end: (done: boolean) => boolean
++}
++
 +type Held = { what: 'flag' | 'ball'; x: number; y: number }
 +
-+/** The flag under a finger, in close on the green. A tap is a tap on the map
-+ *  (the ball can lie an inch from the hole); a drag takes the pin with it, and
-+ *  the green's outline and the pin's paces show while it's held. */
-+export function FlagDrag({ feed, size, hole, pin, ball, ring, approach, ballFt, onHold, onPin, onBall, onTap }: FlagDragProps & {
++/** In close on the green, a finger dragged anywhere moves the flag as far as it
++ *  goes, from where the flag is, so the finger isn't over it; one that starts on
++ *  the ball moves the ball. The green's outline and the pin's paces show while
++ *  it's held. Two fingers still move and zoom the map. */
++export function FlagDrag({ feed, size, hole, pin, ball, ring, approach, ballFt, onHold, onPin, onBall, handle }: FlagDragProps & {
 +  feed: MutableRefObject<CameraFeed>
 +  size: { w: number; h: number }
 +  hole: number
@@ -32397,7 +32404,7 @@ index 00000000..fb27f439
 +  onHold: (what: Held['what'] | null) => void
 +  onPin: (at: GeoPoint) => void
 +  onBall: (at: GeoPoint) => void
-+  onTap: (at: GeoPoint) => void
++  handle: Ref<FlagDragHandle>
 +}) {
 +  const { toDisplayFt } = useUnits()
 +  const [cam, setCam] = useState(feed.current.last)
@@ -32411,73 +32418,61 @@ index 00000000..fb27f439
 +  }, [feed])
 +  const view = useMemo(() => (cam ? mapScreen(cam, size) : null), [cam, size])
 +  const [held, setHeld] = useState<Held | null>(null)
-+  // Where it was picked up. The touch box stays put under the finger till it lifts.
-+  const grab = useRef<{ what: Held['what']; box: [number, number]; off: [number, number]; x: number; y: number; to: Held } | null>(null)
-+  if (!view) return null
++  // Where it was picked up: the finger, and what it holds.
++  const grab = useRef<{ what: Held['what']; x: number; y: number; from: [number, number]; lift: boolean; to: Held } | null>(null)
++  const cup = view?.toScreen(pin) ?? [0, 0]
++  const at = ball && view ? view.toScreen(ball) : null
 +
-+  const cup = view.toScreen(pin)
-+  const at = ball && view.toScreen(ball)
-+  const box = grab.current?.box ?? [cup[0] - BOX.left, cup[1] - BOX.top]
-+  const shown = box[0] < size.w && box[1] < size.h && box[0] > -BOX.w && box[1] > -BOX.h
-+
-+  const pan = Gesture.Pan()
-+    .runOnJS(true)
-+    .maxPointers(1)
-+    .minDistance(6)
-+    .onStart((e) => {
-+      const x = box[0] + e.x - e.translationX
-+      const y = box[1] + e.y - e.translationY
++  useImperativeHandle(handle, () => ({
++    start: (x, y) => {
++      if (!view) return
 +      // The ball can lie against the flag: the nearer of the two is taken.
-+      const pole = Math.hypot(x - cup[0], y - Math.max(cup[1] - FLAG, Math.min(cup[1], y)))
-+      const cloth = Math.hypot(x - Math.max(cup[0], Math.min(cup[0] + 20, x)), y - Math.max(cup[1] - FLAG, Math.min(cup[1] - FLAG + 14, y)))
++      const pole = Math.hypot(x - cup[0]!, y - Math.max(cup[1]! - FLAG, Math.min(cup[1]!, y)))
++      const cloth = Math.hypot(x - Math.max(cup[0]!, Math.min(cup[0]! + 20, x)), y - Math.max(cup[1]! - FLAG, Math.min(cup[1]! - FLAG + 14, y)))
++      const toFlag = Math.min(pole, cloth)
 +      const toBall = at ? Math.hypot(x - at[0], y - at[1]) : Infinity
-+      const what = toBall <= 24 && toBall < Math.min(pole, cloth) ? 'ball' : 'flag'
-+      const o = what === 'ball' ? at! : cup
-+      const to: Held = { what, x: o[0], y: o[1] }
-+      grab.current = { what, box: [box[0], box[1]], off: [o[0] - x, o[1] - y], x, y, to }
++      const what = toBall <= 24 && toBall < toFlag ? 'ball' : 'flag'
++      const from = (what === 'ball' ? at! : cup) as [number, number]
++      const to: Held = { what, x: from[0], y: from[1] }
++      grab.current = { what, x, y, from, lift: what === 'flag' && toFlag <= 24, to }
 +      haptic('grab')
 +      setHeld(to)
 +      onHold(what)
-+    })
-+    .onUpdate((e) => {
++    },
++    move: (x, y) => {
 +      const g = grab.current
 +      if (!g) return
-+      const x = g.box[0] + e.x
-+      const y = g.box[1] + e.y
 +      // Up off the finger over the first bit of the drag, not in a jump.
-+      const k = Math.min(1, Math.hypot(x - g.x, y - g.y) / 50)
-+      const off = g.what === 'flag' ? [g.off[0] * (1 - k), g.off[1] + (-LIFT - g.off[1]) * k] : g.off
-+      g.to = { what: g.what, x: x + off[0]!, y: y + off[1]! }
++      const k = g.lift ? Math.min(1, Math.hypot(x - g.x, y - g.y) / 50) : 0
++      const [ox, oy] = [g.from[0] - g.x, g.from[1] - g.y]
++      const nx = x + ox * (1 - k)
++      const ny = y + oy + (-LIFT - oy) * k
++      g.to = { what: g.what, x: Math.max(8, Math.min(size.w - 8, nx)), y: Math.max(FLAG, Math.min(size.h - 8, ny)) }
 +      setHeld(g.to)
-+    })
-+    .onFinalize((_, done) => {
++    },
++    end: (done) => {
 +      const g = grab.current
-+      if (!g) return
++      if (!g) return false
 +      grab.current = null
-+      const on = g.to.x > 0 && g.to.y > 0 && g.to.x < size.w && g.to.y < size.h
-+      if (done && on) (g.what === 'flag' ? onPin : onBall)(view.toGeo(g.to.x, g.to.y))
++      if (done && view) (g.what === 'flag' ? onPin : onBall)(view.toGeo(g.to.x, g.to.y))
 +      setHeld(null)
 +      onHold(null)
-+    })
-+  const tap = Gesture.Tap()
-+    .runOnJS(true)
-+    .maxDistance(6)
-+    .maxDuration(5000)
-+    .onEnd((e, done) => {
-+      if (done) onTap(view.toGeo(box[0] + e.x, box[1] + e.y))
-+    })
++      return true
++    },
++  }))
++  if (!view) return null
 +
 +  const holdPin = held?.what === 'flag' ? view.toGeo(held.x, held.y) : null
 +  const sheet = holdPin && ring ? pinSheet(ring, holdPin, approach) : null
 +  const f = holdPin && greenFrame(holdPin, approach)
 +  const front = sheet && f ? view.toScreen(f.toGeo(0, -sheet.onPaces * PACE_M)) : null
 +  const side = sheet && f ? view.toScreen(f.toGeo((sheet.side === 'left' ? -1 : 1) * sheet.sidePaces * PACE_M, 0)) : null
-+  const ballTo = held && (held.what === 'ball' ? cup : at)
++  const ballTo = held && (held.what === 'ball' ? (cup as [number, number]) : at)
 +  const ft = held && (held.what === 'ball' ? puttFeet(view.toGeo(held.x, held.y), pin) : ball && holdPin ? ballFt ?? puttFeet(ball, holdPin) : null)
 +  const keep = (x: number, y: number): [number, number] => [Math.max(44, Math.min(size.w - 44, x)), Math.max(70, Math.min(size.h - 18, y))]
 +
 +  return (
-+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
++    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
 +      {held && (
 +        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
 +          <Svg width={size.w} height={size.h} style={{ position: 'absolute' }}>
@@ -32500,14 +32495,6 @@ index 00000000..fb27f439
 +          {side && sheet && <Tag at={keep((held.x + side[0]) / 2, (held.y + side[1]) / 2)} text={`${Math.round(sheet.sidePaces)} ${sheet.side}`} />}
 +          {ft != null && <Tag at={[size.w / 2, 28]} text={`${toDisplayFt(ft)} putt`} big />}
 +        </View>
-+      )}
-+      {(shown || held) && (
-+        <GestureDetector gesture={Gesture.Race(pan, tap)}>
-+          <View
-+            accessibilityLabel="Flag. Drag it to move the pin."
-+            style={{ position: 'absolute', left: box[0], top: box[1], width: BOX.w, height: BOX.h }}
-+          />
-+        </GestureDetector>
 +      )}
 +    </View>
 +  )
@@ -33117,10 +33104,10 @@ index a6195688..dfa9c750 100644
    )
  })
 diff --git a/apps/mobile/components/round/HoleMap.tsx b/apps/mobile/components/round/HoleMap.tsx
-index 5f5b448c..f50f21de 100644
+index 5f5b448c..7d1edf04 100644
 --- a/apps/mobile/components/round/HoleMap.tsx
 +++ b/apps/mobile/components/round/HoleMap.tsx
-@@ -1,64 +1,60 @@
+@@ -1,64 +1,61 @@
 -import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 +import { forwardRef, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
  import { haptic } from '../../lib/haptics'
@@ -33168,7 +33155,7 @@ index 5f5b448c..f50f21de 100644
  import { MapTagsContext, useMapTags, type WayfinderFeed } from './hooks/useWayfinder'
  import { BELOW } from './green/GreenMapLayers'
 -import type { HoleMapPhase, HoleMapProps, LatLng, MapPlate, OffscreenArrow, PlateSide } from './HoleMap.types'
-+import { FlagDrag, type CameraFeed } from './FlagDrag'
++import { FlagDrag, type CameraFeed, type FlagDragHandle } from './FlagDrag'
 +import type { HoleMapPhase, HoleMapProps, LatLng, PlateSide } from './HoleMap.types'
  
  ensureMapboxInitialized()
@@ -33178,7 +33165,8 @@ index 5f5b448c..f50f21de 100644
 +const NO_PLATES: [] = []
 +// A flicked map glides a moment, not a second or more: a glide still running
 +// pulled against the next zoom.
-+const GESTURES = { panDecelerationFactor: 0.994 }
++const GESTURES = { panDecelerationFactor: 0.994, panEnabled: true, pinchPanEnabled: true }
++const FLAG_GESTURES = { ...GESTURES, panEnabled: false }
 +const NO_SHOTS: LatLng[] = []
 +
 +/** What a hole has on the map: its flag and the path of its shots. */
@@ -33214,7 +33202,7 @@ index 5f5b448c..f50f21de 100644
  function extractCoord(feature: unknown): LatLng | null {
    const geom = (feature as { geometry?: { coordinates?: unknown } } | null)?.geometry
    const coords = geom?.coordinates
-@@ -72,56 +68,61 @@ function extractCoord(feature: unknown): LatLng | null {
+@@ -72,56 +69,61 @@ function extractCoord(feature: unknown): LatLng | null {
    return { lat, lng }
  }
  
@@ -33298,7 +33286,7 @@ index 5f5b448c..f50f21de 100644
    const mapViewRef = useRef<Mapbox.MapView>(null)
    // Native side fires "Source X is not in style" when a ShapeSource /
    // LineLayer mounts before the satellite style has finished loading.
-@@ -130,102 +131,56 @@ export function HoleMap({
+@@ -130,102 +132,56 @@ export function HoleMap({
    const [styleLoaded, setStyleLoaded] = useState(false)
  
    const isPinMode = phase === 'PIN'
@@ -33423,7 +33411,7 @@ index 5f5b448c..f50f21de 100644
    // The recenter key lives in the caller's dock (#611 §5); hand it the action.
    if (recenterRef) recenterRef.current = recenterOnGps
    if (projectRef) {
-@@ -252,162 +207,19 @@ export function HoleMap({
+@@ -252,162 +208,19 @@ export function HoleMap({
      return () => clearTimeout(t)
    }, [cupK, flagTone])
  
@@ -33589,7 +33577,7 @@ index 5f5b448c..f50f21de 100644
      if (ordered.length < 2) return null
      return {
        type: 'Feature' as const,
-@@ -417,7 +229,7 @@ export function HoleMap({
+@@ -417,7 +230,7 @@ export function HoleMap({
          coordinates: ordered.map(toCoord),
        },
      }
@@ -33598,7 +33586,7 @@ index 5f5b448c..f50f21de 100644
  
    // Per-segment midpoint + distance for the small labels rendered along
    // the breadcrumb. Only segments between fully-resolved waypoint pairs
-@@ -448,7 +260,7 @@ export function HoleMap({
+@@ -448,7 +261,7 @@ export function HoleMap({
      const shots = previousShots ?? []
      if (shots.length === 0) setLivePlates((o) => (o.length ? [] : o))
      if (isPast || !map || shots.length === 0) return
@@ -33607,7 +33595,7 @@ index 5f5b448c..f50f21de 100644
      let current = true
      Promise.all([...shots, ...others].map((p) => map.getPointInView(toCoord(p)) as Promise<[number, number]>))
        .then((scr) => {
-@@ -461,7 +273,38 @@ export function HoleMap({
+@@ -461,7 +274,38 @@ export function HoleMap({
      return () => {
        current = false
      }
@@ -33647,7 +33635,37 @@ index 5f5b448c..f50f21de 100644
  
    // Past-round trail (#611 §19.3): every placed start, not just the earlier
    // ones, plus the selected shot's leg as its own solid line.
-@@ -520,28 +363,39 @@ export function HoleMap({
+@@ -503,45 +347,76 @@ export function HoleMap({
+   // spot, not the finger's, so replay the finger's spot as a map tap. Consumed
+   // once: a tap that swaps the selection fires both events.
+   const lastTouchRef = useRef<[number, number] | null>(null)
++  const droppedAt = useRef(0)
+   const tapThrough = async () => {
+     const t = lastTouchRef.current
+     lastTouchRef.current = null
+     if (!t || !mapViewRef.current) return
+     try {
+       const [lng, lat] = await mapViewRef.current.getCoordinateFromView(t)
+-      if (Number.isFinite(lat) && Number.isFinite(lng)) applyTap({ lat, lng }, 'tap')
++      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
++      // On a shot already in, lying by the flag, it picks the shot.
++      if (pastCrumbs?.onSelect && mapSize && camera.current.last) {
++        const v = mapScreen(camera.current.last, mapSize)
++        const near = pastCrumbs.crumbs
++          .map((c, i) => ({ i, d: Math.hypot(v.toScreen(c.at)[0] - t[0], v.toScreen(c.at)[1] - t[1]) }))
++          .sort((a, b) => a.d - b.d)[0]
++        if (near && near.d < 26) return pastCrumbs.onSelect(near.i)
++      }
++      applyTap({ lat, lng }, 'tap')
+     } catch {
+       // map released mid-tap
+     }
+   }
+ 
+   function applyTap(c: LatLng, by: 'tap' | 'drag') {
++    // The finger lifting after the flag or the ball was dragged isn't a tap.
++    if (by === 'tap' && Date.now() - droppedAt.current < 300) return
+     if (isPinMode) {
        onPlacePin?.(c)
        return
      }
@@ -33664,20 +33682,28 @@ index 5f5b448c..f50f21de 100644
  
 -  const hold = useHoldToMark({ enabled: holdLive, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
 -  const mapGestures = useMemo(() => Gesture.Race(longPress, hold), [longPress, hold])
-+  const hold = useHoldToMark({ enabled: holdLive && trails.length === 1, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
-+  const mapGestures = useMemo(() => Gesture.Race(hold), [hold])
-+
-+  // A tap by the flag is a tap on the map: on a shot already in, it picks it.
-+  const tapByFlag = async (c: LatLng) => {
-+    const crumbs = pastCrumbs?.crumbs ?? []
-+    if (pastCrumbs?.onSelect && mapSize && camera.current.last) {
-+      const v = mapScreen(camera.current.last, mapSize)
-+      const [x, y] = v.toScreen(c)
-+      const near = crumbs.map((k, i) => ({ i, d: Math.hypot(v.toScreen(k.at)[0] - x, v.toScreen(k.at)[1] - y) })).sort((a, b) => a.d - b.d)[0]
-+      if (near && near.d < 26) return pastCrumbs.onSelect(near.i)
-+    }
-+    applyTap(c, 'tap')
-+  }
++  // In close on the green one finger moves the flag, not the map.
++  const dragsFlag = flagDrag != null && effectivePin != null && mapSize != null && styleLoaded && !isPinMode && trails.length === 1
++  const hold = useHoldToMark({ enabled: holdLive && trails.length === 1 && !dragsFlag, map: mapViewRef, loupe, ball: holdBall, draggingRef: ballDraggingRef, keepBall: isPlaceBallPhase ? ball : null, onPlace: (c) => applyTap(c, 'drag') })
++  const flagHand = useRef<FlagDragHandle>(null)
++  const dragFlag = useMemo(
++    () =>
++      // No minDistance: with one, iOS starts this on a pinch's first finger.
++      Gesture.Pan()
++        .enabled(dragsFlag)
++        .maxPointers(1)
++        .runOnJS(true)
++        .onTouchesDown((e) => {
++          if (e.numberOfTouches > 1) flagHand.current?.end(false)
++        })
++        .onStart((e) => flagHand.current?.start(e.x, e.y))
++        .onUpdate((e) => flagHand.current?.move(e.x, e.y))
++        .onFinalize((_, done) => {
++          if (flagHand.current?.end(done)) droppedAt.current = Date.now()
++        }),
++    [dragsFlag],
++  )
++  const mapGestures = useMemo(() => Gesture.Race(hold, dragFlag), [hold, dragFlag])
  
    return (
 +    <View style={{ flex: 1 }}>
@@ -33695,7 +33721,7 @@ index 5f5b448c..f50f21de 100644
          }}
          onLayout={(e) =>
            setMapSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-@@ -550,68 +404,50 @@ export function HoleMap({
+@@ -550,68 +425,50 @@ export function HoleMap({
          <Mapbox.MapView
            ref={mapViewRef}
            style={{ flex: 1 }}
@@ -33758,7 +33784,7 @@ index 5f5b448c..f50f21de 100644
 +          // pans. It used to turn and tilt the map too.
 +          rotateEnabled={false}
 +          pitchEnabled={false}
-+          gestureSettings={GESTURES}
++          gestureSettings={dragsFlag ? FLAG_GESTURES : GESTURES}
 +          onCameraChanged={(state) => {
 +            const { center: at, zoom, heading } = state.properties
 +            if (at[0] != null && at[1] != null) {
@@ -33791,7 +33817,7 @@ index 5f5b448c..f50f21de 100644
  
            {/* Bearing intentionally not enabled — drives the magnetometer
                continuously, which costs ~2-4 %/hr over a 4-hour round, and
-@@ -621,7 +457,7 @@ export function HoleMap({
+@@ -621,7 +478,7 @@ export function HoleMap({
                pause the native GPS subscription — see HoleMapProps.showLocationPuck. */}
            {showLocationPuck && <PaperPuck />}
  
@@ -33800,7 +33826,7 @@ index 5f5b448c..f50f21de 100644
  
            {pastCrumbs ? (
              <BreadcrumbLayers
-@@ -635,76 +471,61 @@ export function HoleMap({
+@@ -635,76 +492,61 @@ export function HoleMap({
                numbers={pastCrumbs.crumbs.map((c) => c.n)}
                plates={pastCrumbs.crumbs.map((c) => c.plate)}
                clubs={pastCrumbs.crumbs.map((c) => c.club)}
@@ -33913,14 +33939,16 @@ index 5f5b448c..f50f21de 100644
                onSelected={tapThrough}
                onDeselected={tapThrough}
                onDragStart={() => haptic('grab')}
-@@ -714,84 +535,11 @@ export function HoleMap({
+@@ -714,84 +556,11 @@ export function HoleMap({
                  if (c) onPlacePin?.(c)
                }}
              >
 -              <FlagMarker tone={flagTone} hole={holeNumber} k={cupK} />
--            </Mapbox.PointAnnotation>
++              <FlagMarker tone={flagTone} hole={t.hole} k={cupK} />
+             </Mapbox.PointAnnotation>
 -          )}
--
++          ))}
+ 
 -          {/* Render whenever an aim exists — NOT gated on showAim — so the
 -              annotation never unmounts when the player dips into PIN
 -              placement. @rnmapbox PointAnnotation loses its native drag
@@ -33955,8 +33983,7 @@ index 5f5b448c..f50f21de 100644
 -              }}
 -            >
 -              {pattern ? smallAimHandle : aimHandle}
-+              <FlagMarker tone={flagTone} hole={t.hole} k={cupK} />
-             </Mapbox.PointAnnotation>
+-            </Mapbox.PointAnnotation>
 -          )}
 -
 -          {/* The past round's flag callout carries the leg distance instead
@@ -33976,8 +34003,7 @@ index 5f5b448c..f50f21de 100644
 -              onBox={setAimPlate}
 -            />
 -          )}
-+          ))}
- 
+-
 -          {/* Remaining (aim→pin) — subordinate to the hero aim pill. Inside
 -              the green-radius it reads in feet (greens are a feet game). */}
 -          {!pastCrumbs &&
@@ -34001,16 +34027,18 @@ index 5f5b448c..f50f21de 100644
                the @rnmapbox drag gesture is lost on remount. draggable stays
                gated to PLACE_BALL so the ball can't be dragged mid-aim. */}
            {ball && !hideBall && (
-@@ -801,7 +549,7 @@ export function HoleMap({
+@@ -801,8 +570,8 @@ export function HoleMap({
                // (refresh() didn't repaint it), so remount when it changes, as ballKey does.
                key={`ball-${ballKey}-${pastCrumbs?.selectedN ?? ''}`}
                id="ball"
 -              coordinate={toCoord(ball)}
+-              draggable={isPlaceBallPhase}
 +              coordinate={held === 'ball' ? AWAY : toCoord(ball)}
-               draggable={isPlaceBallPhase}
++              draggable={isPlaceBallPhase && !dragsFlag}
                onDragStart={() => {
                  if (ballDraggingRef) ballDraggingRef.current = true
-@@ -825,16 +573,16 @@ export function HoleMap({
+               }}
+@@ -825,16 +594,16 @@ export function HoleMap({
                    width: 44,
                    height: 44,
                    borderRadius: 22,
@@ -34031,7 +34059,7 @@ index 5f5b448c..f50f21de 100644
                    size={isPlaceBallPhase ? 18 : 14}
                  />
                </View>
-@@ -842,37 +590,59 @@ export function HoleMap({
+@@ -842,37 +611,59 @@ export function HoleMap({
              </Mapbox.PointAnnotation>
              </OwnLayer>
            )}
@@ -34083,7 +34111,7 @@ index 5f5b448c..f50f21de 100644
          <HoldBall ref={holdBall} />
        </View>
      </GestureDetector>
-+    {flagDrag && effectivePin && mapSize && !isPinMode && trails.length === 1 && (
++    {dragsFlag && flagDrag && effectivePin && mapSize && (
 +      <FlagDrag
 +        {...flagDrag}
 +        feed={camera}
@@ -34094,14 +34122,14 @@ index 5f5b448c..f50f21de 100644
 +        onHold={setHeld}
 +        onPin={(c) => onPlacePin?.(c)}
 +        onBall={(c) => void onSetBall(c, 'drag')}
-+        onTap={(c) => void tapByFlag(c)}
++        handle={flagHand}
 +      />
 +    )}
 +    </View>
    )
  }
  
-@@ -912,7 +682,7 @@ function PaperPuck() {
+@@ -912,7 +703,7 @@ function PaperPuck() {
        <Mapbox.LocationPuck
          visible
          topImage="gps-ink"
@@ -36562,7 +36590,7 @@ index 2db83900..69fee56d 100644
 -  )
 -}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..b960e07f 100644
+index 38ea6a7f..de6e351e 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
 @@ -1,556 +1,723 @@
@@ -38075,7 +38103,7 @@ index 38ea6a7f..b960e07f 100644
 +              )}
 +              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} />}
 +              {/* In on the green, the same question: where on it. */}
-+              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} also={missReach == null ? 'Drag the flag to move the pin' : undefined} />}
++              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} also={missReach == null ? 'Drag anywhere to move the pin' : undefined} />}
 +              {!reviewOpen && (
 +                <Animated.View
 +                  pointerEvents="box-none"
