@@ -36628,10 +36628,10 @@ index 2db83900..69fee56d 100644
 -  )
 -}
 diff --git a/apps/mobile/components/round/LiveRoundSession.tsx b/apps/mobile/components/round/LiveRoundSession.tsx
-index 38ea6a7f..25e2e579 100644
+index 38ea6a7f..c1ec3920 100644
 --- a/apps/mobile/components/round/LiveRoundSession.tsx
 +++ b/apps/mobile/components/round/LiveRoundSession.tsx
-@@ -1,556 +1,777 @@
+@@ -1,556 +1,784 @@
  import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 -import { haptic } from '../../lib/haptics'
 -import { playCup } from '../../lib/sounds'
@@ -37292,11 +37292,25 @@ index 38ea6a7f..25e2e579 100644
 -  // "Made it" (#611 §15): the ball rolls into the cup; the review sheet waits for the drop.
 -  const { projectRef, puttDrop, sheetHeld, holeOver, reviewOpen, reduceMotion, endPuttDrop, playPuttDrop } =
 -    usePuttDrop(finalState.roundState, finalState.ball, data.roundPin ?? data.storedPin)
++  // Which shot the map is asked about: the one that found the green, then each putt.
++  const asked = strokeNo(putting ? (onGreenSpot ? data.shots.length - played.length - 1 : shotAt) + putts.missed.length : shotAt)
++  // The pin is the middle of the green till it's said otherwise, and every putt is
++  // measured from it: set once a round, before the first ball goes down.
++  const askPin = putting && !data.roundPin && !putts.current && putts.missed.length === 0
+ 
+-  const totalShotsThisHole = data.shotCount
 +  const onCourse = !review && onThisHole(state.gpsPosition, data.tee, pin)
 +  // Walking the hole, the distance is the player's; at home it is the shot's.
 +  const shownYards = onCourse && state.gpsPosition && pin && !putting ? distanceYards(state.gpsPosition, pin) : toPinYards
  
--  const totalShotsThisHole = data.shotCount
+-  // The dots' club is chosen by the SHOT distance (ball→pin), not ball→aim —
+-  // so nudging the aim doesn't swap clubs and make the pattern flicker. The
+-  // dots are still PLACED around the aim (in HoleMap); only WHICH club's
+-  // pattern shows is pinned to the shot you're facing. Null (no pin / tee
+-  // shot) → selectClub falls back to the longest club.
+-  const { wheelRows, autoClub, wheelClub, setClubOverride, wheelOpen, setWheelOpen } =
+-    useClubWheel({ bag, byClub, selectClub, ballToPinYards, holeNumber, totalShotsThisHole })
+-  autoClubYardsRef.current = wheelRows.find((r) => r.club === autoClub)?.typicalYards ?? null
 +  const pick = (detail: { club?: string; lie?: LieType }) => {
 +    haptic('tick')
 +    if (saved) void actions.setShotDetail(saved.id, detail)
@@ -37322,14 +37336,16 @@ index 38ea6a7f..25e2e579 100644
 +    if (saved && guess && !onGreenSpot) await actions.setShotDetail(saved.id, { club: guess })
 +  }
  
--  // The dots' club is chosen by the SHOT distance (ball→pin), not ball→aim —
--  // so nudging the aim doesn't swap clubs and make the pattern flicker. The
--  // dots are still PLACED around the aim (in HoleMap); only WHICH club's
--  // pattern shows is pinned to the shot you're facing. Null (no pin / tee
--  // shot) → selectClub falls back to the longest club.
--  const { wheelRows, autoClub, wheelClub, setClubOverride, wheelOpen, setWheelOpen } =
--    useClubWheel({ bag, byClub, selectClub, ballToPinYards, holeNumber, totalShotsThisHole })
--  autoClubYardsRef.current = wheelRows.find((r) => r.club === autoClub)?.typicalYards ?? null
+-  // Near the pin GPS is off by the whole putt: the player taps the ball instead
+-  // (owner, 2026-11-28). Same radius that makes a Mark a putt.
+-  const markPin = data.roundPin ?? data.storedPin ?? null
+-  const tapToMark = !isPastMode && tapToMarkNearPin({
+-    shotsThisHole: totalShotsThisHole, ballSource: finalState.ballSource, ball: finalState.ball, pin: markPin,
+-  })
+-  // Arriving there, close in on the player once per shot, as the GPS key does;
+-  // a later pinch stays the player's. Keyed so GPS jitter across the 30 yd
+-  // line doesn't recentre again.
+-  const tapRecentredRef = useRef<string | null>(null)
 +  // Where a shot finished. The unsaved one is written with it.
 +  const finishAt = async (at: LatLng, source: 'tap' | 'gps') => {
 +    haptic('confirm')
@@ -37356,6 +37372,7 @@ index 38ea6a7f..25e2e579 100644
 +      return true
 +    }
 +    if (putting) {
++      if (askPin) return false
 +      haptic('tick')
 +      putts.place(at)
 +      return true
@@ -37391,17 +37408,7 @@ index 38ea6a7f..25e2e579 100644
 +    haptic('toggleOff')
 +    void actions.undoSpot()
 +  }
- 
--  // Near the pin GPS is off by the whole putt: the player taps the ball instead
--  // (owner, 2026-11-28). Same radius that makes a Mark a putt.
--  const markPin = data.roundPin ?? data.storedPin ?? null
--  const tapToMark = !isPastMode && tapToMarkNearPin({
--    shotsThisHole: totalShotsThisHole, ballSource: finalState.ballSource, ball: finalState.ball, pin: markPin,
--  })
--  // Arriving there, close in on the player once per shot, as the GPS key does;
--  // a later pinch stays the player's. Keyed so GPS jitter across the 30 yd
--  // line doesn't recentre again.
--  const tapRecentredRef = useRef<string | null>(null)
++
 +  // A shot that found trouble. Every relief there is for one stroke ends in one
 +  // of two ways: played again from the same spot (stroke and distance, allowed
 +  // at any time and all there is for a ball lost or out of bounds), or dropped.
@@ -37471,7 +37478,10 @@ index 38ea6a7f..25e2e579 100644
 +    }, 900)
 +    return () => clearTimeout(t)
 +  }, [tapIn, putts.current])
-+
+ 
+-  // Manual ball placement: the player's spot holds until the shot is saved
+-  // (liveBall). The map drag/tap goes through here.
+-  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
 +  // Edit mode: a marker drag moves the shot. Done waits for a move in flight (#1113).
 +  const moveInFlightRef = useRef<Promise<boolean> | null>(null)
 +  const handleEditModeMove = async (loc: LatLng, by: 'tap' | 'drag') => {
@@ -37520,10 +37530,7 @@ index 38ea6a7f..25e2e579 100644
 +    }
 +    setAdding(false)
 +  }
- 
--  // Manual ball placement: the player's spot holds until the shot is saved
--  // (liveBall). The map drag/tap goes through here.
--  const placeBallManually = (loc: LatLng, by: 'tap' | 'drag') => finalState.dispatchBall({ type: 'placed', at: loc, by })
++
 +  // A penalty on a shot already in. One played again needs the shot that replaced
 +  // it, from the same spot: put in after it where there is none.
 +  const changePenalty = async (to: 'again' | 'drop') => {
@@ -37857,7 +37864,7 @@ index 38ea6a7f..25e2e579 100644
  
    if (data.loading || data.error || !data.round || !data.currentHole || !data.currentHoleScore) {
      return (
-@@ -567,319 +788,347 @@ export default function LiveRoundSession({
+@@ -567,319 +795,351 @@ export default function LiveRoundSession({
      )
    }
  
@@ -38200,10 +38207,10 @@ index 38ea6a7f..25e2e579 100644
 +                  </Key>
 +                </View>
 +              )}
-+              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && !trouble && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} />}
++              {spot && pin && !putting && !editMode && !reviewOpen && !pinPlacementOpen && !trouble && shotAt === 0 && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} text={`Tap where shot ${asked} finished`} />}
 +              {trouble?.step === 'drop' && <TapHint bottom={onCourse ? 150 : KEYS_BOTTOM} text="Tap where you dropped" also="No nearer the hole" />}
 +              {/* In on the green, the same question: where on it. */}
-+              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} also={missReach == null ? 'Drag anywhere to move the pin' : undefined} />}
++              {putting && !putts.current && pin && <TapHint bottom={KEYS_BOTTOM} text={askPin ? 'Drag to set the pin' : `Tap where shot ${asked} finished`} also={missReach == null && !askPin ? 'Drag anywhere to move the pin' : undefined} />}
 +              {!reviewOpen && (
 +                <Animated.View
 +                  pointerEvents="box-none"
@@ -38312,6 +38319,10 @@ index 38ea6a7f..25e2e579 100644
 +              ) : putting ? (
 +                <PuttsPanel
 +                  putting={putts}
++                  onPinRight={askPin ? () => {
++                    haptic('confirm')
++                    void actions.persistRoundPin(pin)
++                  } : undefined}
 +                  saving={actions.saving}
 +                  miss={lastMiss}
 +                  onBack={() => {
@@ -38510,7 +38521,7 @@ index 38ea6a7f..25e2e579 100644
        </View>
  
        <HoleModals
-@@ -915,7 +1164,7 @@ export default function LiveRoundSession({
+@@ -915,7 +1175,7 @@ export default function LiveRoundSession({
          }}
          setScorecardOpen={setScorecardOpen}
          activeDialog={activeDialog}
@@ -38519,7 +38530,7 @@ index 38ea6a7f..25e2e579 100644
          ending={actions.ending}
          deleting={actions.deleting}
          onConfirmDelete={actions.handleDeleteRound}
-@@ -929,11 +1178,6 @@ export default function LiveRoundSession({
+@@ -929,11 +1189,6 @@ export default function LiveRoundSession({
          unfinished={{ holes: actions.unfinishedOthers, onContinue: actions.continueToHole }}
          onCancelEnd={() => setActiveDialog(null)}
        />
@@ -38531,7 +38542,7 @@ index 38ea6a7f..25e2e579 100644
        <ConfirmDialog
          visible={deleteShotId != null}
          title="Delete this shot?"
-@@ -941,42 +1185,39 @@ export default function LiveRoundSession({
+@@ -941,42 +1196,39 @@ export default function LiveRoundSession({
          confirmLabel="Delete"
          destructive
          onConfirm={() => {
@@ -40650,10 +40661,10 @@ index 00000000..abe94649
 +}
 diff --git a/apps/mobile/components/round/ShotEntry.tsx b/apps/mobile/components/round/ShotEntry.tsx
 new file mode 100644
-index 00000000..e40ca967
+index 00000000..a918ccfb
 --- /dev/null
 +++ b/apps/mobile/components/round/ShotEntry.tsx
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,198 @@
 +import { Alert, Pressable, Text, View } from 'react-native'
 +import type { Putting } from './hole/usePutting'
 +import { useUnits } from '../../hooks/useUnits'
@@ -40776,8 +40787,19 @@ index 00000000..e40ca967
 +const ORDINAL = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth']
 +
 +/** The putt being entered: its length, read off the green or set here. */
-+export function PuttsPanel({ putting: p, saving, miss, onBack, onDone }: { putting: Putting; saving: boolean; miss: string | null; onBack: () => void; onDone: () => void }) {
++export function PuttsPanel({ putting: p, onPinRight, saving, miss, onBack, onDone }: { putting: Putting; /** The pin hasn't been set: it's asked for first. */ onPinRight?: () => void; saving: boolean; miss: string | null; onBack: () => void; onDone: () => void }) {
 +  const { toDisplayFt } = useUnits()
++  if (onPinRight) {
++    return (
++      <View style={{ gap: 6, minHeight: PANEL_H }}>
++        <Head title="Where’s the pin?" action={<SmallKey label="Back" onPress={onBack} disabled={saving} />} />
++        <Text maxFontSizeMultiplier={1.15} style={[TYPE.body, { fontSize: 15, lineHeight: 20, color: P.inkDim, paddingHorizontal: 4, flex: 1 }]}>Putts and approach shots are measured from it.</Text>
++        <Key accessibilityLabel="It’s right where it is" tone="primary" onPress={onPinRight} disabled={saving} faceStyle={{ height: 52 }}>
++          <KeyText tone="primary" bold>It’s right where it is</KeyText>
++        </Key>
++      </View>
++    )
++  }
 +  const n = p.missed.length
 +  const ready = !saving && p.ft != null
 +  // The likelier of the two is green: a first putt misses, unless it's short.
